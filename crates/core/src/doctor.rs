@@ -103,7 +103,7 @@ pub fn run(d: &Distro) -> Vec<Check> {
             if let Some(line) = o.lines().next() {
                 let total = line.rsplit('=').next().unwrap_or("").trim().to_string();
                 let secs: f32 = total.split_whitespace().map(|t| if let Some(m) = t.strip_suffix("min") { m.parse::<f32>().unwrap_or(0.0) * 60.0 } else if let Some(s) = t.strip_suffix('s') { s.parse::<f32>().unwrap_or(0.0) } else { 0.0 }).sum();
-                let slow: Vec<String> = run_cmd("systemd-analyze", &["blame"]).unwrap_or_default().lines().take(3).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+                let slow: Vec<String> = run_cmd("systemd-analyze", &["blame"]).unwrap_or_default().lines().filter(|l| !l.contains(".device")).take(2).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
                 let mut b = c("boot", "Boot time", format!("{} — slowest: {}", if total.is_empty() { "?".into() } else { total }, slow.join("; ")), if secs > 90.0 { Status::Bad } else if secs > 45.0 { Status::Warn } else { Status::Ok });
                 b.metric = Some((secs / 120.0).min(1.0)); v.push(b);
             }

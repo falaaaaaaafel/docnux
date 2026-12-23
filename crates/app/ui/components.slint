@@ -48,7 +48,7 @@ export component Btn inherits Rectangle {
     l := HorizontalLayout {
         padding-left: root.icon >= 0 ? 18px : 22px; padding-right: 22px; spacing: 8px; alignment: center;
         if root.icon >= 0 : Icon { kind: root.icon; size: 20px; tint: root.primary ? white : Theme.text; y: (parent.height - self.height) / 2; }
-        Text { text: root.text; color: root.primary ? white : Theme.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+        Text { text: root.text; color: root.primary ? white : Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
     }
     ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
 }
@@ -68,7 +68,7 @@ export component Chip inherits Rectangle {
     animate transform-scale { duration: Theme.t-press; easing: ease-out; }
     l := HorizontalLayout { padding-left: root.icon >= 0 ? 12px : 16px; padding-right: 16px; spacing: 6px; alignment: center;
         if root.icon >= 0 : Icon { kind: root.icon; size: 18px; tint: root.on ? white : Theme.text-2; y: (parent.height - self.height) / 2; }
-        Text { text: root.text; color: root.on ? white : Theme.text-2; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+        Text { text: root.text; color: root.on ? white : Theme.text-2; font-size: 14px; font-weight: 600; vertical-alignment: center; }
     }
     ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
 }
@@ -107,7 +107,7 @@ export component TierPill inherits Rectangle {
     height: 24px; width: t.preferred-width + 20px; border-radius: 12px;
     property <color> c: busy ? Theme.bad : tier == 0 ? Theme.good : tier == 1 ? Theme.warn : Theme.bad;
     background: c.with-alpha(0.18);
-    t := Text { text: busy ? @tr("In use") : tier == 0 ? @tr("Safe") : tier == 1 ? @tr("Review") : @tr("Risky"); color: c; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    t := Text { text: busy ? @tr("In use") : tier == 0 ? @tr("Safe") : tier == 1 ? @tr("Review") : @tr("Risky"); color: c; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
 }
 
 // Tinted icon tile. radius = 0.3 * dim  ->  concentric inside a card with padding = card radius - radius.
@@ -199,7 +199,7 @@ component StepNode inherits VerticalLayout {
         animate background { duration: Theme.t-state; easing: ease-out; }
         Icon { kind: root.step > root.idx ? Ic.check : root.icon; size: 22px; tint: root.step >= root.idx ? white : Theme.text-3; x: 9px; y: 9px; }
     }
-    Text { text: root.label; font-size: 12px; font-weight: root.step == root.idx ? 800 : 600; color: root.step >= root.idx ? Theme.text : Theme.text-3; horizontal-alignment: center; }
+    Text { text: root.label; font-size: 13px; font-weight: root.step == root.idx ? 800 : 600; color: root.step >= root.idx ? Theme.text : Theme.text-3; horizontal-alignment: center; }
 }
 component StepLine inherits Rectangle {
     in property <bool> done;
@@ -224,8 +224,8 @@ component LegendCard inherits Rectangle {
     HorizontalLayout { padding: 12px; spacing: 10px;
         Badge { icon: tier == 0 ? Ic.check-circle : tier == 1 ? Ic.info : Ic.warning; tint: root.c; dim: 40px; y: (parent.height - self.height) / 2; }
         VerticalLayout { alignment: center; horizontal-stretch: 1;
-            Text { text: root.title; font-size: 13px; font-weight: 800; color: root.c; }
-            Text { text: root.sub; font-size: 11px; color: Theme.text-2; wrap: word-wrap; }
+            Text { text: root.title; font-size: 14px; font-weight: 800; color: root.c; }
+            Text { text: root.sub; font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
         }
     }
 }
@@ -241,7 +241,7 @@ export component Title inherits VerticalLayout {
     in property <string> sub;
     spacing: 4px;
     Text { text: root.title; font-size: 32px; font-weight: 800; color: Theme.text; }
-    Text { text: root.sub; font-size: 14px; color: Theme.text-2; wrap: word-wrap; }
+    Text { text: root.sub; font-size: 15px; color: Theme.text-2; wrap: word-wrap; }
 }
 
 // Floating action bar. R36 outer, 12px padding -> button R24 (h48): concentric.
@@ -268,7 +268,7 @@ export component ActionBar inherits Rectangle {
         padding: 12px; padding-left: 28px; spacing: 16px;
         VerticalLayout { alignment: center; horizontal-stretch: 1;
             Text { text: root.label; font-size: 16px; font-weight: 700; color: Theme.text; overflow: elide; }
-            Text { text: root.info; font-size: 12px; color: Theme.text-2; overflow: elide; }
+            Text { text: root.info; font-size: 13px; color: Theme.text-2; overflow: elide; }
         }
         Btn { text: root.button; enabled: root.enabled; danger: root.danger; }
     }
@@ -291,6 +291,6 @@ export component EmptyArt inherits Rectangle {
             Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.good.with-alpha(0.6); x: parent.width / 2 + 60px; y: 142px; }
         }
         Text { text: root.title; font-size: 18px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
-        Text { text: root.text; font-size: 13px; color: Theme.text-2; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: root.text; font-size: 14px; color: Theme.text-2; horizontal-alignment: center; wrap: word-wrap; }
     }
 }

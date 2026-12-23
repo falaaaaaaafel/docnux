@@ -498,12 +498,12 @@ fn reasons(f: &Finding) -> Vec<ReasonRow> {
 
 /// Per-module palette (hue in degrees), indexed by page id.
 fn module_hue(p: i32) -> f32 {
-    [290.0, 150.0, 215.0, 25.0, 175.0, 38.0, 335.0, 255.0, 200.0, 265.0, 235.0, 12.0, 165.0, 245.0].get(p as usize).copied().unwrap_or(250.0)
+    { let _ = p; 218.0 } // one hue everywhere: a single accent, no per-page recolouring
 }
 fn palette(p: i32, dark: bool) -> [[f32; 3]; 4] {
     let h = module_hue(p);
     let c = |h: f32, sat: f32, v: f32| { let c = hsv(h, sat, v); [c.red() as f32, c.green() as f32, c.blue() as f32] };
-    if dark { [c(h, 0.58, 0.27), c(h + 28.0, 0.68, 0.09), c(h, 0.66, 0.93), c(h + 38.0, 0.64, 0.96)] }
+    if dark { [c(h, 0.16, 0.13), c(h, 0.20, 0.08), c(h, 0.58, 1.0), c(h + 14.0, 0.50, 1.0)] }
     else { [c(h, 0.13, 0.99), c(h + 28.0, 0.24, 0.92), c(h, 0.72, 0.86), c(h + 38.0, 0.68, 0.90)] }
 }
 fn set_pal(t: &Theme, p: &[[f32; 3]; 4]) {
