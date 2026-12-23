@@ -269,17 +269,6 @@ Bug reports, ideas, translations and pull requests are welcome. [CONTRIBUTING.md
 
 [Report a bug](https://github.com/falaaaaaaafel/docnux/issues/new?template=bug.yml) · [Suggest something](https://github.com/falaaaaaaafel/docnux/issues/new?template=idea.yml) · [Report a security problem](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-### Contributors
-
-<table>
-<tr>
-<td align="center" width="160"><a href="https://github.com/falaaaaaaafel"><img src="https://github.com/falaaaaaaafel.png?size=160" width="80" alt=""><br><b>falaaaaaaafel</b></a><br>Creator, direction, testing</td>
-<td align="center" width="160"><a href="https://github.com/claude"><img src="https://github.com/claude.png?size=160" width="80" alt=""><br><b>Claude</b></a><br>Code, design, docs</td>
-</tr>
-</table>
-
-Your name can be here too. See [everyone who contributed](https://github.com/falaaaaaaafel/docnux/graphs/contributors).
-
 ## License
 
 [MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC). The font is a subset of [Inter](https://rsms.me/inter/), renamed as its [licence](crates/app/assets/fonts/OFL.txt) requires.
