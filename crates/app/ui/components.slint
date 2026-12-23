@@ -1,0 +1,296 @@
+import { Theme } from "theme.slint";
+import { Ic } from "icons.slint";
+import { AppState, Seg } from "state.slint";
+
+export component Icon inherits Image {
+    in property <int> kind: 0;
+    in property <color> tint: Theme.text;
+    in property <length> size: 24px;
+    source: Ic.all[max(0, kind)];
+    colorize: tint;
+    width: size; height: size;
+    image-fit: contain;
+}
+
+// Card: R28. Children sit at padding 14 -> inner radius 14.
+export component Glass inherits Rectangle {
+    background: Theme.glass;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: Theme.stroke;
+}
+
+// Pill button (radius = height/2). Press = 0.96 over 150ms; hover/press use a Material state layer.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    in property <int> icon: -1;
+    callback clicked();
+    height: 48px;
+    width: max(104px, l.preferred-width);
+    border-radius: self.height / 2;
+    background: !enabled ? Theme.track
+        : primary ? (danger ? @linear-gradient(135deg, #fb7185 0%, #f43f5e 100%) : @linear-gradient(135deg, Theme.accent 0%, Theme.accent-2 100%))
+        : Theme.glass-strong;
+    border-width: primary ? 0px : 1px;
+    border-color: Theme.stroke;
+    opacity: enabled ? 1.0 : 0.5;
+    transform-scale: ta.pressed && enabled ? 0.96 : 1.0;
+    animate transform-scale { duration: Theme.t-press; easing: ease-out; }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: ta.pressed ? #ffffff2a : (ta.has-hover && enabled) ? #ffffff14 : transparent;
+        animate background { duration: 120ms; }
+    }
+    // optical alignment: icon side gets 2px less padding than the text side
+    l := HorizontalLayout {
+        padding-left: root.icon >= 0 ? 18px : 22px; padding-right: 22px; spacing: 8px; alignment: center;
+        if root.icon >= 0 : Icon { kind: root.icon; size: 20px; tint: root.primary ? white : Theme.text; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: root.primary ? white : Theme.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <int> icon: -1;
+    in property <bool> on: false;
+    callback clicked();
+    height: 36px;
+    width: l.preferred-width;
+    border-radius: 18px;
+    background: on ? Theme.accent : Theme.glass;
+    border-width: 1px; border-color: on ? transparent : Theme.stroke;
+    animate background { duration: Theme.t-state; easing: ease-out; }
+    transform-scale: ta.pressed ? 0.96 : 1.0;
+    animate transform-scale { duration: Theme.t-press; easing: ease-out; }
+    l := HorizontalLayout { padding-left: root.icon >= 0 ? 12px : 16px; padding-right: 16px; spacing: 6px; alignment: center;
+        if root.icon >= 0 : Icon { kind: root.icon; size: 18px; tint: root.on ? white : Theme.text-2; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: root.on ? white : Theme.text-2; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    callback toggled();
+    width: 56px; height: 32px; border-radius: 16px;
+    background: on ? Theme.good : Theme.track;
+    border-width: 1px; border-color: Theme.stroke;
+    animate background { duration: Theme.t-state; easing: ease-out; }
+    Rectangle {
+        width: ta.pressed ? 30px : 26px; height: 26px; border-radius: 13px; y: 3px;
+        x: root.on ? root.width - self.width - 3px : 3px;
+        background: white;
+        animate x { duration: 250ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate width { duration: 120ms; easing: ease-out; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.toggled(); } }
+}
+
+export component Check inherits Rectangle {
+    in property <bool> on;
+    in property <color> tint: Theme.accent;
+    width: 28px; height: 28px; border-radius: 14px;
+    background: on ? tint : transparent;
+    border-width: 2px; border-color: on ? tint : Theme.text-3;
+    animate background { duration: Theme.t-state; easing: ease-out; }
+    animate border-color { duration: Theme.t-state; easing: ease-out; }
+    Icon { kind: Ic.check; size: 18px; tint: white; x: 3px; y: 3px; opacity: root.on ? 1 : 0; animate opacity { duration: Theme.t-state; easing: ease-out; } }
+}
+
+export component TierPill inherits Rectangle {
+    in property <int> tier;
+    in property <bool> busy: false;
+    height: 24px; width: t.preferred-width + 20px; border-radius: 12px;
+    property <color> c: busy ? Theme.bad : tier == 0 ? Theme.good : tier == 1 ? Theme.warn : Theme.bad;
+    background: c.with-alpha(0.18);
+    t := Text { text: busy ? @tr("In use") : tier == 0 ? @tr("Safe") : tier == 1 ? @tr("Review") : @tr("Risky"); color: c; font-size: 11px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// Tinted icon tile. radius = 0.3 * dim  ->  concentric inside a card with padding = card radius - radius.
+export component Badge inherits Rectangle {
+    in property <int> icon;
+    in property <color> tint;
+    in property <length> dim: 48px;
+    width: dim; height: dim; border-radius: dim * 0.3;
+    background: tint.with-alpha(0.20);
+    Icon { kind: root.icon; tint: root.tint; size: root.dim * 0.55; x: (root.dim - self.width) / 2; y: (root.dim - self.height) / 2; }
+}
+
+// Risk meter: gradient scale with the three tier zones and a marker at the item's risk.
+export component RiskMeter inherits Rectangle {
+    in property <float> risk;
+    height: 8px; border-radius: 4px;
+    background: @linear-gradient(90deg, Theme.good 0%, Theme.good 20%, Theme.warn 38%, Theme.warn 55%, Theme.bad 75%, Theme.bad 100%);
+    Rectangle {
+        width: 14px; height: 14px; border-radius: 7px; background: white; y: -3px;
+        x: max(0px, min(root.width - 14px, (root.width - 14px) * root.risk));
+        border-width: 2px; border-color: #00000055;
+        animate x { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+}
+
+export component Ring inherits Rectangle {
+    in property <string> arc;
+    in property <color> tint: Theme.accent;
+    in property <length> thickness: 9px;
+    Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 100;
+        commands: "M50 6 A44 44 0 1 1 49.99 6";
+        stroke: Theme.track; stroke-width: root.thickness * 100 / root.width * 1px; fill: transparent;
+    }
+    Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 100;
+        commands: root.arc;
+        stroke: root.tint; stroke-width: root.thickness * 100 / root.width * 1px; stroke-line-cap: round; fill: transparent;
+        animate stroke { duration: Theme.t-panel; }
+    }
+    @children
+}
+
+export component Donut inherits Rectangle {
+    in property <[Seg]> segs;
+    in property <length> thickness: 16px;
+    Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 100;
+        commands: "M50 8 A42 42 0 1 1 49.99 8";
+        stroke: Theme.track; stroke-width: root.thickness * 100 / root.width * 1px; fill: transparent;
+    }
+    for s in root.segs : Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 100;
+        commands: s.arc; stroke: s.tint; stroke-width: root.thickness * 100 / root.width * 1px; stroke-line-cap: butt; fill: transparent;
+    }
+    @children
+}
+
+// Before / after disk bar: solid = used after cleaning, soft band = space that will be freed.
+export component DiskBar inherits Rectangle {
+    in property <float> used;
+    in property <float> after;
+    height: 16px; border-radius: 8px; background: Theme.track; clip: true;
+    Rectangle { x: 0px; width: parent.width * root.used; height: parent.height; background: Theme.good.with-alpha(0.55); animate width { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); } }
+    Rectangle { x: 0px; width: parent.width * root.after; height: parent.height; background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-2 100%); animate width { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); } }
+}
+
+export component Spark inherits Rectangle {
+    in property <string> line;
+    in property <string> area;
+    in property <color> tint: Theme.accent;
+    clip: true;
+    Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 30;
+        commands: root.area; fill: @linear-gradient(180deg, root.tint.with-alpha(0.35) 0%, root.tint.with-alpha(0.0) 100%); stroke: transparent;
+    }
+    Path {
+        width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 30;
+        commands: root.line; stroke: root.tint; stroke-width: 1.6px; stroke-line-join: round; stroke-line-cap: round; fill: transparent;
+    }
+}
+
+// Scan -> Review -> Clean progress strip (explains the flow at a glance).
+component StepNode inherits VerticalLayout {
+    in property <int> icon; in property <string> label; in property <int> idx; in property <int> step;
+    spacing: 6px; width: 76px;
+    Rectangle { width: 40px; height: 40px; border-radius: 20px;
+        background: root.step > root.idx ? Theme.good : root.step == root.idx ? Theme.accent : Theme.track;
+        animate background { duration: Theme.t-state; easing: ease-out; }
+        Icon { kind: root.step > root.idx ? Ic.check : root.icon; size: 22px; tint: root.step >= root.idx ? white : Theme.text-3; x: 9px; y: 9px; }
+    }
+    Text { text: root.label; font-size: 12px; font-weight: root.step == root.idx ? 800 : 600; color: root.step >= root.idx ? Theme.text : Theme.text-3; horizontal-alignment: center; }
+}
+component StepLine inherits Rectangle {
+    in property <bool> done;
+    height: 3px; border-radius: 2px; background: Theme.track; y: 18px;
+    Rectangle { width: root.done ? parent.width : 0px; height: parent.height; border-radius: 2px; background: Theme.good; animate width { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); } }
+}
+export component Steps inherits HorizontalLayout {
+    in property <int> step;
+    alignment: start; spacing: 0px;
+    StepNode { icon: Ic.search; label: @tr("Scan"); idx: 0; step: root.step; }
+    VerticalLayout { alignment: start; width: 72px; Rectangle { height: 40px; StepLine { done: root.step > 0; width: parent.width; } } }
+    StepNode { icon: Ic.tune; label: @tr("Review"); idx: 1; step: root.step; }
+    VerticalLayout { alignment: start; width: 72px; Rectangle { height: 40px; StepLine { done: root.step > 1; width: parent.width; } } }
+    StepNode { icon: Ic.cleaning-services; label: @tr("Clean"); idx: 2; step: root.step; }
+}
+
+// What the three tiers mean, and what the app does for each.
+component LegendCard inherits Rectangle {
+    in property <int> tier; in property <string> title; in property <string> sub;
+    property <color> c: tier == 0 ? Theme.good : tier == 1 ? Theme.warn : Theme.bad;
+    height: 72px; border-radius: 20px; background: c.with-alpha(0.10); border-width: 1px; border-color: c.with-alpha(0.28);
+    HorizontalLayout { padding: 12px; spacing: 10px;
+        Badge { icon: tier == 0 ? Ic.check-circle : tier == 1 ? Ic.info : Ic.warning; tint: root.c; dim: 40px; y: (parent.height - self.height) / 2; }
+        VerticalLayout { alignment: center; horizontal-stretch: 1;
+            Text { text: root.title; font-size: 13px; font-weight: 800; color: root.c; }
+            Text { text: root.sub; font-size: 11px; color: Theme.text-2; wrap: word-wrap; }
+        }
+    }
+}
+export component TierLegend inherits HorizontalLayout {
+    spacing: 10px;
+    LegendCard { tier: 0; title: @tr("Safe"); sub: @tr("Regenerated automatically · deleted directly"); }
+    LegendCard { tier: 1; title: @tr("Review"); sub: @tr("May be needed · moved to Quarantine"); }
+    LegendCard { tier: 2; title: @tr("Risky"); sub: @tr("Personal or in-use data · not selected"); }
+}
+
+export component Title inherits VerticalLayout {
+    in property <string> title;
+    in property <string> sub;
+    spacing: 4px;
+    Text { text: root.title; font-size: 32px; font-weight: 800; color: Theme.text; }
+    Text { text: root.sub; font-size: 14px; color: Theme.text-2; wrap: word-wrap; }
+}
+
+// Floating action bar. R36 outer, 12px padding -> button R24 (h48): concentric.
+export component ActionBar inherits Rectangle {
+    in property <string> label;
+    in property <string> info;
+    in property <bool> enabled: true;
+    in property <bool> shown: true;
+    in property <string> button;
+    in property <bool> danger: false;
+    in property <length> host-h;
+    callback clicked();
+    height: 72px;
+    border-radius: Theme.r-sheet;
+    background: Theme.sheet;
+    border-width: 1px; border-color: Theme.stroke;
+    opacity: shown ? 1 : 0;
+    y: shown ? host-h - self.height - 20px : host-h;
+    animate opacity { duration: Theme.t-state; easing: ease-out; }
+    animate y { duration: 350ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    visible: self.opacity > 0.01;
+    drop-shadow-blur: 28px; drop-shadow-color: #00000055; drop-shadow-offset-y: 8px;
+    HorizontalLayout {
+        padding: 12px; padding-left: 28px; spacing: 16px;
+        VerticalLayout { alignment: center; horizontal-stretch: 1;
+            Text { text: root.label; font-size: 16px; font-weight: 700; color: Theme.text; overflow: elide; }
+            Text { text: root.info; font-size: 12px; color: Theme.text-2; overflow: elide; }
+        }
+        Btn { text: root.button; enabled: root.enabled; danger: root.danger; }
+    }
+}
+
+// Friendly empty state: layered concentric discs + orbiting dots + one clear sentence.
+export component EmptyArt inherits Rectangle {
+    in property <int> icon: 0;
+    in property <string> title;
+    in property <string> text;
+    in property <color> tint: Theme.accent;
+    VerticalLayout { alignment: center; spacing: 10px;
+        Rectangle { height: 176px;
+            Rectangle { width: 176px; height: 176px; border-radius: 88px; background: root.tint.with-alpha(0.06); x: (parent.width - self.width) / 2; }
+            Rectangle { width: 128px; height: 128px; border-radius: 64px; background: root.tint.with-alpha(0.10); x: (parent.width - self.width) / 2; y: 24px; }
+            Rectangle { width: 84px; height: 84px; border-radius: 42px; background: @linear-gradient(135deg, root.tint.with-alpha(0.9) 0%, Theme.accent-2.with-alpha(0.9) 100%); x: (parent.width - self.width) / 2; y: 46px;
+                Icon { kind: root.icon; size: 44px; tint: white; x: 20px; y: 20px; } }
+            Rectangle { width: 12px; height: 12px; border-radius: 6px; background: root.tint.with-alpha(0.55); x: parent.width / 2 + 78px; y: 36px; }
+            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.accent-2.with-alpha(0.55); x: parent.width / 2 - 88px; y: 120px; }
+            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Theme.good.with-alpha(0.6); x: parent.width / 2 + 60px; y: 142px; }
+        }
+        Text { text: root.title; font-size: 18px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
+        Text { text: root.text; font-size: 13px; color: Theme.text-2; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}

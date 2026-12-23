@@ -1,0 +1,24 @@
+//! CleanMyLinux core: scanning, risk model, safe deletion, analysis.
+pub mod apps;
+pub mod catalog;
+pub mod clean;
+pub mod config;
+pub mod distro;
+pub mod doctor;
+pub mod history;
+pub mod dupes;
+pub mod fmt;
+pub mod guard;
+pub mod lens;
+pub mod malware;
+pub mod media;
+pub mod monitor;
+pub mod paths;
+pub mod proto;
+pub mod quarantine;
+pub mod risk;
+pub mod scan;
+pub mod schedule;
+pub mod startup;
+pub mod updates;
+pub mod walk;

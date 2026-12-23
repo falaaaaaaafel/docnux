@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -Dm755 target/release/cleanmylinux debian/cleanmylinux/usr/bin/cleanmylinux
+	install -Dm755 target/release/cleanmylinux-helper debian/cleanmylinux/usr/libexec/cleanmylinux/cleanmylinux-helper
+	install -Dm644 packaging/cleanmylinux.desktop debian/cleanmylinux/usr/share/applications/cleanmylinux.desktop
+	install -Dm644 crates/app/assets/icon-256.png debian/cleanmylinux/usr/share/icons/hicolor/256x256/apps/cleanmylinux.png
+	install -Dm644 crates/app/assets/icon-512.png debian/cleanmylinux/usr/share/icons/hicolor/512x512/apps/cleanmylinux.png
+	install -Dm644 crates/app/assets/icon.svg debian/cleanmylinux/usr/share/icons/hicolor/scalable/apps/cleanmylinux.svg
+	install -d debian/cleanmylinux/usr/share/polkit-1/actions
+	sed 's|@HELPER@|/usr/libexec/cleanmylinux/cleanmylinux-helper|' packaging/org.cleanmylinux.helper.policy.in \
+	  > debian/cleanmylinux/usr/share/polkit-1/actions/org.cleanmylinux.helper.policy
+
+override_dh_dwz override_dh_strip:

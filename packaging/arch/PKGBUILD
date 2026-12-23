@@ -1,0 +1,29 @@
+# Build from a repo checkout: cd packaging/arch && makepkg -f
+pkgname=cleanmylinux
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Smart Linux cleaner: junk, duplicates, privacy, monitor'
+arch=(x86_64 aarch64)
+url='https://github.com/falaaaaaaafel/cleanmylinux'
+license=(MIT)
+depends=(polkit fontconfig libxkbcommon)
+makedepends=(cargo)
+options=(!lto)
+
+build() {
+  cd "$startdir/../.."
+  cargo build --release --locked --target-dir "$srcdir/target"
+}
+
+package() {
+  cd "$startdir/../.."
+  local t="$srcdir/target/release" p=packaging
+  install -Dm755 "$t/cleanmylinux" "$pkgdir/usr/bin/cleanmylinux"
+  install -Dm755 "$t/cleanmylinux-helper" "$pkgdir/usr/libexec/cleanmylinux/cleanmylinux-helper"
+  install -Dm644 $p/cleanmylinux.desktop "$pkgdir/usr/share/applications/cleanmylinux.desktop"
+  install -Dm644 crates/app/assets/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/cleanmylinux.png"
+  install -Dm644 crates/app/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/cleanmylinux.png"
+  install -Dm644 crates/app/assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/cleanmylinux.svg"
+  sed 's|@HELPER@|/usr/libexec/cleanmylinux/cleanmylinux-helper|' $p/org.cleanmylinux.helper.policy.in \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/polkit-1/actions/org.cleanmylinux.helper.policy"
+}

@@ -1,0 +1,10 @@
+[package]
+name = "cleanmylinux-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cleanmylinux-core = { path = "../core" }
+serde_json = "1"
+libc = "0.2"

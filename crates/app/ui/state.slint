@@ -1,0 +1,236 @@
+export struct RuleRow { id: string, name: string, desc: string, size: string, count: string, tier: int, risk: float, icon: int, tint: color, selected: bool, scope: string, in-use: bool }
+export struct ItemRow { name: string, size: string, age: string, tier: int }
+export struct ReasonRow { icon: int, text: string, tone: int }
+export struct DupRow { kind: int, title: string, sub: string, size: string, checked: bool, keep: bool, icon: int, tint: color }
+export struct Tile { x: float, y: float, w: float, h: float, name: string, size: string, tint: color, is-dir: bool, selected: bool, pct: string }
+export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int, tint: color }
+export struct AppRow { name: string, desc: string, size: string, kind: string, initial: string, tint: color }
+export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
+export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
+export struct QRow { id: string, when: string, label: string, count: string, size: string }
+export struct Seg { x: float, frac: float, tint: color, arc: string, label: string, size: string, pct: string }
+export struct GroupRow { name: string, size: string, count: string, tint: color, icon: int, page: int }
+
+export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
+export struct HistRow { when: string, label: string, freed: string }
+
+export global Pg {
+    out property <int> smart: 0;
+    out property <int> junk: 1;
+    out property <int> privacy: 2;
+    out property <int> dupes: 3;
+    out property <int> lens: 4;
+    out property <int> large: 5;
+    out property <int> apps: 6;
+    out property <int> startup: 7;
+    out property <int> monitor: 8;
+    out property <int> quarantine: 9;
+    out property <int> settings: 10;
+    out property <int> media: 11;
+    out property <int> doctor: 12;
+    out property <int> history: 13;
+    out property <int> malware: 14;
+    out property <int> updates: 15;
+}
+
+export struct InfoRow { title: string, sub: string, tag: string }
+
+export global AppState {
+    in-out property <int> page: 0;
+    in-out property <bool> dark: true;
+    in-out property <string> toast: "";
+    in-out property <bool> toast-on: false;
+    in-out property <string> distro: "Linux";
+    in-out property <string> disk-text: "";
+    in-out property <float> disk-frac: 0;
+    in-out property <float> disk-after: 0;
+    in-out property <string> disk-after-text: "";
+
+    // smart scan
+    in-out property <int> scan-state: 0; // 0 idle 1 scanning 2 results 3 cleaning 4 done
+    in-out property <int> step: 0;       // 0 pindai 1 tinjau 2 bersihkan 3 selesai
+    in-out property <string> ring-arc: "M0 0";
+    in-out property <color> ring-color: #7080ff;
+    in-out property <string> ring-big: "–";
+    in-out property <string> ring-small: @tr("Not scanned");
+    in-out property <string> hero-title: @tr("Ready to scan");
+    in-out property <string> hero-sub: @tr("Scan your system to find junk, duplicates, and app leftovers.");
+    in-out property <string> reclaim-text: "0 B";
+    in-out property <string> selected-text: "0 B";
+    in-out property <int> selected-count: 0;
+    in-out property <[Seg]> segs: [];
+    in-out property <[GroupRow]> groups: [];
+
+    // junk + privacy
+    in-out property <[RuleRow]> junk-rules: [];
+    in-out property <[RuleRow]> privacy-rules: [];
+    in-out property <string> junk-sel-text: "0 B";
+    in-out property <int> junk-sel-count: 0;
+    in-out property <string> priv-sel-text: "0 B";
+    in-out property <int> priv-sel-count: 0;
+    in-out property <float> target: 0;
+    in-out property <string> target-text: "";
+    in-out property <bool> sheet-open: false;
+    in-out property <string> sheet-title: "";
+    in-out property <string> sheet-sub: "";
+    in-out property <float> sheet-risk: 0;
+    in-out property <int> sheet-tier: 0;
+    in-out property <string> sheet-action: "";
+    in-out property <[ReasonRow]> sheet-reasons: [];
+    in-out property <[ItemRow]> sheet-items: [];
+
+    // duplicates
+    in-out property <[DupRow]> dupes: [];
+    in-out property <bool> dupe-busy: false;
+    in-out property <string> dupe-status: @tr("Find identical files in your home folder.");
+    in-out property <string> dupe-sel-text: "0 B";
+    in-out property <int> dupe-sel-count: 0;
+
+    // space lens
+    in-out property <[Tile]> tiles: [];
+    in-out property <bool> lens-busy: false;
+    in-out property <string> lens-path: "";
+    in-out property <string> lens-total: "";
+    in-out property <string> lens-sel-name: "";
+    in-out property <string> lens-sel-size: "";
+    in-out property <bool> lens-has-sel: false;
+
+    // large files
+    in-out property <[FileRow]> large: [];
+    in-out property <bool> large-busy: false;
+    in-out property <string> large-status: @tr("Find large files you haven't touched in a long time.");
+    in-out property <string> large-sel-text: "0 B";
+    in-out property <int> large-sel-count: 0;
+
+    // apps
+    in-out property <[AppRow]> apps: [];
+    in-out property <bool> apps-busy: false;
+    in-out property <string> app-query: "";
+    in-out property <int> app-sel: -1;
+    in-out property <string> app-detail: "";
+    in-out property <bool> app-left: true;
+
+    in-out property <[StartRow]> startup: [];
+
+    // monitor
+    in-out property <string> cpu-arc: "M0 0";
+    in-out property <string> mem-arc: "M0 0";
+    in-out property <string> dsk-arc: "M0 0";
+    in-out property <string> cpu-text: "0%";
+    in-out property <string> mem-text: "0%";
+    in-out property <string> dsk-text: "0%";
+    in-out property <string> mem-sub: "";
+    in-out property <string> cpu-line: "M0 30";
+    in-out property <string> cpu-area: "M0 30";
+    in-out property <string> net-line: "M0 30";
+    in-out property <string> net-area: "M0 30";
+    in-out property <string> net-text: "";
+    in-out property <string> temp-text: "–";
+    in-out property <string> batt-text: "–";
+    in-out property <string> up-text: "";
+    in-out property <string> load-text: "";
+    in-out property <[ProcRow]> procs: [];
+
+    in-out property <[QRow]> qrows: [];
+    in-out property <string> q-total: "0 B";
+    in-out property <string> history: "";
+
+    // settings
+    in-out property <bool> dry-run: false;
+    in-out property <bool> sound-on: true;
+    in-out property <int> q-days: 7;
+    in-out property <int> risk-pct: 25;
+    in-out property <int> artifact-days: 45;
+    in-out property <int> dup-kb: 256;
+    in-out property <int> large-mb: 100;
+    in-out property <string> helper-text: "";
+
+    // media cleaner
+    in-out property <[FileRow]> media: [];
+    in-out property <bool> media-busy: false;
+    in-out property <string> media-status: @tr("Find old screenshots, installers, and forgotten downloads.");
+    in-out property <string> media-sel-text: "0 B";
+    in-out property <int> media-sel-count: 0;
+    // dokter linux
+    in-out property <[CheckRow]> checks: [];
+    in-out property <bool> doctor-busy: false;
+    in-out property <bool> doctor-done: false;
+    in-out property <int> doctor-score: 0;
+    in-out property <string> doctor-arc: "M0 0";
+    in-out property <color> doctor-color: #7080ff;
+    in-out property <string> doctor-title: @tr("Linux Doctor is ready to check");
+    in-out property <string> doctor-sub: @tr("The check is read-only. Nothing changes without your approval.");
+    in-out property <int> doctor-bad: 0;
+    in-out property <int> doctor-warn: 0;
+    in-out property <int> doctor-ok: 0;
+    in-out property <bool> fix-open: false;
+    in-out property <string> fix-title: "";
+    in-out property <string> fix-cmd: "";
+    in-out property <bool> fix-busy: false;
+    // riwayat
+    in-out property <string> hist-line: "M0 15 L100 15";
+    in-out property <string> hist-area: "M0 15 L100 15 L100 30 L0 30 Z";
+    in-out property <string> hist-min: "";
+    in-out property <string> hist-max: "";
+    in-out property <string> hist-forecast: "";
+    in-out property <string> hist-total: "";
+    in-out property <int> hist-days: 30;
+    in-out property <[HistRow]> hist-rows: [];
+    // jadwal
+    in-out property <int> schedule: 0;
+    in-out property <int> notify-gb: 2;
+
+    callback media-scan();
+    callback media-toggle(int);
+    callback media-clean();
+    in-out property <bool> mal-busy: false;
+    in-out property <bool> mal-done: false;
+    in-out property <bool> mal-available: true;
+    in-out property <string> mal-text: "";
+    in-out property <[InfoRow]> mal-rows: [];
+    in-out property <bool> upd-busy: false;
+    in-out property <bool> upd-done: false;
+    in-out property <string> upd-text: @tr("Check for pending updates");
+    in-out property <[InfoRow]> upd-rows: [];
+    callback mal-run();
+    callback upd-refresh();
+    callback doctor-run();
+    callback doctor-fix(int);
+    callback fix-confirm();
+    callback fix-cancel();
+    callback hist-range(int);
+    callback set-schedule(int);
+
+    callback nav(int);
+    callback tap();
+    callback scan();
+    callback clean(int);
+    callback toggle-rule(string);
+    callback preset(int);
+    callback set-target(float);
+    callback open-detail(string);
+    callback close-sheet();
+    callback dupes-scan();
+    callback dupe-toggle(int);
+    callback dupes-clean();
+    callback lens-click(int);
+    callback lens-up();
+    callback lens-goto(int);
+    callback lens-trash();
+    callback large-scan();
+    callback large-toggle(int);
+    callback large-clean();
+    callback app-query-edited(string);
+    callback app-select(int);
+    callback app-uninstall(int);
+    callback startup-toggle(int);
+    callback proc-kill(int);
+    callback boost-memory();
+    callback q-restore(string);
+    callback q-purge(string);
+    callback q-purge-all();
+    callback set-dark(bool);
+    callback set-dry(bool);
+    callback set-sound(bool);
+    callback bump(int, int);
+}

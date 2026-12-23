@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CleanMyLinux
+Comment=Smart Linux cleaner: junk, duplicates, privacy, monitor
+Exec=cleanmylinux
+Icon=cleanmylinux
+Categories=System;Utility;
+Terminal=false

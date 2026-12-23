@@ -1,0 +1,747 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: ui/app.slint
+msgid "Smart Care"
+msgstr ""
+
+#: ui/app.slint
+msgid "CLEANUP"
+msgstr ""
+
+#: ui/app.slint
+msgid "System Junk"
+msgstr ""
+
+#: ui/app.slint
+msgid "PROTECTION"
+msgstr ""
+
+#: ui/app.slint
+msgid "Malware Removal"
+msgstr ""
+
+#: ui/app.slint
+msgid "Privacy"
+msgstr ""
+
+#: ui/app.slint
+msgid "PERFORMANCE"
+msgstr ""
+
+#: ui/app.slint
+msgid "Linux Doctor"
+msgstr ""
+
+#: ui/app.slint
+msgid "Startup"
+msgstr ""
+
+#: ui/app.slint
+msgid "Monitor"
+msgstr ""
+
+#: ui/app.slint
+msgid "APPLICATIONS"
+msgstr ""
+
+#: ui/app.slint
+msgid "Uninstaller"
+msgstr ""
+
+#: ui/app.slint
+msgid "Updater"
+msgstr ""
+
+#: ui/app.slint
+msgid "MY CLUTTER"
+msgstr ""
+
+#: ui/app.slint
+msgid "Media & Downloads"
+msgstr ""
+
+#: ui/app.slint
+msgid "Duplicates"
+msgstr ""
+
+#: ui/app.slint
+msgid "Large & Old Files"
+msgstr ""
+
+#: ui/app.slint
+msgid "SPACE"
+msgstr ""
+
+#: ui/app.slint
+msgid "Space Lens"
+msgstr ""
+
+#: ui/app.slint
+msgid "MORE"
+msgstr ""
+
+#: ui/app.slint
+msgid "History"
+msgstr ""
+
+#: ui/app.slint
+msgid "Quarantine"
+msgstr ""
+
+#: ui/app.slint
+msgid "Settings"
+msgstr ""
+
+#: ui/app.slint
+msgid "Risk score {}%"
+msgstr ""
+
+#: ui/app.slint
+msgid "Why this rating"
+msgstr ""
+
+#: ui/app.slint
+msgid "Largest contents"
+msgstr ""
+
+#: ui/app.slint
+msgid "Command to run as admin (via a restricted helper, no shell):"
+msgstr ""
+
+#: ui/app.slint
+msgid "Cancel"
+msgstr ""
+
+#: ui/app.slint
+msgid "Running…"
+msgstr ""
+
+#: ui/app.slint
+msgid "Run fix"
+msgstr ""
+
+#: ui/components.slint
+msgid "In use"
+msgstr ""
+
+#: ui/components.slint
+msgid "Safe"
+msgstr ""
+
+#: ui/components.slint
+msgid "Review"
+msgstr ""
+
+#: ui/components.slint
+msgid "Risky"
+msgstr ""
+
+#: ui/components.slint
+msgid "Scan"
+msgstr ""
+
+#: ui/components.slint
+msgid "Clean"
+msgstr ""
+
+#: ui/components.slint
+msgid "Regenerated automatically · deleted directly"
+msgstr ""
+
+#: ui/components.slint
+msgid "May be needed · moved to Quarantine"
+msgstr ""
+
+#: ui/components.slint
+msgid "Personal or in-use data · not selected"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} · {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "risk {}%"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Select safe"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clear"
+msgstr ""
+
+#: ui/pages.slint
+msgid "All"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Space to free"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clean {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} categories selected · dry run (nothing is deleted)"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} categories selected · risky items go to Quarantine and can be undone"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Simulate"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Caches, logs, packages, and developer artifacts, rated by a risk model."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Not scanned yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Your system is clean"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Run Smart Scan to see what can be cleaned."
+msgstr ""
+
+#: ui/pages.slint
+msgid "There is no junk worth removing right now."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Browser caches, history, and activity traces. Risky items are not selected automatically."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No traces found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Run Smart Scan to check for privacy traces."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No privacy traces were found."
+msgstr ""
+
+#: ui/pages.slint
+msgid "{}  ·  {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan again"
+msgstr ""
+
+#: ui/pages.slint
+msgid "can be freed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Where the space comes from"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Disk before → after"
+msgstr ""
+
+#: ui/pages.slint
+msgid "used"
+msgstr ""
+
+#: ui/pages.slint
+msgid "freed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Smart tools"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Staged BLAKE3 hashing"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Treemap disk map"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan with ClamAV"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Pending package updates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Large & old files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Top-N with a min-heap"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Speed up memory"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Free the page cache"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scanning…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan for duplicates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Comparing…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No results yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The app compares sizes, then a 64 KiB hash, then a full BLAKE3 hash. The best copy is always kept."
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} · {} wasted"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Keep"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Delete {} copies"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} will be freed · moved to Quarantine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Move"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Up"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Home"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Root /"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} · move to Quarantine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Find large files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Searching…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds the largest files in your folders using a min-heap, without loading the whole list into memory."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Move {} files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} · can be restored from Quarantine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uninstall apps along with their leftover config and cache."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Search apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Also remove leftover files (quarantined)"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Loading apps…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The list comes straight from your distro's package manager."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uninstall selected app"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uninstall"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Cut boot time by disabling programs that start automatically."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No items"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No autostart programs or user systemd services."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Live telemetry from /proc & /sys, smoothed with EWMA."
+msgstr ""
+
+#: ui/pages.slint
+msgid "CPU"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Memory"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Disk /"
+msgstr ""
+
+#: ui/pages.slint
+msgid "CPU, 60 seconds"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Network  {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Temperature"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Battery"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uptime"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Top processes"
+msgstr ""
+
+#: ui/pages.slint
+msgid "CPU {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Used: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Empty all"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Quarantine is empty"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Items deleted with medium risk are held here so you can restore them at any time."
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} · {} items · {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Restore"
+msgstr ""
+
+#: ui/pages.slint
+msgid "All changes are saved automatically."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dark mode"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dark glass theme with Material accents."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Sound effects"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Soft tones for taps, finished scans, and success."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dry run"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Simulate cleaning without deleting anything."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Quarantine period"
+msgstr ""
+
+#: ui/pages.slint
+msgid "0 = delete permanently, no quarantine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Auto-select threshold"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Items with risk ≤ this value are selected automatically"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Stale build artifacts"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Minimum age of node_modules/target before they are suggested"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Minimum duplicate size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files smaller than this are ignored"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Large file size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Threshold for the large file search"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scheduled scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "User systemd timer. You get a notification when safe junk passes the threshold."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Off"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Daily"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Weekly"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Notification threshold"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Notify when safe junk exceeds this size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Privileged helper"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan media"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks for old screenshots, installers (.AppImage .deb .iso .zip), and downloads you haven't opened in a long time."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Move {} items"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Full diagnosis and 1-click fixes from a safe list."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checking…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check again"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Start check"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} issues"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} suggestions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} healthy"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check system health"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Disk, memory, swap, temperature, systemd services, package locks, time, DNS, and more. Every fix shows the exact command before it runs."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Disk usage trends and every cleanup you've ever run."
+msgstr ""
+
+#: ui/pages.slint
+msgid "7 days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "30 days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "90 days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Disk usage /"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Total freed all time"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Recent cleanups"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No history yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Every cleanup will be logged here along with the space freed."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan your home folder with ClamAV. Nothing is deleted without your approval."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uses the clamscan command. Keep signatures fresh with freshclam."
+msgstr ""
+
+#: ui/pages.slint
+msgid "ClamAV is not installed. Install the clamav package to enable scanning."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Start scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check for malware"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds viruses and unwanted files in your home folder, including Windows malware you might forward to others."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Pending package and Flatpak updates."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "Not scanned"
+msgstr ""
+
+#: ui/state.slint
+msgid "Ready to scan"
+msgstr ""
+
+#: ui/state.slint
+msgid "Scan your system to find junk, duplicates, and app leftovers."
+msgstr ""
+
+#: ui/state.slint
+msgid "Find identical files in your home folder."
+msgstr ""
+
+#: ui/state.slint
+msgid "Find large files you haven't touched in a long time."
+msgstr ""
+
+#: ui/state.slint
+msgid "Find old screenshots, installers, and forgotten downloads."
+msgstr ""
+
+#: ui/state.slint
+msgid "Linux Doctor is ready to check"
+msgstr ""
+
+#: ui/state.slint
+msgid "The check is read-only. Nothing changes without your approval."
+msgstr ""
+
+#: ui/state.slint
+msgid "Check for pending updates"
+msgstr ""

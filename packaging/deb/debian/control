@@ -1,0 +1,14 @@
+Source: cleanmylinux
+Section: utils
+Priority: optional
+Maintainer: CleanMyLinux Maintainers <maintainers@cleanmylinux.invalid>
+Build-Depends: debhelper-compat (= 13), cargo, rustc
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: cleanmylinux
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, polkitd | policykit-1
+Description: Smart Linux cleaner
+ Cleans junk, finds duplicates, protects privacy and monitors the system.
+ System-area cleanup runs through a polkit-authorised helper.

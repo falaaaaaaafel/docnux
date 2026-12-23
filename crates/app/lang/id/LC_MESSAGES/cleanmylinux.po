@@ -1,0 +1,578 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: cleanmylinux\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "CLEANUP"
+msgstr "PEMBERSIHAN"
+
+msgid "Smart Scan"
+msgstr "Smart Scan"
+
+msgid "System Junk"
+msgstr "Sampah Sistem"
+
+msgid "Media & Downloads"
+msgstr "Media & Unduhan"
+
+msgid "PROTECTION"
+msgstr "PERLINDUNGAN"
+
+msgid "Privacy"
+msgstr "Privasi"
+
+msgid "Malware Removal"
+msgstr "Penghapus Malware"
+
+msgid "Linux Doctor"
+msgstr "Linux Doctor"
+
+msgid "SPEED"
+msgstr "KECEPATAN"
+
+msgid "Startup"
+msgstr "Startup"
+
+msgid "Monitor"
+msgstr "Monitor"
+
+msgid "APPS"
+msgstr "APLIKASI"
+
+msgid "Uninstaller"
+msgstr "Pencopot Pemasangan"
+
+msgid "Updater"
+msgstr "Pembaruan"
+
+msgid "FILES"
+msgstr "FILE"
+
+msgid "Space Lens"
+msgstr "Space Lens"
+
+msgid "Duplicates"
+msgstr "Duplikat"
+
+msgid "Large & Old Files"
+msgstr "File Besar & Lama"
+
+msgid "MORE"
+msgstr "LAINNYA"
+
+msgid "History"
+msgstr "Riwayat"
+
+msgid "Quarantine"
+msgstr "Karantina"
+
+msgid "Settings"
+msgstr "Pengaturan"
+
+msgid "Risk score {}%"
+msgstr "Skor risiko {}%"
+
+msgid "Why this rating"
+msgstr "Alasan penilaian ini"
+
+msgid "Largest contents"
+msgstr "Isi terbesar"
+
+msgid "Command to run as admin (via a restricted helper, no shell):"
+msgstr "Perintah yang dijalankan sebagai admin (lewat helper terbatas, tanpa shell):"
+
+msgid "Cancel"
+msgstr "Batal"
+
+msgid "Running…"
+msgstr "Berjalan…"
+
+msgid "Run fix"
+msgstr "Jalankan perbaikan"
+
+msgid "In use"
+msgstr "Sedang dipakai"
+
+msgid "Safe"
+msgstr "Aman"
+
+msgid "Review"
+msgstr "Tinjau"
+
+msgid "Risky"
+msgstr "Berisiko"
+
+msgid "Scan"
+msgstr "Pindai"
+
+msgid "Clean"
+msgstr "Bersihkan"
+
+msgid "Regenerated automatically · deleted directly"
+msgstr "Dibuat ulang otomatis · dihapus langsung"
+
+msgid "May be needed · moved to Quarantine"
+msgstr "Mungkin masih diperlukan · dipindah ke Karantina"
+
+msgid "Personal or in-use data · not selected"
+msgstr "Data pribadi atau sedang dipakai · tidak dipilih"
+
+msgid "{} · {}"
+msgstr "{} · {}"
+
+msgid "risk {}%"
+msgstr "risiko {}%"
+
+msgid "Select safe"
+msgstr "Pilih yang aman"
+
+msgid "Clear"
+msgstr "Kosongkan"
+
+msgid "All"
+msgstr "Semua"
+
+msgid "Space to free"
+msgstr "Ruang yang bisa dibebaskan"
+
+msgid "Clean {}"
+msgstr "Bersihkan {}"
+
+msgid "{} categories selected · dry run (nothing is deleted)"
+msgstr "{} kategori dipilih · uji coba (tidak ada yang dihapus)"
+
+msgid "{} categories selected · risky items go to Quarantine and can be undone"
+msgstr "{} kategori dipilih · item berisiko masuk Karantina dan bisa dibatalkan"
+
+msgid "Simulate"
+msgstr "Simulasikan"
+
+msgid "Caches, logs, packages, and developer artifacts, rated by a risk model."
+msgstr "Cache, log, paket, dan artefak pengembang, dinilai dengan model risiko."
+
+msgid "Not scanned yet"
+msgstr "Belum dipindai"
+
+msgid "Your system is clean"
+msgstr "Sistem Anda bersih"
+
+msgid "Run Smart Scan to see what can be cleaned."
+msgstr "Jalankan Smart Scan untuk melihat apa yang bisa dibersihkan."
+
+msgid "There is no junk worth removing right now."
+msgstr "Saat ini tidak ada sampah yang perlu dihapus."
+
+msgid "Browser caches, history, and activity traces. Risky items are not selected automatically."
+msgstr "Cache browser, riwayat, dan jejak aktivitas. Item berisiko tidak dipilih otomatis."
+
+msgid "No traces found"
+msgstr "Tidak ada jejak ditemukan"
+
+msgid "Run Smart Scan to check for privacy traces."
+msgstr "Jalankan Smart Scan untuk memeriksa jejak privasi."
+
+msgid "No privacy traces were found."
+msgstr "Tidak ada jejak privasi yang ditemukan."
+
+msgid "{}  ·  {}"
+msgstr "{}  ·  {}"
+
+msgid "Scan again"
+msgstr "Pindai lagi"
+
+msgid "can be freed"
+msgstr "bisa dibebaskan"
+
+msgid "Where the space comes from"
+msgstr "Asal ruang tersebut"
+
+msgid "Disk before → after"
+msgstr "Disk sebelum → sesudah"
+
+msgid "used"
+msgstr "terpakai"
+
+msgid "freed"
+msgstr "dibebaskan"
+
+msgid "Smart tools"
+msgstr "Alat pintar"
+
+msgid "Staged BLAKE3 hashing"
+msgstr "Hashing BLAKE3 bertahap"
+
+msgid "Treemap disk map"
+msgstr "Peta disk treemap"
+
+msgid "Large & old files"
+msgstr "File besar & lama"
+
+msgid "Top-N with a min-heap"
+msgstr "Top-N dengan min-heap"
+
+msgid "Speed up memory"
+msgstr "Percepat memori"
+
+msgid "Free the page cache"
+msgstr "Bebaskan page cache"
+
+msgid "Scanning…"
+msgstr "Memindai…"
+
+msgid "Scan for duplicates"
+msgstr "Cari duplikat"
+
+msgid "Comparing…"
+msgstr "Membandingkan…"
+
+msgid "No results yet"
+msgstr "Belum ada hasil"
+
+msgid "The app compares sizes, then a 64 KiB hash, then a full BLAKE3 hash. The best copy is always kept."
+msgstr "Aplikasi membandingkan ukuran, lalu hash 64 KiB, lalu hash BLAKE3 penuh. Salinan terbaik selalu dipertahankan."
+
+msgid "{} · {} wasted"
+msgstr "{} · {} terbuang"
+
+msgid "Keep"
+msgstr "Simpan"
+
+msgid "Delete {} copies"
+msgstr "Hapus {} salinan"
+
+msgid "{} will be freed · moved to Quarantine"
+msgstr "{} akan dibebaskan · dipindah ke Karantina"
+
+msgid "Move"
+msgstr "Pindahkan"
+
+msgid "Up"
+msgstr "Naik"
+
+msgid "Home"
+msgstr "Beranda"
+
+msgid "Root /"
+msgstr "Root /"
+
+msgid "{} · move to Quarantine"
+msgstr "{} · pindah ke Karantina"
+
+msgid "Find large files"
+msgstr "Cari file besar"
+
+msgid "Searching…"
+msgstr "Mencari…"
+
+msgid "Finds the largest files in your folders using a min-heap, without loading the whole list into memory."
+msgstr "Menemukan file terbesar di folder Anda dengan min-heap, tanpa memuat seluruh daftar ke memori."
+
+msgid "Move {} files"
+msgstr "Pindahkan {} file"
+
+msgid "{} · can be restored from Quarantine"
+msgstr "{} · bisa dipulihkan dari Karantina"
+
+msgid "Apps"
+msgstr "Aplikasi"
+
+msgid "Uninstall apps along with their leftover config and cache."
+msgstr "Copot aplikasi beserta sisa konfigurasi dan cache-nya."
+
+msgid "Search apps"
+msgstr "Cari aplikasi"
+
+msgid "Also remove leftover files (quarantined)"
+msgstr "Hapus juga file sisa (dikarantina)"
+
+msgid "Loading apps…"
+msgstr "Memuat aplikasi…"
+
+msgid "Nothing found"
+msgstr "Tidak ditemukan"
+
+msgid "The list comes straight from your distro's package manager."
+msgstr "Daftar ini langsung berasal dari manajer paket distro Anda."
+
+msgid "Uninstall selected app"
+msgstr "Copot aplikasi terpilih"
+
+msgid "Uninstall"
+msgstr "Copot"
+
+msgid "Cut boot time by disabling programs that start automatically."
+msgstr "Percepat booting dengan menonaktifkan program yang berjalan otomatis."
+
+msgid "No items"
+msgstr "Tidak ada item"
+
+msgid "No autostart programs or user systemd services."
+msgstr "Tidak ada program autostart atau layanan systemd pengguna."
+
+msgid "Live telemetry from /proc & /sys, smoothed with EWMA."
+msgstr "Telemetri langsung dari /proc & /sys, dihaluskan dengan EWMA."
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Memory"
+msgstr "Memori"
+
+msgid "Disk /"
+msgstr "Disk /"
+
+msgid "CPU, 60 seconds"
+msgstr "CPU, 60 detik"
+
+msgid "Network  {}"
+msgstr "Jaringan  {}"
+
+msgid "Temperature"
+msgstr "Suhu"
+
+msgid "Battery"
+msgstr "Baterai"
+
+msgid "Uptime"
+msgstr "Uptime"
+
+msgid "Top processes"
+msgstr "Proses teratas"
+
+msgid "CPU {}"
+msgstr "CPU {}"
+
+msgid "Used: {}"
+msgstr "Terpakai: {}"
+
+msgid "Empty all"
+msgstr "Kosongkan semua"
+
+msgid "Quarantine is empty"
+msgstr "Karantina kosong"
+
+msgid "Items deleted with medium risk are held here so you can restore them at any time."
+msgstr "Item berisiko sedang yang dihapus disimpan di sini agar bisa dipulihkan kapan saja."
+
+msgid "{} · {} items · {}"
+msgstr "{} · {} item · {}"
+
+msgid "Restore"
+msgstr "Pulihkan"
+
+msgid "All changes are saved automatically."
+msgstr "Semua perubahan disimpan otomatis."
+
+msgid "Dark mode"
+msgstr "Mode gelap"
+
+msgid "Dark glass theme with Material accents."
+msgstr "Tema kaca gelap dengan aksen Material."
+
+msgid "Sound effects"
+msgstr "Efek suara"
+
+msgid "Soft tones for taps, finished scans, and success."
+msgstr "Nada lembut untuk ketukan, pemindaian selesai, dan keberhasilan."
+
+msgid "Dry run"
+msgstr "Uji coba"
+
+msgid "Simulate cleaning without deleting anything."
+msgstr "Simulasikan pembersihan tanpa menghapus apa pun."
+
+msgid "Quarantine period"
+msgstr "Masa karantina"
+
+msgid "0 = delete permanently, no quarantine"
+msgstr "0 = hapus permanen, tanpa karantina"
+
+msgid "{} days"
+msgstr "{} hari"
+
+msgid "Auto-select threshold"
+msgstr "Ambang pilih otomatis"
+
+msgid "Items with risk ≤ this value are selected automatically"
+msgstr "Item dengan risiko ≤ nilai ini dipilih otomatis"
+
+msgid "Stale build artifacts"
+msgstr "Artefak build lama"
+
+msgid "Minimum age of node_modules/target before they are suggested"
+msgstr "Usia minimum node_modules/target sebelum disarankan"
+
+msgid "Minimum duplicate size"
+msgstr "Ukuran duplikat minimum"
+
+msgid "Files smaller than this are ignored"
+msgstr "File lebih kecil dari ini diabaikan"
+
+msgid "Large file size"
+msgstr "Ukuran file besar"
+
+msgid "Threshold for the large file search"
+msgstr "Ambang untuk pencarian file besar"
+
+msgid "Scheduled scan"
+msgstr "Pemindaian terjadwal"
+
+msgid "User systemd timer. You get a notification when safe junk passes the threshold."
+msgstr "Timer systemd pengguna. Anda mendapat notifikasi saat sampah aman melewati ambang."
+
+msgid "Off"
+msgstr "Mati"
+
+msgid "Daily"
+msgstr "Harian"
+
+msgid "Weekly"
+msgstr "Mingguan"
+
+msgid "Notification threshold"
+msgstr "Ambang notifikasi"
+
+msgid "Notify when safe junk exceeds this size"
+msgstr "Beri tahu saat sampah aman melebihi ukuran ini"
+
+msgid "Privileged helper"
+msgstr "Helper berhak istimewa"
+
+msgid "Scan media"
+msgstr "Pindai media"
+
+msgid "Looks for old screenshots, installers (.AppImage .deb .iso .zip), and downloads you haven't opened in a long time."
+msgstr "Mencari tangkapan layar lama, installer (.AppImage .deb .iso .zip), dan unduhan yang lama tidak dibuka."
+
+msgid "Move {} items"
+msgstr "Pindahkan {} item"
+
+msgid "Full diagnosis and 1-click fixes from a safe list."
+msgstr "Diagnosis lengkap dan perbaikan 1 klik dari daftar yang aman."
+
+msgid "Checking…"
+msgstr "Memeriksa…"
+
+msgid "Check again"
+msgstr "Periksa lagi"
+
+msgid "Start check"
+msgstr "Mulai pemeriksaan"
+
+msgid "{} issues"
+msgstr "{} masalah"
+
+msgid "{} suggestions"
+msgstr "{} saran"
+
+msgid "{} healthy"
+msgstr "{} sehat"
+
+msgid "Check system health"
+msgstr "Periksa kesehatan sistem"
+
+msgid "Disk, memory, swap, temperature, systemd services, package locks, time, DNS, and more. Every fix shows the exact command before it runs."
+msgstr "Disk, memori, swap, suhu, layanan systemd, kunci paket, waktu, DNS, dan lainnya. Setiap perbaikan menampilkan perintah persisnya sebelum dijalankan."
+
+msgid "Disk usage trends and every cleanup you've ever run."
+msgstr "Tren penggunaan disk dan setiap pembersihan yang pernah Anda jalankan."
+
+msgid "7 days"
+msgstr "7 hari"
+
+msgid "30 days"
+msgstr "30 hari"
+
+msgid "90 days"
+msgstr "90 hari"
+
+msgid "Disk usage /"
+msgstr "Penggunaan disk /"
+
+msgid "Total freed all time"
+msgstr "Total dibebaskan sepanjang waktu"
+
+msgid "Recent cleanups"
+msgstr "Pembersihan terbaru"
+
+msgid "No history yet"
+msgstr "Belum ada riwayat"
+
+msgid "Every cleanup will be logged here along with the space freed."
+msgstr "Setiap pembersihan akan dicatat di sini beserta ruang yang dibebaskan."
+
+msgid "Scan your home folder with ClamAV. Nothing is deleted without your approval."
+msgstr "Pindai folder home Anda dengan ClamAV. Tidak ada yang dihapus tanpa persetujuan Anda."
+
+msgid "Uses the clamscan command. Keep signatures fresh with freshclam."
+msgstr "Memakai perintah clamscan. Jaga signature tetap terbaru dengan freshclam."
+
+msgid "ClamAV is not installed. Install the clamav package to enable scanning."
+msgstr "ClamAV belum terpasang. Pasang paket clamav untuk mengaktifkan pemindaian."
+
+msgid "Start scan"
+msgstr "Mulai pemindaian"
+
+msgid "Check for malware"
+msgstr "Periksa malware"
+
+msgid "Finds viruses and unwanted files in your home folder, including Windows malware you might forward to others."
+msgstr "Menemukan virus dan file tak diinginkan di folder home Anda, termasuk malware Windows yang bisa Anda teruskan ke orang lain."
+
+msgid "Pending package and Flatpak updates."
+msgstr "Pembaruan paket dan Flatpak yang tertunda."
+
+msgid "Check for updates"
+msgstr "Periksa pembaruan"
+
+msgid "Not scanned"
+msgstr "Belum dipindai"
+
+msgid "Ready to scan"
+msgstr "Siap memindai"
+
+msgid "Scan your system to find junk, duplicates, and app leftovers."
+msgstr "Pindai sistem Anda untuk menemukan sampah, duplikat, dan sisa aplikasi."
+
+msgid "Find identical files in your home folder."
+msgstr "Temukan file identik di folder home Anda."
+
+msgid "Find large files you haven't touched in a long time."
+msgstr "Temukan file besar yang lama tidak Anda sentuh."
+
+msgid "Find old screenshots, installers, and forgotten downloads."
+msgstr "Temukan tangkapan layar lama, installer, dan unduhan yang terlupakan."
+
+msgid "Linux Doctor is ready to check"
+msgstr "Linux Doctor siap memeriksa"
+
+msgid "The check is read-only. Nothing changes without your approval."
+msgstr "Pemeriksaan hanya-baca. Tidak ada yang berubah tanpa persetujuan Anda."
+
+msgid "Check for pending updates"
+msgstr "Periksa pembaruan tertunda"
+
+msgid "Smart Care"
+msgstr "Smart Care"
+
+msgid "PERFORMANCE"
+msgstr "KINERJA"
+
+msgid "APPLICATIONS"
+msgstr "APLIKASI"
+
+msgid "MY CLUTTER"
+msgstr "BERKAS BERANTAKAN"
+
+msgid "SPACE"
+msgstr "RUANG"
+
+msgid "Scan with ClamAV"
+msgstr "Pindai dengan ClamAV"
+
+msgid "Pending package updates"
+msgstr "Pembaruan paket tertunda"
