@@ -1,3 +1,9 @@
+docnux (0.3.1) unstable; urgency=medium
+
+  * Simpler icon and matching mascot.
+
+ -- Docnux Maintainers <maintainers@docnux.invalid>  Wed, 23 Dec 2026 20:00:00 +0000
+
 docnux (0.3.0) unstable; urgency=medium
 
   * New icon, illustrated interface, bubble Space Lens and animation on every page.

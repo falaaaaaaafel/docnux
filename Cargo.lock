@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "docnux"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "docnux-core",
  "ksni",
@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
  "libc",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-helper"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "docnux-core",
  "libc",

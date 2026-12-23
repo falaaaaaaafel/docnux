@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- A simpler icon: the green tile is the penguin, and only its face is drawn on it
+- The Smart Care mascot is redrawn as the same green penguin, with all of its movement kept
+
 ## 0.3.0
 
 **New**

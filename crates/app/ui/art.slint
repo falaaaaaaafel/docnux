@@ -77,7 +77,7 @@ export component Drift inherits Rectangle {
 
 // ---------- the mascot ----------
 component Part inherits Path { x: 0; width: 100%; height: 100%; viewbox-width: 256; viewbox-height: 256; stroke-line-cap: round; }
-// Same drawing as assets/icon.svg. mood: 0 calm, 1 searching, 2 happy.
+// The penguin from assets/icon.svg, standing up. mood: 0 calm, 1 searching, 2 happy.
 export component Penguin inherits Rectangle {
     in property <int> mood;
     property <length> u: self.width / 256;
@@ -86,26 +86,21 @@ export component Penguin inherits Rectangle {
     property <length> bob: (mood == 2 ? 7 * abs(sin(s * 260deg)) : 3 * sin(s * 95deg)) * -u;
     property <length> look: mood == 1 ? sin(s * 140deg) * 5 * u : 0px;
     property <float> flap: mood == 2 ? abs(sin(s * 420deg)) * 26 : 4 * (1 + sin(s * 95deg));
-    Rectangle { x: 66 * root.u; y: 211 * root.u; width: 124 * root.u; height: 16 * root.u; border-radius: 8 * root.u; background: #00000040; }
-    Rectangle { x: 85 * root.u; y: 205 * root.u; width: 38 * root.u; height: 17 * root.u; border-radius: 8.5 * root.u; background: #ff9420; }
-    Rectangle { x: 133 * root.u; y: 205 * root.u; width: 38 * root.u; height: 17 * root.u; border-radius: 8.5 * root.u; background: #ff9420; }
+    Rectangle { x: 78 * root.u; y: 212 * root.u; width: 100 * root.u; height: 10 * root.u; border-radius: 5 * root.u; background: #00000040; }
+    for fx in [92, 132] : Rectangle { x: fx * root.u; y: 205 * root.u; width: 32 * root.u; height: 13 * root.u; border-radius: 6.5 * root.u; background: #f6b545; }
     Rectangle { x: 0; y: root.bob; width: 100%; height: 100%;
         // flippers: the tip lifts with `flap`
-        Part { fill: #0b1b21; MoveTo { x: 76; y: 122; } CubicTo { control-1-x: 56; control-1-y: 134; control-2-x: 43 - root.flap * 0.6; control-2-y: 158 - root.flap; x: 45 - root.flap; y: 180 - root.flap * 1.7; } CubicTo { control-1-x: 46 - root.flap * 0.8; control-1-y: 190 - root.flap * 1.4; control-2-x: 56; control-2-y: 188 - root.flap; x: 62; y: 182 - root.flap * 0.5; } LineTo { x: 82; y: 162; } Close { } }
-        Part { fill: #0b1b21; MoveTo { x: 180; y: 122; } CubicTo { control-1-x: 200; control-1-y: 134; control-2-x: 213 + root.flap * 0.6; control-2-y: 158 - root.flap; x: 211 + root.flap; y: 180 - root.flap * 1.7; } CubicTo { control-1-x: 210 + root.flap * 0.8; control-1-y: 190 - root.flap * 1.4; control-2-x: 200; control-2-y: 188 - root.flap; x: 194; y: 182 - root.flap * 0.5; } LineTo { x: 174; y: 162; } Close { } }
-        Part { fill: @linear-gradient(150deg, #2b4a55 0%, #11262f 50%, #081519 100%); commands: "M128 38C88 38 67 68 67 106V152C67 190 92 212 128 212C164 212 189 190 189 152V106C189 68 168 38 128 38Z"; }
-        Part { fill: @linear-gradient(180deg, #ffffff 0%, #d9f1ea 100%); commands: "M128 92C114 74 81 78 81 109C81 120 85 124 85 136V158C85 188 103 203 128 203C153 203 171 188 171 158V136C171 124 175 120 175 109C175 78 142 74 128 92Z"; }
-        Part { stroke: #ffffff52; stroke-width: 5 * root.u; commands: "M90 74C98 56 112 48 128 47"; }
-        Rectangle { x: 88 * root.u; y: 122 * root.u; width: 16 * root.u; height: 10 * root.u; border-radius: 5 * root.u; background: #ffb4c4; }
-        Rectangle { x: 152 * root.u; y: 122 * root.u; width: 16 * root.u; height: 10 * root.u; border-radius: 5 * root.u; background: #ffb4c4; }
-        if root.mood == 2 : Part { stroke: #0c1a1f; stroke-width: 5.5 * root.u; commands: "M97 111Q106 99 115 111M141 111Q150 99 159 111"; }
+        Part { fill: #0a5a50; MoveTo { x: 82; y: 108; } CubicTo { control-1-x: 64; control-1-y: 124; control-2-x: 50 - root.flap * 0.6; control-2-y: 150 - root.flap; x: 50 - root.flap; y: 178 - root.flap * 1.7; } CubicTo { control-1-x: 50 - root.flap * 0.8; control-1-y: 188 - root.flap * 1.4; control-2-x: 60; control-2-y: 187 - root.flap; x: 65; y: 181 - root.flap * 0.5; } LineTo { x: 86; y: 158; } Close { } }
+        Part { fill: #0a5a50; MoveTo { x: 174; y: 108; } CubicTo { control-1-x: 192; control-1-y: 124; control-2-x: 206 + root.flap * 0.6; control-2-y: 150 - root.flap; x: 206 + root.flap; y: 178 - root.flap * 1.7; } CubicTo { control-1-x: 206 + root.flap * 0.8; control-1-y: 188 - root.flap * 1.4; control-2-x: 196; control-2-y: 187 - root.flap; x: 191; y: 181 - root.flap * 0.5; } LineTo { x: 170; y: 158; } Close { } }
+        Part { fill: @linear-gradient(150deg, #1fa583 0%, #0c6f60 55%, #06433f 100%); commands: "M128 38C97 38 80 60 80 88C80 114 68 134 68 164C68 195 94 212 128 212C162 212 188 195 188 164C188 134 176 114 176 88C176 60 159 38 128 38Z"; }
+        Part { fill: white; commands: "M128 90C120 71 92 73 92 99C92 113 99 119 97 132C95 145 87 152 87 170C87 192 105 203 128 203C151 203 169 192 169 170C169 152 161 145 159 132C157 119 164 113 164 99C164 73 136 71 128 90Z"; }
+        if root.mood == 2 : Part { stroke: #0c1922; stroke-width: 5 * root.u; commands: "M101 104Q109 93 117 104M139 104Q147 93 155 104"; }
         if root.mood != 2 : Rectangle { x: root.look; width: 100%; height: 100%;
-            for ex in [106, 150] : Rectangle { width: 19 * root.u; height: 19 * root.u * root.blink; x: (ex - 9.5) * root.u; y: 109 * root.u - self.height / 2; border-radius: self.height / 2; background: #0c1a1f;
-                if root.blink == 1 : Rectangle { x: 9 * root.u; y: 2.7 * root.u; width: 6.6 * root.u; height: 6.6 * root.u; border-radius: 3.3 * root.u; background: white; } }
+            for ex in [109, 147] : Rectangle { width: 15 * root.u; height: 15 * root.u * root.blink; x: (ex - 7.5) * root.u; y: 102 * root.u - self.height / 2; border-radius: self.height / 2; background: #0c1922; }
         }
-        Part { fill: #ffa62e; commands: "M113 121C117 117.500 139 117.500 143 121C144.500 122.500 131 137 128 137C125 137 111.500 122.500 113 121Z"; }
-        Rectangle { x: 118.5 * root.u; y: 149 * root.u; width: 19 * root.u; height: 39.5 * root.u; border-radius: 3 * root.u; background: #12b886; }
-        Rectangle { x: 107.5 * root.u; y: 160 * root.u; width: 41 * root.u; height: 17.5 * root.u; border-radius: 3 * root.u; background: #12b886; }
+        Part { fill: #f6b545; commands: "M116.500 113Q128 109.200 139.500 113Q132.600 127.300 128 127.300Q123.400 127.300 116.500 113Z"; }
+        Rectangle { x: 123.5 * root.u; y: 151 * root.u; width: 9 * root.u; height: 28 * root.u; border-radius: 2.5 * root.u; background: #12a583; }
+        Rectangle { x: 114 * root.u; y: 160.5 * root.u; width: 28 * root.u; height: 9 * root.u; border-radius: 2.5 * root.u; background: #12a583; }
     }
 }
 
