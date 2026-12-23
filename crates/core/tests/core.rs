@@ -1,4 +1,4 @@
-use cleanmylinux_core::*;
+use docnux_core::*;
 use std::fs;
 use std::path::PathBuf;
 
@@ -109,7 +109,7 @@ fn walk_usage_counts_files() {
 
 #[test]
 fn history_growth_and_forecast() {
-    use cleanmylinux_core::history::*;
+    use docnux_core::history::*;
     let day = 86400i64;
     let pts: Vec<(i64, u64, u64)> = (0..10).map(|i| (1_000_000 + i * day, 100_000_000_000 + i as u64 * 2_000_000_000, 500_000_000_000)).collect();
     let g = growth_per_day(&pts).unwrap();
@@ -123,11 +123,27 @@ fn history_growth_and_forecast() {
 
 #[test]
 fn doctor_score_monotonic() {
-    use cleanmylinux_core::doctor::*;
+    use docnux_core::doctor::*;
     let mk = |s| Check { id: "x", title: String::new(), detail: String::new(), status: s, metric: None, fix: None };
     let ok = score(&[mk(Status::Ok)]);
     let warn = score(&[mk(Status::Ok), mk(Status::Warn)]);
     let bad = score(&[mk(Status::Ok), mk(Status::Bad)]);
     assert_eq!(ok, 100);
     assert!(warn < ok && bad < warn);
+}
+
+#[test]
+fn legacy_data_moves_once_and_never_overwrites() {
+    let base = std::env::temp_dir().join(format!("docnux-mig-{}", std::process::id()));
+    let (old, new) = (base.join("cleanmylinux"), base.join("docnux"));
+    std::fs::create_dir_all(old.join("quarantine/1")).unwrap();
+    std::fs::write(old.join("quarantine/1/0"), b"keep me").unwrap();
+    assert!(paths::move_dir(&old, &new));
+    assert_eq!(std::fs::read(new.join("quarantine/1/0")).unwrap(), b"keep me");
+    assert!(!old.exists());
+    // a second legacy directory must not clobber the migrated one
+    std::fs::create_dir_all(&old).unwrap();
+    assert!(!paths::move_dir(&old, &new));
+    assert!(old.exists() && new.join("quarantine/1/0").exists());
+    std::fs::remove_dir_all(&base).unwrap();
 }

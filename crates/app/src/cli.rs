@@ -1,19 +1,20 @@
-use cleanmylinux_core::{catalog, clean, config::Config, distro, fmt, risk, scan};
+use docnux_core::{catalog, clean, config::Config, distro, fmt, risk, scan};
 use std::sync::Arc;
 
-pub const HELP: &str = "CleanMyLinux — smart Linux cleaner
+pub const HELP: &str = "Docnux, a smart Linux cleaner
 
 Usage:
-  cleanmylinux                 open the graphical app
-  cleanmylinux --scan          scan and show results (deletes nothing)
-  cleanmylinux --clean         clean SAFE items (risk <= threshold); add --dry-run to simulate, --user-only to skip system areas, --only id1,id2 to limit, --risk 0.5 for the risk threshold
-  cleanmylinux --scheduled     silent scan for the timer (notifies when safe junk exceeds the threshold)
-  cleanmylinux --version
+  docnux                 open the graphical app
+  docnux --scan          scan and show results (deletes nothing)
+  docnux --clean         clean SAFE items (risk <= threshold); add --dry-run to simulate, --user-only to skip system areas, --only id1,id2 to limit, --risk 0.5 for the risk threshold
+  docnux --scheduled     silent scan for the timer (notifies when safe junk exceeds the threshold)
+  docnux --version
 ";
 
 pub fn run(args: &[String]) -> bool {
     if args.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return true; }
-    if args.iter().any(|a| a == "--version") { println!("cleanmylinux {}", env!("CARGO_PKG_VERSION")); return true; }
+    if args.iter().any(|a| a == "--version") { println!("docnux {}", env!("CARGO_PKG_VERSION")); return true; }
+    docnux_core::paths::migrate_legacy();
     if args.iter().any(|a| a == "--scheduled") { scheduled(); return true; }
     let scan_only = args.iter().any(|a| a == "--scan");
     let user_only = args.iter().any(|a| a == "--user-only");
@@ -51,7 +52,7 @@ pub fn run(args: &[String]) -> bool {
 
 /// Run by the systemd user timer: scan, record the disk sample, notify (and optionally clean the safe tier).
 fn scheduled() {
-    use cleanmylinux_core::{history::Hist, lens, schedule};
+    use docnux_core::{history::Hist, lens, schedule};
     let cfg = Config::load();
     let d = distro::detect();
     let rules = catalog::build(&d);
@@ -65,9 +66,9 @@ fn scheduled() {
         let sel: Vec<&scan::Finding> = f.iter().filter(|x| risk::tier(x.risk) == risk::Tier::Safe && !x.in_use && x.scope == catalog::Scope::User).collect();
         let rep = clean::clean(&sel, &cfg, &d, "Scheduled", &|_| {});
         h.record_event(rep.freed, "Scheduled cleanup");
-        schedule::notify("CleanMyLinux", &format!("{} cleaned automatically", fmt::bytes(rep.freed)));
+        schedule::notify("Docnux", &format!("{} cleaned automatically", fmt::bytes(rep.freed)));
     } else if safe >= cfg.notify_gb as u64 * 1_000_000_000 {
-        schedule::notify("CleanMyLinux", &format!("{} of safe junk is ready to clean. Open the app to review.", fmt::bytes(safe)));
+        schedule::notify("Docnux", &format!("{} of safe junk is ready to clean. Open the app to review.", fmt::bytes(safe)));
     }
     h.save();
 }

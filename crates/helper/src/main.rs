@@ -1,7 +1,7 @@
-//! cleanmylinux-helper: tiny privileged executor. Reads ONE JSON request on stdin, writes ONE JSON response.
+//! docnux-helper: tiny privileged executor. Reads ONE JSON request on stdin, writes ONE JSON response.
 //! It trusts nothing: every path is validated against a compiled-in allowlist and every
 //! command is built from a fixed table with validated arguments (never a shell).
-use cleanmylinux_core::{guard, proto::{Request, Response}, walk};
+use docnux_core::{guard, proto::{Request, Response}, walk};
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -29,7 +29,7 @@ fn handle(req: Request) -> Response {
             let roots = guard::system_roots();
             for p in paths {
                 let path = PathBuf::from(&p);
-                if path.starts_with("/var/log/journal") { r.errors.push(format!("{p}: dikelola journald")); continue; }
+                if path.starts_with("/var/log/journal") { r.errors.push(format!("{p}: managed by journald")); continue; }
                 if let Err(e) = guard::validate_under(&path, &roots) { r.errors.push(format!("{p}: {e}")); continue; }
                 let sz = walk::usage(&path).bytes;
                 match guard::remove(&path) { Ok(()) => r.freed += sz, Err(e) => r.errors.push(format!("{p}: {e}")) }

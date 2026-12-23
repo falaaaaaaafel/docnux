@@ -1,38 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <defs>
-    <linearGradient id="bg" x1="130" y1="60" x2="900" y2="980" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6A7BFF"/>
-      <stop offset="0.55" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#2DD4BF"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.28" cy="0.18" r="0.8">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
-      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#E4E9FF"/>
-    </linearGradient>
-    <linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.34"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.02"/>
-    </linearGradient>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
-    <clipPath id="clip"><rect x="64" y="64" width="896" height="896" rx="208"/></clipPath>
-  </defs>
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
-  <g clip-path="url(#clip)">
-    <rect x="64" y="64" width="896" height="896" fill="url(#glow)"/>
-    <!-- broom sweep -->
-    <path d="M150 700 C 340 890 720 850 930 520 C 740 720 430 770 150 700 Z" fill="url(#sweep)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect x="32" y="32" width="448" height="448" rx="104" fill="#111214"/>
+  <rect x="33" y="33" width="446" height="446" rx="103" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="2"/>
+  <g transform="translate(116 112) scale(12)">
+    <path fill="#45d6a0" fill-rule="evenodd" d="M4.5 1.5h6.8C17.6 1.5 22 5.8 22 12s-4.4 10.5-10.7 10.5H4.5A2.5 2.5 0 0 1 2 20V4a2.5 2.5 0 0 1 2.5-2.5Zm6.1 4.9a1.2 1.2 0 0 0-1.2 1.2v1.9H7.5a1.2 1.2 0 0 0-1.2 1.2v2.6c0 .66.54 1.2 1.2 1.2h1.9v1.9c0 .66.54 1.2 1.2 1.2h2.4a1.2 1.2 0 0 0 1.2-1.2v-1.9h1.9a1.2 1.2 0 0 0 1.2-1.2v-2.6a1.2 1.2 0 0 0-1.2-1.2h-1.9V7.6A1.2 1.2 0 0 0 13 6.4h-2.4Z"/>
   </g>
-  <!-- star shadow -->
-  <path d="M512 232 C 530 396 628 494 792 512 C 628 530 530 628 512 792 C 494 628 396 530 232 512 C 396 494 494 396 512 232 Z" fill="#2A1F6B" opacity="0.45" filter="url(#soft)" transform="translate(0 22)"/>
-  <!-- main spark -->
-  <path d="M512 232 C 530 396 628 494 792 512 C 628 530 530 628 512 792 C 494 628 396 530 232 512 C 396 494 494 396 512 232 Z" fill="url(#star)"/>
-  <!-- small spark + dot -->
-  <path d="M742 232 C 748 282 778 312 828 318 C 778 324 748 354 742 404 C 736 354 706 324 656 318 C 706 312 736 282 742 232 Z" fill="#FFFFFF" opacity="0.95"/>
-  <circle cx="288" cy="738" r="20" fill="#FFFFFF" opacity="0.85"/>
-  <rect x="64.75" y="64.75" width="894.5" height="894.5" rx="207.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
 </svg>

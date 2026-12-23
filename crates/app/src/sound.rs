@@ -1,6 +1,6 @@
 //! Soft synthesized UI sounds. No audio assets and no audio crate: tones are generated as tiny WAV
 //! files in the cache dir once, then played through whatever system player exists (pw-play, paplay, aplay, play).
-use cleanmylinux_core::{distro::which, paths};
+use docnux_core::{distro::which, paths};
 use std::f32::consts::TAU;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -102,7 +102,7 @@ impl Sound {
     pub fn new(on: bool) -> Sound {
         let player = [("pw-play", vec![]), ("paplay", vec![]), ("aplay", vec!["-q"]), ("play", vec!["-q"])]
             .into_iter().find_map(|(b, a)| which(b).map(|p| (p, a)));
-        Sound { player, dir: paths::cache().join("cleanmylinux/sfx2"), on, last_tap: Instant::now() - Duration::from_secs(1) }
+        Sound { player, dir: paths::cache().join("docnux/sfx2"), on, last_tap: Instant::now() - Duration::from_secs(1) }
     }
 
     pub fn play(&mut self, s: Sfx) {

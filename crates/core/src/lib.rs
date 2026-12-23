@@ -1,4 +1,4 @@
-//! CleanMyLinux core: scanning, risk model, safe deletion, analysis.
+//! Docnux core: scanning, risk model, safe deletion, analysis.
 pub mod apps;
 pub mod catalog;
 pub mod clean;

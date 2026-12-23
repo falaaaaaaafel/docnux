@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct Config {
     pub dark: bool,
+    /// Index into the accent list in ui/theme.slint
+    pub accent: u8,
+    pub reduce_motion: bool,
     pub sound: bool,
     /// 0 off, 1 daily, 2 weekly (systemd user timer)
     pub schedule: u8,
@@ -23,7 +26,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { dark: true, sound: true, schedule: 0, auto_clean: false, notify_gb: 2, dry_run: false, quarantine_days: 7, risk_auto: 0.25, dup_min_kb: 256,
+        Config { dark: true, accent: 0, reduce_motion: false, sound: true, schedule: 0, auto_clean: false, notify_gb: 2, dry_run: false, quarantine_days: 7, risk_auto: 0.25, dup_min_kb: 256,
                  artifact_days: 45, large_min_mb: 100, total_freed: 0, cleans: 0 }
     }
 }

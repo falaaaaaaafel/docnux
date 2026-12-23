@@ -46,7 +46,7 @@ pub fn run(d: &Distro) -> Vec<Check> {
     if let Some(x) = disk_check("disk", "Disk space (/)", "/", 0.80, 0.92) { v.push(x); }
     if std::path::Path::new("/boot").is_dir() {
         if let Some(mut x) = disk_check("boot", "/boot partition", "/boot", 0.80, 0.93) {
-            if x.status != Status::Ok { x.detail += " — kernel updates may fail when full."; }
+            if x.status != Status::Ok { x.detail += ". Kernel updates may fail when it is full."; }
             v.push(x);
         }
     }
@@ -62,7 +62,7 @@ pub fn run(d: &Distro) -> Vec<Check> {
     // read-only root
     if let Ok(m) = std::fs::read_to_string("/proc/mounts") {
         let ro = m.lines().any(|l| { let t: Vec<&str> = l.split_whitespace().collect(); t.len() > 3 && t[1] == "/" && t[3].split(',').any(|o| o == "ro") });
-        v.push(c("rootro", "Root filesystem", if ro { "Mounted read-only — usually a sign of disk errors. Check dmesg and fsck.".into() } else { "Writable (normal)".into() }, if ro { Status::Bad } else { Status::Ok }));
+        v.push(c("rootro", "Root filesystem", if ro { "Mounted read-only, usually a sign of disk errors. Check dmesg and fsck.".into() } else { "Writable (normal)".into() }, if ro { Status::Bad } else { Status::Ok }));
     }
     // memory & swap
     if let Ok(t) = std::fs::read_to_string("/proc/meminfo") {
@@ -104,7 +104,7 @@ pub fn run(d: &Distro) -> Vec<Check> {
                 let total = line.rsplit('=').next().unwrap_or("").trim().to_string();
                 let secs: f32 = total.split_whitespace().map(|t| if let Some(m) = t.strip_suffix("min") { m.parse::<f32>().unwrap_or(0.0) * 60.0 } else if let Some(s) = t.strip_suffix('s') { s.parse::<f32>().unwrap_or(0.0) } else { 0.0 }).sum();
                 let slow: Vec<String> = run_cmd("systemd-analyze", &["blame"]).unwrap_or_default().lines().filter(|l| !l.contains(".device")).take(2).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
-                let mut b = c("boot", "Boot time", format!("{} — slowest: {}", if total.is_empty() { "?".into() } else { total }, slow.join("; ")), if secs > 90.0 { Status::Bad } else if secs > 45.0 { Status::Warn } else { Status::Ok });
+                let mut b = c("boot", "Boot time", format!("{}, slowest: {}", if total.is_empty() { "?".into() } else { total }, slow.join("; ")), if secs > 90.0 { Status::Bad } else if secs > 45.0 { Status::Warn } else { Status::Ok });
                 b.metric = Some((secs / 120.0).min(1.0)); v.push(b);
             }
         }

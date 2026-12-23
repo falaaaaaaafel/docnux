@@ -1,47 +1,51 @@
-// Design system: iOS (large titles, glass, continuous radii) x Material You (tonal surfaces, state layers).
+// Docnux design tokens: flat surfaces, hairlines, one accent.
 //
-// CONCENTRIC RADII  (outer = inner + padding, see better-ui/surfaces)
-//   sheet / action bar  R36  pad 12 -> pill button  R24 (h48)
-//   hero card           R36  pad 28 -> inner media  R8+
-//   card                R28  pad 14 -> inner tile   R14   (badge dim40 -> R12 @ pad16)
-//   row                 R26  pad 12 -> badge dim48  R14
-//   sidebar             R32  pad 10 -> nav pill     R22 (h44, full pill)
-// Pills/circles use radius = height/2, which is concentric by definition.
-//
-// MOTION (better-motion): press 0.96 / 150ms ease-out; state 250ms; panels 350-450ms; never bounce;
-// a page change fades the new page in over 150ms and hides the old one instantly, so content never
-// overlaps, jumps or flickers.
+// SPACE   4 / 8 / 12 / 16 / 24 / 32. Inside a group 8, between groups 24+.
+// TYPE    30 display, 20 page title, 14 body, 13 secondary, 12 caption. Weights 400 / 500 / 600 only.
+// RADIUS  outer = inner + padding: dialog 14, control 8, checkbox 5.
+// MOTION  press 120ms, state 140ms, panel 240ms, always ease-out and never bouncing.
+//         Frequent actions (nav, row hover) only fade. `motion: false` turns every duration into 0.
+export struct Accent { name: string, dark: color, on-dark: color, light: color }
+
 export global Theme {
     in-out property <bool> dark: true;
-    out property <color> bg-a: dark ? #090b17 : #eef1fb;
-    out property <color> bg-b: dark ? #11163a : #dde4fb;
-    out property <color> bg-c: dark ? #1a1240 : #efe4fb;
-    out property <color> side: dark ? #ffffff0d : #ffffffa6;
-    out property <color> glass: dark ? #ffffff12 : #ffffffb8;
-    out property <color> glass-strong: dark ? #ffffff1f : #fffffff2;
-    out property <color> stroke: dark ? #ffffff1c : #10142a14;
-    out property <color> track: dark ? #ffffff17 : #10142a12;
-    out property <color> text: dark ? #f5f7ff : #10142a;
-    out property <color> text-2: dark ? #b4bac8 : #4f577a;
-    out property <color> text-3: dark ? #8d94a6 : #6b7390;
-    // per-module palette: set from Rust when the page changes (tweened there over 450ms; globals cannot animate)
-    in-out property <color> tint-a: #1a1240;
-    in-out property <color> tint-b: #090b17;
-    in-out property <color> accent: #7080ff;
-    in-out property <color> accent-2: #9a5cff;
-    out property <color> good: #34d399;
-    out property <color> warn: #fbbf24;
-    out property <color> bad: #fb7185;
-    out property <color> sheet: dark ? #181d3d : #f7f8ff;
-    out property <color> fade: tint-b;
+    in-out property <int> accent-id: 0;
+    in-out property <bool> motion: true;
 
-    out property <length> r-sheet: 24px;
-    out property <length> r-card: 18px;
-    out property <length> r-row: 16px;
-    out property <length> r-inner: 10px;
-    out property <length> pad-page: 28px;
+    // Measured by tests/contrast.py: on-dark on dark, and white on light, are both at least 4.5:1.
+    out property <[Accent]> accents: [
+        { name: @tr("Mint"),     dark: #45d6a0, on-dark: #052218, light: #0b7a55 },
+        { name: @tr("Blue"),     dark: #6ea8ff, on-dark: #071a35, light: #2160d8 },
+        { name: @tr("Violet"),   dark: #a896ff, on-dark: #180d3f, light: #6746d6 },
+        { name: @tr("Rose"),     dark: #ff8fab, on-dark: #3a0817, light: #c02a57 },
+        { name: @tr("Orange"),   dark: #ffa15c, on-dark: #351700, light: #ad4a09 },
+        { name: @tr("Graphite"), dark: #e2e4e8, on-dark: #15171a, light: #2c3036 } ];
+    out property <color> accent: dark ? accents[accent-id].dark : accents[accent-id].light;
+    out property <color> on-accent: dark ? accents[accent-id].on-dark : #ffffff;
 
-    out property <duration> t-press: 150ms;
-    out property <duration> t-state: 250ms;
-    out property <duration> t-panel: 400ms;
+    out property <color> bg: dark ? #111214 : #ffffff;
+    out property <color> side: dark ? #0c0d0e : #f5f6f7;
+    out property <color> raised: dark ? #1a1c1f : #ffffff;       // dialogs, toast, drawer
+    out property <color> control: dark ? #ffffff12 : #0000000d;  // secondary buttons, tracks
+    out property <color> hover: dark ? #ffffff0a : #00000008;
+    out property <color> press: dark ? #ffffff14 : #00000012;
+    out property <color> line: dark ? #ffffff14 : #00000014;
+    out property <color> line-strong: dark ? #ffffff57 : #00000080; // checkbox outlines (3:1)
+    out property <color> text: dark ? #eeeff1 : #17191c;
+    out property <color> text-2: dark ? #a7abb3 : #565c65;
+    out property <color> text-3: dark ? #90959e : #636973;
+    out property <color> good: dark ? #4fd18b : #137a45;
+    out property <color> warn: dark ? #f0b429 : #8f5e00;
+    out property <color> bad: dark ? #ff7a7a : #c62828;
+    out property <color> bad-solid: #d13438;
+    out property <color> scrim: dark ? #000000a6 : #0f111566;
+
+    out property <length> max-content: 1040px;
+    out property <length> header-h: 80px;
+    out property <length> footer-h: 68px;
+    out property <length> row-h: 56px;
+
+    out property <duration> t-press: motion ? 120ms : 0ms;
+    out property <duration> t-state: motion ? 140ms : 0ms;
+    out property <duration> t-panel: motion ? 240ms : 0ms;
 }

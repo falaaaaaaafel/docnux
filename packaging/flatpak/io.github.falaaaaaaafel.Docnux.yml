@@ -1,0 +1,33 @@
+# System-area cleanup (polkit helper) is unavailable in the sandbox; only user-level cleanup works.
+# Offline Rust builds need cargo-sources.json from flatpak-cargo-generator.py (not included).
+app-id: io.github.falaaaaaaafel.Docnux
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions: [org.freedesktop.Sdk.Extension.rust-stable]
+command: docnux
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/docnux/cargo
+modules:
+  - name: docnux
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --locked --offline -p docnux
+      - install -Dm755 target/release/docnux /app/bin/docnux
+      - install -Dm644 packaging/docnux.desktop /app/share/applications/io.github.falaaaaaaafel.Docnux.desktop
+      - sed -i 's/^Icon=.*/Icon=io.github.falaaaaaaafel.Docnux/' /app/share/applications/io.github.falaaaaaaafel.Docnux.desktop
+      - install -Dm644 crates/app/assets/icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.falaaaaaaafel.Docnux.png
+      - install -Dm644 crates/app/assets/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.falaaaaaaafel.Docnux.svg
+      - install -Dm644 packaging/flatpak/io.github.falaaaaaaafel.Docnux.metainfo.xml /app/share/metainfo/io.github.falaaaaaaafel.Docnux.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+      - cargo-sources.json

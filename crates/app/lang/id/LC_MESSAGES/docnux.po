@@ -1,0 +1,1093 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: docnux\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: ui/app.slint
+msgid "Smart Care"
+msgstr "Smart Care"
+
+#: ui/app.slint
+msgid "System Junk"
+msgstr "Sampah Sistem"
+
+#: ui/app.slint
+msgid "Privacy"
+msgstr "Privasi"
+
+#: ui/app.slint
+msgid "Malware"
+msgstr "Malware"
+
+#: ui/app.slint
+msgid "Space Lens"
+msgstr "Space Lens"
+
+#: ui/app.slint
+msgid "Large & Old Files"
+msgstr "File Besar & Lama"
+
+#: ui/app.slint
+msgid "Duplicates"
+msgstr "Duplikat"
+
+#: ui/app.slint
+msgid "Media & Downloads"
+msgstr "Media & Unduhan"
+
+#: ui/app.slint
+msgid "Linux Doctor"
+msgstr "Linux Doctor"
+
+#: ui/app.slint
+msgid "Monitor"
+msgstr "Monitor"
+
+#: ui/app.slint
+msgid "Startup"
+msgstr "Startup"
+
+#: ui/app.slint
+msgid "Uninstaller"
+msgstr "Copot Aplikasi"
+
+#: ui/app.slint
+msgid "Updates"
+msgstr "Pembaruan"
+
+#: ui/app.slint
+msgid "History"
+msgstr "Riwayat"
+
+#: ui/app.slint
+msgid "Quarantine"
+msgstr "Karantina"
+
+#: ui/app.slint
+msgid "Settings"
+msgstr "Pengaturan"
+
+#: ui/app.slint
+msgid "Cleanup"
+msgstr "Pembersihan"
+
+#: ui/app.slint
+msgid "Files"
+msgstr "File"
+
+#: ui/app.slint
+msgid "System"
+msgstr "Sistem"
+
+#: ui/app.slint
+msgid "Disk"
+msgstr "Disk"
+
+#: ui/app.slint
+msgid "Close"
+msgstr "Tutup"
+
+#: ui/app.slint
+msgid "{}% risk"
+msgstr "Risiko {}%"
+
+#: ui/app.slint
+msgid "Why this rating"
+msgstr "Alasan penilaian ini"
+
+#: ui/app.slint
+msgid "Largest items"
+msgstr "Item terbesar"
+
+#: ui/app.slint
+msgid "This command runs as admin:"
+msgstr "Perintah ini berjalan sebagai admin:"
+
+#: ui/app.slint
+msgid "Cancel"
+msgstr "Batal"
+
+#: ui/app.slint
+msgid "Running…"
+msgstr "Berjalan…"
+
+#: ui/app.slint
+msgid "Run fix"
+msgstr "Jalankan perbaikan"
+
+#: ui/app.slint
+msgid "Empty Quarantine?"
+msgstr "Kosongkan Karantina?"
+
+#: ui/app.slint
+msgid "Delete “{}” for good?"
+msgstr "Hapus “{}” selamanya?"
+
+#: ui/app.slint
+msgid "Uninstall {}?"
+msgstr "Copot {}?"
+
+#: ui/app.slint
+msgid "End {}?"
+msgstr "Akhiri {}?"
+
+#: ui/app.slint
+msgid "This permanently deletes {}. You will not be able to restore anything."
+msgstr "Ini menghapus {} selamanya. Tidak ada yang bisa dipulihkan lagi."
+
+#: ui/app.slint
+msgid "You will not be able to restore these items."
+msgstr "Item ini tidak bisa dipulihkan lagi."
+
+#: ui/app.slint
+msgid "Dry run is on, so nothing will be removed."
+msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
+
+#: ui/app.slint
+msgid "The app is removed and its leftover files move to Quarantine."
+msgstr "Aplikasi dihapus dan file sisanya pindah ke Karantina."
+
+#: ui/app.slint
+msgid "The app is removed. Its settings stay where they are."
+msgstr "Aplikasi dihapus. Pengaturannya tetap di tempatnya."
+
+#: ui/app.slint
+msgid "Unsaved work in this program may be lost."
+msgstr "Pekerjaan yang belum disimpan di program ini bisa hilang."
+
+#: ui/app.slint
+msgid "Empty Quarantine"
+msgstr "Kosongkan Karantina"
+
+#: ui/app.slint
+msgid "Delete"
+msgstr "Hapus"
+
+#: ui/app.slint
+msgid "Uninstall"
+msgstr "Copot"
+
+#: ui/app.slint
+msgid "End process"
+msgstr "Akhiri proses"
+
+#: ui/components.slint
+msgid "In use"
+msgstr "Sedang dipakai"
+
+#: ui/components.slint
+msgid "Safe"
+msgstr "Aman"
+
+#: ui/components.slint
+msgid "Review"
+msgstr "Tinjau"
+
+#: ui/components.slint
+msgid "Risky"
+msgstr "Berisiko"
+
+#: ui/components.slint
+msgid "Decrease {}"
+msgstr "Kurangi {}"
+
+#: ui/components.slint
+msgid "Increase {}"
+msgstr "Tambah {}"
+
+#: ui/pages.slint
+msgid "Apps"
+msgstr "Aplikasi"
+
+#: ui/pages.slint
+msgid "Developer"
+msgstr "Pengembang"
+
+#: ui/pages.slint
+msgid "{n} category"
+msgid_plural "{n} categories"
+msgstr[0] "{n} kategori"
+
+#: ui/pages.slint
+msgid "Scan again"
+msgstr "Pindai lagi"
+
+#: ui/pages.slint
+msgid "Not scanned yet"
+msgstr "Belum dipindai"
+
+#: ui/pages.slint
+msgid "Scanning, {}%"
+msgstr "Memindai, {}%"
+
+#: ui/pages.slint
+msgid "Cleaning…"
+msgstr "Membersihkan…"
+
+#: ui/pages.slint
+msgid "Freed {} just now"
+msgstr "Baru saja membebaskan {}"
+
+#: ui/pages.slint
+msgid "Can be freed"
+msgstr "Bisa dibebaskan"
+
+#: ui/pages.slint
+msgid "See what is taking up space"
+msgstr "Lihat apa yang memenuhi disk"
+
+#: ui/pages.slint
+msgid "All clean"
+msgstr "Sudah bersih"
+
+#: ui/pages.slint
+msgid "The scan only reads. You decide what gets removed."
+msgstr "Pemindaian hanya membaca. Anda yang menentukan apa yang dihapus."
+
+#: ui/pages.slint
+msgid "Reading caches, logs, packages and build folders. Nothing is deleted."
+msgstr "Membaca cache, log, paket, dan folder build. Tidak ada yang dihapus."
+
+#: ui/pages.slint
+msgid "Nothing is selected. Open a category below to choose."
+msgstr "Belum ada yang dipilih. Buka kategori di bawah untuk memilih."
+
+#: ui/pages.slint
+msgid "{n} category is selected for you ({}). Risky items stay untouched."
+msgid_plural "{n} categories are selected for you ({}). Risky items stay untouched."
+msgstr[0] "{n} kategori sudah dipilihkan ({}). Item berisiko tidak disentuh."
+
+#: ui/pages.slint
+msgid "Scanning…"
+msgstr "Memindai…"
+
+#: ui/pages.slint
+msgid "Start scan"
+msgstr "Mulai pemindaian"
+
+#: ui/pages.slint
+msgid "Clean"
+msgstr "Bersihkan"
+
+#: ui/pages.slint
+msgid "Simulate {}"
+msgstr "Simulasikan {}"
+
+#: ui/pages.slint
+msgid "Clean {}"
+msgstr "Bersihkan {}"
+
+#: ui/pages.slint
+msgid "This computer"
+msgstr "Komputer ini"
+
+#: ui/pages.slint
+msgid "{} used"
+msgstr "{} terpakai"
+
+#: ui/pages.slint
+msgid "Health score"
+msgstr "Skor kesehatan"
+
+#: ui/pages.slint
+msgid "{} of 100"
+msgstr "{} dari 100"
+
+#: ui/pages.slint
+msgid "Run a scan to see it"
+msgstr "Pindai dulu untuk melihatnya"
+
+#: ui/pages.slint
+msgid "Good"
+msgstr "Baik"
+
+#: ui/pages.slint
+msgid "Could be better"
+msgstr "Bisa lebih baik"
+
+#: ui/pages.slint
+msgid "Needs attention"
+msgstr "Perlu perhatian"
+
+#: ui/pages.slint
+msgid "Checking…"
+msgstr "Memeriksa…"
+
+#: ui/pages.slint
+msgid "Checked during a scan"
+msgstr "Diperiksa saat memindai"
+
+#: ui/pages.slint
+msgid "Up to date"
+msgstr "Sudah terbaru"
+
+#: ui/pages.slint
+msgid "Ready to install"
+msgstr "Siap dipasang"
+
+#: ui/pages.slint
+msgid "Freed so far"
+msgstr "Total dibebaskan"
+
+#: ui/pages.slint
+msgid "in {n} cleanup"
+msgid_plural "in {n} cleanups"
+msgstr[0] "dalam {n} pembersihan"
+
+#: ui/pages.slint
+msgid "{}, {}"
+msgstr "{}, {}"
+
+#: ui/pages.slint
+msgid "{} Needs admin."
+msgstr "{} Perlu admin."
+
+#: ui/pages.slint
+msgid "Details for {}"
+msgstr "Detail {}"
+
+#: ui/pages.slint
+msgid "Select safe"
+msgstr "Pilih yang aman"
+
+#: ui/pages.slint
+msgid "Select all"
+msgstr "Pilih semua"
+
+#: ui/pages.slint
+msgid "Clear"
+msgstr "Hapus pilihan"
+
+#: ui/pages.slint
+msgid "Pick by size"
+msgstr "Pilih menurut ukuran"
+
+#: ui/pages.slint
+msgid "Free at least {} of {}"
+msgstr "Bebaskan minimal {} dari {}"
+
+#: ui/pages.slint
+msgid "Space to free"
+msgstr "Ruang yang bisa dibebaskan"
+
+#: ui/pages.slint
+msgid "Category"
+msgstr "Kategori"
+
+#: ui/pages.slint
+msgid "Rating"
+msgstr "Penilaian"
+
+#: ui/pages.slint
+msgid "Risk"
+msgstr "Risiko"
+
+#: ui/pages.slint
+msgid "Items"
+msgstr "Item"
+
+#: ui/pages.slint
+msgid "Size"
+msgstr "Ukuran"
+
+#: ui/pages.slint
+msgid "Nothing selected"
+msgstr "Belum ada yang dipilih"
+
+#: ui/pages.slint
+msgid "{n} category selected"
+msgid_plural "{n} categories selected"
+msgstr[0] "{n} kategori dipilih"
+
+#: ui/pages.slint
+msgid "Dry run is on, so nothing will be deleted."
+msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
+
+#: ui/pages.slint
+msgid "Safe items are deleted. Review and Risky items go to Quarantine."
+msgstr "Item Aman dihapus. Item Tinjau dan Berisiko masuk Karantina."
+
+#: ui/pages.slint
+msgid "Caches, logs, packages and build folders"
+msgstr "Cache, log, paket, dan folder build"
+
+#: ui/pages.slint
+msgid "No junk found"
+msgstr "Tidak ada sampah"
+
+#: ui/pages.slint
+msgid "There is nothing worth removing right now."
+msgstr "Saat ini tidak ada yang perlu dihapus."
+
+#: ui/pages.slint
+msgid "Browser caches, history and activity traces"
+msgstr "Cache browser, riwayat, dan jejak aktivitas"
+
+#: ui/pages.slint
+msgid "No traces found"
+msgstr "Tidak ada jejak ditemukan"
+
+#: ui/pages.slint
+msgid "There are no privacy traces to remove."
+msgstr "Tidak ada jejak privasi yang perlu dihapus."
+
+#: ui/pages.slint
+msgid "Nothing found"
+msgstr "Tidak ditemukan"
+
+#: ui/pages.slint
+msgid "File"
+msgstr "File"
+
+#: ui/pages.slint
+msgid "Modified"
+msgstr "Diubah"
+
+#: ui/pages.slint
+msgid "{n} file selected"
+msgid_plural "{n} files selected"
+msgstr[0] "{n} file dipilih"
+
+#: ui/pages.slint
+msgid "Dry run is on, so nothing will be moved."
+msgstr "Uji coba aktif, jadi tidak ada yang dipindahkan."
+
+#: ui/pages.slint
+msgid "Files move to Quarantine, where you can restore them."
+msgstr "File pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "Move"
+msgstr "Pindahkan"
+
+#: ui/pages.slint
+msgid "Move {}"
+msgstr "Pindahkan {}"
+
+#: ui/pages.slint
+msgid "{n} file, {} in total"
+msgid_plural "{n} files, {} in total"
+msgstr[0] "{n} file, total {}"
+
+#: ui/pages.slint
+msgid "The biggest files in your home folder"
+msgstr "File terbesar di folder home Anda"
+
+#: ui/pages.slint
+msgid "Lists files over {} MB in your home folder, largest first."
+msgstr "Menampilkan file di atas {} MB di folder home, mulai dari yang terbesar."
+
+#: ui/pages.slint
+msgid "There are no files over {} MB in your home folder."
+msgstr "Tidak ada file di atas {} MB di folder home Anda."
+
+#: ui/pages.slint
+msgid "Find large files"
+msgstr "Cari file besar"
+
+#: ui/pages.slint
+msgid "{n} item, {} in total"
+msgid_plural "{n} items, {} in total"
+msgstr[0] "{n} item, total {}"
+
+#: ui/pages.slint
+msgid "Old screenshots, installers and forgotten downloads"
+msgstr "Screenshot lama, installer, dan unduhan yang terlupakan"
+
+#: ui/pages.slint
+msgid "Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."
+msgstr "Mencari screenshot lama, installer seperti .AppImage, .deb, dan .iso, serta unduhan yang sudah lama tidak dibuka."
+
+#: ui/pages.slint
+msgid "There are no old screenshots, installers or downloads."
+msgstr "Tidak ada screenshot, installer, atau unduhan lama."
+
+#: ui/pages.slint
+msgid "Scan media"
+msgstr "Pindai media"
+
+#: ui/pages.slint
+msgid "Reading {n} file…"
+msgid_plural "Reading {n} files…"
+msgstr[0] "Membaca {n} file…"
+
+#: ui/pages.slint
+msgid "Comparing {n} file…"
+msgid_plural "Comparing {n} files…"
+msgstr[0] "Membandingkan {n} file…"
+
+#: ui/pages.slint
+msgid "{n} group, {} wasted"
+msgid_plural "{n} groups, {} wasted"
+msgstr[0] "{n} grup, {} terbuang"
+
+#: ui/pages.slint
+msgid "Identical files in your personal folders"
+msgstr "File yang sama persis di folder pribadi Anda"
+
+#: ui/pages.slint
+msgid "Comparing files…"
+msgstr "Membandingkan file…"
+
+#: ui/pages.slint
+msgid "No duplicates"
+msgstr "Tidak ada duplikat"
+
+#: ui/pages.slint
+msgid "Every file in your personal folders is unique."
+msgstr "Semua file di folder pribadi Anda unik."
+
+#: ui/pages.slint
+msgid "Files are compared by their full content, not by name. One copy of each is always kept."
+msgstr "File dibandingkan dari seluruh isinya, bukan namanya. Satu salinan selalu disimpan."
+
+#: ui/pages.slint
+msgid "Find duplicates"
+msgstr "Cari duplikat"
+
+#: ui/pages.slint
+msgid "{n} copy, {} wasted"
+msgid_plural "{n} copies, {} wasted"
+msgstr[0] "{n} salinan, {} terbuang"
+
+#: ui/pages.slint
+msgid "Keep"
+msgstr "Disimpan"
+
+#: ui/pages.slint
+msgid "{n} copy selected"
+msgid_plural "{n} copies selected"
+msgstr[0] "{n} salinan dipilih"
+
+#: ui/pages.slint
+msgid "Copies move to Quarantine, where you can restore them."
+msgstr "Salinan pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "{} in {}"
+msgstr "{} di {}"
+
+#: ui/pages.slint
+msgid "Up"
+msgstr "Naik"
+
+#: ui/pages.slint
+msgid "Home"
+msgstr "Beranda"
+
+#: ui/pages.slint
+msgid "{}  {}"
+msgstr "{}  {}"
+
+#: ui/pages.slint
+msgid "Moves to Quarantine, where you can restore it."
+msgstr "Pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "Remove apps together with the files they leave behind"
+msgstr "Hapus aplikasi beserta file sisanya"
+
+#: ui/pages.slint
+msgid "Search apps"
+msgstr "Cari aplikasi"
+
+#: ui/pages.slint
+msgid "Loading apps…"
+msgstr "Memuat aplikasi…"
+
+#: ui/pages.slint
+msgid "No app matches"
+msgstr "Tidak ada aplikasi yang cocok"
+
+#: ui/pages.slint
+msgid "Reading the list from your package manager."
+msgstr "Membaca daftar dari pengelola paket Anda."
+
+#: ui/pages.slint
+msgid "Try a shorter name."
+msgstr "Coba nama yang lebih pendek."
+
+#: ui/pages.slint
+msgid "Uninstall…"
+msgstr "Copot…"
+
+#: ui/pages.slint
+msgid "No leftover files found."
+msgstr "Tidak ada file sisa."
+
+#: ui/pages.slint
+msgid "{n} leftover folder, {}"
+msgid_plural "{n} leftover folders, {}"
+msgstr[0] "{n} folder sisa, {}"
+
+#: ui/pages.slint
+msgid "Remove leftovers too"
+msgstr "Hapus juga sisanya"
+
+#: ui/pages.slint
+msgid "Programs that open when you sign in"
+msgstr "Program yang terbuka saat Anda masuk"
+
+#: ui/pages.slint
+msgid "Nothing starts by itself"
+msgstr "Tidak ada yang terbuka sendiri"
+
+#: ui/pages.slint
+msgid "There are no autostart programs or user services."
+msgstr "Tidak ada program autostart atau layanan pengguna."
+
+#: ui/pages.slint
+msgid "Updated every second"
+msgstr "Diperbarui setiap detik"
+
+#: ui/pages.slint
+msgid "Free page cache"
+msgstr "Kosongkan cache memori"
+
+#: ui/pages.slint
+msgid "CPU"
+msgstr "CPU"
+
+#: ui/pages.slint
+msgid "Load {}, {} cores"
+msgstr "Beban {}, {} core"
+
+#: ui/pages.slint
+msgid "Memory"
+msgstr "Memori"
+
+#: ui/pages.slint
+msgid "CPU, last 60 seconds"
+msgstr "CPU, 60 detik terakhir"
+
+#: ui/pages.slint
+msgid "Network"
+msgstr "Jaringan"
+
+#: ui/pages.slint
+msgid "↓ {}  ↑ {}"
+msgstr "↓ {}  ↑ {}"
+
+#: ui/pages.slint
+msgid "Uptime"
+msgstr "Uptime"
+
+#: ui/pages.slint
+msgid "Temperature"
+msgstr "Suhu"
+
+#: ui/pages.slint
+msgid "No sensor"
+msgstr "Tanpa sensor"
+
+#: ui/pages.slint
+msgid "Battery, charging"
+msgstr "Baterai, mengisi"
+
+#: ui/pages.slint
+msgid "Battery"
+msgstr "Baterai"
+
+#: ui/pages.slint
+msgid "None"
+msgstr "Tidak ada"
+
+#: ui/pages.slint
+msgid "Top processes"
+msgstr "Proses teratas"
+
+#: ui/pages.slint
+msgid "End {}"
+msgstr "Akhiri {}"
+
+#: ui/pages.slint
+msgid "Removed items wait here before they are deleted"
+msgstr "Item yang dibuang menunggu di sini sebelum dihapus"
+
+#: ui/pages.slint
+msgid "{} held. Deleted for good after {n} day."
+msgid_plural "{} held. Deleted for good after {n} days."
+msgstr[0] "{} disimpan. Dihapus selamanya setelah {n} hari."
+
+#: ui/pages.slint
+msgid "Empty…"
+msgstr "Kosongkan…"
+
+#: ui/pages.slint
+msgid "Quarantine is empty"
+msgstr "Karantina kosong"
+
+#: ui/pages.slint
+msgid "When you remove something that might matter, it lands here first, so you can put it back."
+msgstr "Saat Anda membuang sesuatu yang mungkin penting, item itu masuk ke sini dulu supaya bisa dikembalikan."
+
+#: ui/pages.slint
+msgid "{n} item, {}"
+msgid_plural "{n} items, {}"
+msgstr[0] "{n} item, {}"
+
+#: ui/pages.slint
+msgid "Restore"
+msgstr "Pulihkan"
+
+#: ui/pages.slint
+msgid "Delete {}"
+msgstr "Hapus {}"
+
+#: ui/pages.slint
+msgid "Changes are saved right away"
+msgstr "Perubahan langsung disimpan"
+
+#: ui/pages.slint
+msgid "Appearance"
+msgstr "Tampilan"
+
+#: ui/pages.slint
+msgid "Theme"
+msgstr "Tema"
+
+#: ui/pages.slint
+msgid "Dark"
+msgstr "Gelap"
+
+#: ui/pages.slint
+msgid "Light"
+msgstr "Terang"
+
+#: ui/pages.slint
+msgid "Accent colour"
+msgstr "Warna aksen"
+
+#: ui/pages.slint
+msgid "Animations"
+msgstr "Animasi"
+
+#: ui/pages.slint
+msgid "Turn off for instant changes without movement"
+msgstr "Matikan agar perubahan terjadi seketika tanpa gerakan"
+
+#: ui/pages.slint
+msgid "Sounds"
+msgstr "Suara"
+
+#: ui/pages.slint
+msgid "Soft tones for clicks and finished scans"
+msgstr "Nada lembut untuk klik dan pemindaian selesai"
+
+#: ui/pages.slint
+msgid "Cleaning"
+msgstr "Pembersihan"
+
+#: ui/pages.slint
+msgid "Dry run"
+msgstr "Uji coba"
+
+#: ui/pages.slint
+msgid "Show what would happen without deleting anything"
+msgstr "Tunjukkan hasilnya tanpa menghapus apa pun"
+
+#: ui/pages.slint
+msgid "Keep in Quarantine"
+msgstr "Simpan di Karantina"
+
+#: ui/pages.slint
+msgid "Items are deleted for good right away"
+msgstr "Item langsung dihapus selamanya"
+
+#: ui/pages.slint
+msgid "After that, items are deleted for good"
+msgstr "Setelah itu, item dihapus selamanya"
+
+#: ui/pages.slint
+msgid "Off"
+msgstr "Mati"
+
+#: ui/pages.slint
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} hari"
+
+#: ui/pages.slint
+msgid "Select automatically up to"
+msgstr "Pilih otomatis sampai"
+
+#: ui/pages.slint
+msgid "Items at or below this risk are preselected"
+msgstr "Item dengan risiko ini atau lebih rendah langsung dipilih"
+
+#: ui/pages.slint
+msgid "Finding files"
+msgstr "Pencarian file"
+
+#: ui/pages.slint
+msgid "Old build folders"
+msgstr "Folder build lama"
+
+#: ui/pages.slint
+msgid "Suggest node_modules and target after this long"
+msgstr "Sarankan node_modules dan target setelah selama ini"
+
+#: ui/pages.slint
+msgid "Smallest duplicate"
+msgstr "Duplikat terkecil"
+
+#: ui/pages.slint
+msgid "Smaller files are skipped"
+msgstr "File yang lebih kecil dilewati"
+
+#: ui/pages.slint
+msgid "Large file"
+msgstr "File besar"
+
+#: ui/pages.slint
+msgid "What counts as large in Large & Old Files"
+msgstr "Batas ukuran di File Besar & Lama"
+
+#: ui/pages.slint
+msgid "Schedule"
+msgstr "Jadwal"
+
+#: ui/pages.slint
+msgid "Scan in the background"
+msgstr "Pindai di latar belakang"
+
+#: ui/pages.slint
+msgid "Only scans and notifies you"
+msgstr "Hanya memindai dan memberi tahu Anda"
+
+#: ui/pages.slint
+msgid "Daily"
+msgstr "Harian"
+
+#: ui/pages.slint
+msgid "Weekly"
+msgstr "Mingguan"
+
+#: ui/pages.slint
+msgid "Notify me above"
+msgstr "Beri tahu saya di atas"
+
+#: ui/pages.slint
+msgid "How much safe junk is worth a notification"
+msgstr "Jumlah sampah aman yang layak diberitahukan"
+
+#: ui/pages.slint
+msgid "About"
+msgstr "Tentang"
+
+#: ui/pages.slint
+msgid "Admin helper"
+msgstr "Helper admin"
+
+#: ui/pages.slint
+msgid "Not installed, so system folders are skipped"
+msgstr "Belum terpasang, jadi folder sistem dilewati"
+
+#: ui/pages.slint
+msgid "Ready"
+msgstr "Siap"
+
+#: ui/pages.slint
+msgid "Missing"
+msgstr "Tidak ada"
+
+#: ui/pages.slint
+msgid "Docnux"
+msgstr "Docnux"
+
+#: ui/pages.slint
+msgid "Checking your system…"
+msgstr "Memeriksa sistem Anda…"
+
+#: ui/pages.slint
+msgid "Checks your system and suggests safe fixes"
+msgstr "Memeriksa sistem dan menyarankan perbaikan yang aman"
+
+#: ui/pages.slint
+msgid "{n} problem needs attention"
+msgid_plural "{n} problems need attention"
+msgstr[0] "{n} masalah perlu perhatian"
+
+#: ui/pages.slint
+msgid "Healthy, with {n} suggestion"
+msgid_plural "Healthy, with {n} suggestions"
+msgstr[0] "Sehat, dengan {n} saran"
+
+#: ui/pages.slint
+msgid "Your system is healthy"
+msgstr "Sistem Anda sehat"
+
+#: ui/pages.slint
+msgid "Check again"
+msgstr "Periksa lagi"
+
+#: ui/pages.slint
+msgid "Not checked yet"
+msgstr "Belum diperiksa"
+
+#: ui/pages.slint
+msgid "Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."
+msgstr "Memeriksa disk, memori, suhu, layanan, kunci paket, waktu, dan jaringan. Anda melihat perintah persisnya sebelum perbaikan dijalankan."
+
+#: ui/pages.slint
+msgid "Start check"
+msgstr "Mulai pemeriksaan"
+
+#: ui/pages.slint
+msgid "Score"
+msgstr "Skor"
+
+#: ui/pages.slint
+msgid "Problems"
+msgstr "Masalah"
+
+#: ui/pages.slint
+msgid "Suggestions"
+msgstr "Saran"
+
+#: ui/pages.slint
+msgid "Passed"
+msgstr "Lolos"
+
+#: ui/pages.slint
+msgid "Disk use over time and past cleanups"
+msgstr "Pemakaian disk dari waktu ke waktu dan pembersihan sebelumnya"
+
+#: ui/pages.slint
+msgid "7 days"
+msgstr "7 hari"
+
+#: ui/pages.slint
+msgid "30 days"
+msgstr "30 hari"
+
+#: ui/pages.slint
+msgid "90 days"
+msgstr "90 hari"
+
+#: ui/pages.slint
+msgid "Disk use"
+msgstr "Pemakaian disk"
+
+#: ui/pages.slint
+msgid "The trend appears after a few hours of use"
+msgstr "Tren muncul setelah beberapa jam pemakaian"
+
+#: ui/pages.slint
+msgid "Growing {} a day, full in about {n} day"
+msgid_plural "Growing {} a day, full in about {n} days"
+msgstr[0] "Bertambah {} per hari, penuh dalam sekitar {n} hari"
+
+#: ui/pages.slint
+msgid "Growing {} a day"
+msgstr "Bertambah {} per hari"
+
+#: ui/pages.slint
+msgid "Shrinking {} a day"
+msgstr "Berkurang {} per hari"
+
+#: ui/pages.slint
+msgid "Stable"
+msgstr "Stabil"
+
+#: ui/pages.slint
+msgid "Cleanups"
+msgstr "Pembersihan"
+
+#: ui/pages.slint
+msgid "Past cleanups"
+msgstr "Pembersihan sebelumnya"
+
+#: ui/pages.slint
+msgid "Your cleanups will be listed here."
+msgstr "Pembersihan Anda akan tercatat di sini."
+
+#: ui/pages.slint
+msgid "{n} threat found"
+msgid_plural "{n} threats found"
+msgstr[0] "{n} ancaman ditemukan"
+
+#: ui/pages.slint
+msgid "Scans your home folder with ClamAV"
+msgstr "Memindai folder home Anda dengan ClamAV"
+
+#: ui/pages.slint
+msgid "ClamAV is not installed"
+msgstr "ClamAV belum terpasang"
+
+#: ui/pages.slint
+msgid "The scan did not finish"
+msgstr "Pemindaian tidak selesai"
+
+#: ui/pages.slint
+msgid "No threats found"
+msgstr "Tidak ada ancaman"
+
+#: ui/pages.slint
+msgid "Install the clamav package, then open Docnux again."
+msgstr "Pasang paket clamav, lalu buka Docnux lagi."
+
+#: ui/pages.slint
+msgid "This can take a while. You can keep using Docnux."
+msgstr "Ini bisa agak lama. Anda tetap bisa memakai Docnux."
+
+#: ui/pages.slint
+msgid "Your home folder looks clean."
+msgstr "Folder home Anda tampak bersih."
+
+#: ui/pages.slint
+msgid "Finds viruses and unwanted files, including Windows malware you might pass on. Nothing is deleted."
+msgstr "Mencari virus dan file tak diinginkan, termasuk malware Windows yang bisa Anda teruskan. Tidak ada yang dihapus."
+
+#: ui/pages.slint
+msgid "{n} update available. Install it with your package manager."
+msgid_plural "{n} updates available. Install them with your package manager."
+msgstr[0] "{n} pembaruan tersedia. Pasang lewat pengelola paket Anda."
+
+#: ui/pages.slint
+msgid "Packages and Flatpaks waiting for an update"
+msgstr "Paket dan Flatpak yang menunggu pembaruan"
+
+#: ui/pages.slint
+msgid "Everything is up to date"
+msgstr "Semuanya sudah terbaru"
+
+#: ui/pages.slint
+msgid "There is nothing to install."
+msgstr "Tidak ada yang perlu dipasang."
+
+#: ui/pages.slint
+msgid "Asks your package manager and Flatpak which updates are waiting."
+msgstr "Menanyakan ke pengelola paket dan Flatpak pembaruan apa yang tersedia."
+
+#: ui/pages.slint
+msgid "Check for updates"
+msgstr "Periksa pembaruan"
+
+#: ui/theme.slint
+msgid "Mint"
+msgstr "Mint"
+
+#: ui/theme.slint
+msgid "Blue"
+msgstr "Biru"
+
+#: ui/theme.slint
+msgid "Violet"
+msgstr "Ungu"
+
+#: ui/theme.slint
+msgid "Rose"
+msgstr "Mawar"
+
+#: ui/theme.slint
+msgid "Orange"
+msgstr "Oranye"
+
+#: ui/theme.slint
+msgid "Graphite"
+msgstr "Grafit"

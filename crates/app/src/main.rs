@@ -4,15 +4,15 @@ mod icon_ids;
 mod sound;
 use icon_ids as ic;
 
-use anim::{arc, Sp};
-use cleanmylinux_core::catalog::{self, Cat, Scope};
-use cleanmylinux_core::config::Config;
-use cleanmylinux_core::distro::{self, Distro};
-use cleanmylinux_core::monitor::{self, Sampler};
-use cleanmylinux_core::risk::{self, Tier};
-use cleanmylinux_core::scan::{self, Finding};
-use cleanmylinux_core::{malware, updates, apps, clean, doctor, dupes, fmt, history, lens, media, paths, proto, quarantine, schedule, startup};
-use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
+use anim::Sp;
+use docnux_core::catalog::{self, Cat, Scope};
+use docnux_core::config::Config;
+use docnux_core::distro::{self, Distro};
+use docnux_core::monitor::{self, Sampler};
+use docnux_core::risk::{self, Tier};
+use docnux_core::scan::{self, Finding};
+use docnux_core::{malware, updates, apps, clean, doctor, dupes, fmt, history, lens, media, paths, proto, quarantine, schedule, startup};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
@@ -22,9 +22,13 @@ use std::time::{Duration, Instant};
 
 slint::include_modules!();
 
+/// A destructive action waiting for the user's yes.
+#[derive(Clone)]
+enum Ask { EmptyQuarantine, DeleteBatch(i64), Uninstall(usize), EndProcess(u32) }
+
 struct State {
-    pal: [[f32; 3]; 4],
-    pal_timer: Timer,
+    motion_timer: Timer,
+    pending: Option<Ask>,
     checks: Vec<doctor::Check>,
     media: Vec<media::Item>,
     media_checked: Vec<bool>,
@@ -36,8 +40,8 @@ struct State {
     selected: HashSet<String>,
     scan_prog: Arc<scan::Progress>,
     flash: Option<String>,
-    // springs: 0 main ring, 1 cpu, 2 mem, 3 disk, 4 reclaim bytes
-    sp: [Sp; 5],
+    // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found
+    sp: [Sp; 4],
     ticker: Timer,
     prog_timer: Timer,
     dup_timer: Timer,
@@ -83,39 +87,31 @@ fn sync<T: Clone + PartialEq + 'static>(m: ModelRc<T>, new: Vec<T>) -> Option<Mo
 }
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> { ModelRc::new(VecModel::from(v)) }
+/// Paths under the home folder read better with a tilde.
+fn tilde(p: &std::path::Path) -> String {
+    match p.strip_prefix(paths::home()) { Ok(r) if r.as_os_str().is_empty() => "~".into(), Ok(r) => format!("~/{}", r.display()), Err(_) => p.display().to_string() }
+}
 fn ss(s: impl Into<String>) -> SharedString { SharedString::from(s.into()) }
 
-fn hsv(h: f32, s: f32, v: f32) -> Color { Color::from_hsva(h.rem_euclid(360.0), s, v, 1.0) }
-fn cat_tint(c: Cat) -> Color { hsv([210.0, 265.0, 35.0, 150.0, 340.0, 15.0, 190.0, 290.0, 20.0, 320.0][c.color() as usize % 10], 0.55, 0.95) }
 fn cat_icon(c: Cat) -> i32 {
     match c { Cat::Cache => ic::INVENTORY_2, Cat::Logs => ic::DESCRIPTION, Cat::Temp => ic::SCHEDULE, Cat::Packages => ic::PACKAGE_2, Cat::Trash => ic::DELETE,
-        Cat::Crash => ic::BUG_REPORT, Cat::Containers => ic::DEPLOYED_CODE, Cat::Dev => ic::CODE, Cat::Browsers => ic::LANGUAGE, Cat::Privacy => ic::VISIBILITY_OFF }
+        Cat::Crash => ic::BUG_REPORT, Cat::Containers => ic::DEPLOYED_CODE, Cat::Dev => ic::CODE, Cat::Browsers => ic::GLOBE_PUBLIC, Cat::Privacy => ic::VISIBILITY_OFF }
 }
-fn group_meta(g: u8) -> (&'static str, i32, Color, i32) {
-    match g { 0 => ("System", ic::DELETE, hsv(215.0, 0.55, 0.98), 1), 1 => ("Apps", ic::APPS, hsv(150.0, 0.55, 0.9), 1),
-        2 => ("Developer", ic::CODE, hsv(275.0, 0.5, 0.98), 1), _ => ("Privacy", ic::SHIELD, hsv(335.0, 0.5, 0.98), 2) }
-}
-/// Icon + tint by file extension (Duplikat / File Besar).
-fn file_icon(name: &str) -> (i32, Color) {
+/// Icon by file extension (Duplicates / Large files / Media).
+fn file_icon(name: &str) -> i32 {
     let ext = name.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "heic" | "bmp" | "tiff" | "raw" => (ic::IMAGE, hsv(330.0, 0.5, 0.98)),
-        "mp4" | "mkv" | "mov" | "avi" | "webm" | "flv" | "wmv" => (ic::MOVIE, hsv(10.0, 0.55, 0.98)),
-        "mp3" | "flac" | "wav" | "ogg" | "m4a" | "opus" | "aac" => (ic::MUSIC_NOTE, hsv(280.0, 0.5, 0.98)),
-        "zip" | "tar" | "gz" | "xz" | "zst" | "7z" | "rar" | "bz2" | "tgz" => (ic::FOLDER_ZIP, hsv(40.0, 0.6, 0.98)),
-        "iso" | "img" | "appimage" | "deb" | "rpm" | "run" | "flatpak" | "snap" | "pkg" => (ic::INSTALL_DESKTOP, hsv(190.0, 0.55, 0.95)),
-        "pdf" => (ic::PICTURE_AS_PDF, hsv(2.0, 0.6, 0.98)),
-        "rs" | "py" | "js" | "ts" | "c" | "cpp" | "h" | "go" | "java" | "sh" | "json" | "toml" | "yaml" | "yml" | "html" | "css" => (ic::CODE, hsv(150.0, 0.5, 0.9)),
-        "db" | "sqlite" | "sql" | "gguf" | "bin" | "safetensors" => (ic::DATABASE, hsv(215.0, 0.5, 0.98)),
-        "txt" | "md" | "doc" | "docx" | "odt" | "rtf" | "log" => (ic::DESCRIPTION, hsv(220.0, 0.35, 0.95)),
-        _ => (ic::DRAFT, hsv(230.0, 0.2, 0.9)),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "heic" | "bmp" | "tiff" | "raw" => ic::IMAGE,
+        "mp4" | "mkv" | "mov" | "avi" | "webm" | "flv" | "wmv" => ic::MOVIE,
+        "mp3" | "flac" | "wav" | "ogg" | "m4a" | "opus" | "aac" => ic::MUSIC_NOTE,
+        "zip" | "tar" | "gz" | "xz" | "zst" | "7z" | "rar" | "bz2" | "tgz" => ic::FOLDER_ZIP,
+        "iso" | "img" | "appimage" | "deb" | "rpm" | "run" | "flatpak" | "snap" | "pkg" => ic::INSTALL_DESKTOP,
+        "pdf" => ic::PICTURE_AS_PDF,
+        "rs" | "py" | "js" | "ts" | "c" | "cpp" | "h" | "go" | "java" | "sh" | "json" | "toml" | "yaml" | "yml" | "html" | "css" => ic::CODE,
+        "db" | "sqlite" | "sql" | "gguf" | "bin" | "safetensors" => ic::DATABASE,
+        "txt" | "md" | "doc" | "docx" | "odt" | "rtf" | "log" => ic::DESCRIPTION,
+        _ => ic::DRAFT,
     }
-}
-fn score_color(score: f32) -> Color {
-    // hue 350 (bad) -> 40 (warn) -> 155 (good)
-    let t = (score / 100.0).clamp(0.0, 1.0);
-    let h = if t < 0.5 { 350.0 + (40.0 + 10.0) * (t / 0.5) } else { 40.0 + 115.0 * ((t - 0.5) / 0.5) };
-    hsv(h, 0.62, 0.98)
 }
 fn in_scope(f: &Finding, scope: i32) -> bool { let g = f.cat.group(); match scope { 0 => g < 3, 1 => g == 3, _ => true } }
 
@@ -127,29 +123,31 @@ fn toast(ui: &MainWindow, st: &mut State, msg: &str) {
 }
 
 // ---------- animation ticker ----------
-fn kick(st: &mut State) {
+/// Run the ticker until every spring rests. With animations off, values land immediately.
+fn kick(ui: &MainWindow, st: &mut State) {
+    if st.cfg.reduce_motion { for s in st.sp.iter_mut() { s.snap(); } apply_springs(ui, st); return; }
     if st.ticker.running() { return; }
-    st.ticker.start(TimerMode::Repeated, Duration::from_millis(16), || {
+    let mut last = Instant::now();
+    st.ticker.start(TimerMode::Repeated, Duration::from_millis(16), move || {
+        // real elapsed time, so motion keeps its speed when frames are late
+        let dt = last.elapsed().as_secs_f32().min(0.05); last = Instant::now();
         ctx(|ui, st| {
-            for s in st.sp.iter_mut() { s.step(0.016); }
+            for s in st.sp.iter_mut() { s.step(dt); }
+            let rest = st.sp.iter().all(|s| s.settled());
+            if rest { for s in st.sp.iter_mut() { s.snap(); } st.ticker.stop(); }
             apply_springs(ui, st);
-            if st.sp.iter().all(|s| s.settled()) { for s in st.sp.iter_mut() { s.snap(); } apply_springs(ui, st); st.ticker.stop(); }
         });
     });
 }
 
 fn apply_springs(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
-    let state = a.get_scan_state();
-    a.set_ring_arc(ss(arc(st.sp[0].x)));
-    if state == 1 { a.set_ring_big(ss(format!("{:.0}%", st.sp[0].x * 100.0))); }
-    else if state >= 2 { a.set_ring_big(ss(format!("{:.0}", st.sp[0].x * 100.0))); }
-    a.set_cpu_arc(ss(arc(st.sp[1].x))); a.set_mem_arc(ss(arc(st.sp[2].x))); a.set_dsk_arc(ss(arc(st.sp[3].x)));
-    a.set_reclaim_text(ss(fmt::bytes(st.sp[4].x.max(0.0) as u64)));
+    a.set_progress(st.sp[0].x.clamp(0.0, 1.0));
+    a.set_cpu_frac(st.sp[1].x); a.set_mem_frac(st.sp[2].x);
+    a.set_found_text(ss(fmt::bytes(st.sp[3].x.max(0.0) as u64)));
 }
 
 // ---------- scan views ----------
-fn set_state(a: &AppState, s: i32) { a.set_scan_state(s); a.set_step(match s { 0 | 1 => 0, 2 => 1, 3 => 2, _ => 3 }); }
 
 fn totals(st: &State, scope: i32) -> (u64, usize) {
     let mut b = 0; let mut n = 0;
@@ -162,8 +160,8 @@ fn refresh(ui: &MainWindow, st: &mut State) {
     let rows = |scope: i32| -> Vec<RuleRow> {
         st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| RuleRow {
             id: ss(f.id.clone()), name: ss(f.name.clone()), desc: ss(f.desc.clone()), size: ss(fmt::bytes(f.bytes)),
-            count: ss(format!("{} items", f.items.len())), tier: risk::tier(f.risk) as i32, risk: f.risk, icon: cat_icon(f.cat), tint: cat_tint(f.cat),
-            selected: st.selected.contains(&f.id), scope: ss(if f.scope == Scope::System { "needs admin" } else { "user" }), in_use: f.in_use,
+            count: f.items.len() as i32, tier: risk::tier(f.risk) as i32, risk: f.risk, icon: cat_icon(f.cat),
+            selected: st.selected.contains(&f.id), system: f.scope == Scope::System, in_use: f.in_use,
         }).collect()
     };
     if let Some(m) = sync(a.get_junk_rules(), rows(0)) { a.set_junk_rules(m); }
@@ -176,21 +174,18 @@ fn refresh(ui: &MainWindow, st: &mut State) {
     let total: u64 = st.findings.iter().map(|f| f.bytes).sum();
     let mut gb = [0u64; 4]; let mut gc = [0usize; 4];
     for f in &st.findings { let g = f.cat.group() as usize; gb[g] += f.bytes; gc[g] += 1; }
-    let mut segs = vec![]; let mut x = 0.0f32;
     let mut groups = vec![];
-    for g in 0..4 {
-        let (name, icon, tint, page) = group_meta(g as u8);
-        if gb[g] > 0 && total > 0 { let fr = gb[g] as f32 / total as f32; segs.push(Seg { x, frac: fr, tint, arc: ss(anim::arc_seg(x, x + fr)), label: ss(name), size: ss(fmt::bytes(gb[g])), pct: ss(format!("{:.0}%", fr * 100.0)) }); x += fr; }
-        groups.push(GroupRow { name: ss(name), size: ss(fmt::bytes(gb[g])), count: ss(format!("{} categories", gc[g])), tint, icon, page });
+    let mut order = [0usize, 1, 2, 3];
+    order.sort_by_key(|&g| std::cmp::Reverse(gb[g]));
+    for g in order {
+        let frac = if total > 0 { gb[g] as f32 / total as f32 } else { 0.0 };
+        groups.push(GroupRow { kind: g as i32, size: ss(fmt::bytes(gb[g])), count: gc[g] as i32, frac, pct: ss(format!("{:.0}%", frac * 100.0)), page: if g == 3 { 2 } else { 1 } });
     }
-    if let Some(m) = sync(a.get_segs(), segs) { a.set_segs(m); }
     if let Some(m) = sync(a.get_groups(), groups) { a.set_groups(m); }
     update_target_text(ui, st);
     let (t, u) = st.disk;
     if t > 0 {
-        let after = u.saturating_sub(ab);
-        a.set_disk_frac(u as f32 / t as f32); a.set_disk_after(after as f32 / t as f32);
-        a.set_disk_after_text(ss(format!("{} → {} · freeing {} ({:.1}% of disk)", fmt::bytes(u), fmt::bytes(after), fmt::bytes(ab.min(u)), ab.min(u) as f64 * 100.0 / t as f64)));
+        a.set_disk_frac(u as f32 / t as f32);
     }
 }
 
@@ -199,7 +194,7 @@ fn reclaimable(st: &State) -> u64 { st.findings.iter().filter(|f| !f.in_use && r
 fn update_target_text(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
     let pool = reclaimable(st);
-    a.set_target_text(ss(format!("Free ≥ {} of {}", fmt::bytes((a.get_target() as f64 * pool as f64) as u64), fmt::bytes(pool))));
+    a.set_target_size(ss(fmt::bytes((a.get_target() as f64 * pool as f64) as u64))); a.set_target_pool(ss(fmt::bytes(pool)));
 }
 
 fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
@@ -210,20 +205,18 @@ fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     let safe: u64 = st.findings.iter().filter(|f| risk::tier(f.risk) == Tier::Safe && !f.in_use).map(|f| f.bytes).sum();
     let score = risk::health(safe, st.disk.0, st.disk.1);
     let a = ui.global::<AppState>();
-    set_state(&a, 2);
+    a.set_scan_state(2);
     st.snd.play(sound::Sfx::ScanDone);
-    a.set_ring_color(score_color(score as f32));
-    a.set_ring_small(ss("health score"));
-    st.sp[0].t = score as f32 / 100.0;
-    st.sp[4].t = reclaimable(st) as f32;
+    a.set_score(score as i32);
     let rec = reclaimable(st);
-    a.set_hero_title(ss(match st.flash.take() { Some(f) => format!("Freed {f}"), None =>
-        if rec < 50 * 1024 * 1024 { "Your system is clean".to_string() } else { format!("{} can be freed", fmt::bytes(rec)) } }));
-    a.set_hero_sub(ss(format!("{} categories found. {} auto-selected by the risk model — risky removals can be undone from Quarantine.", st.findings.len(), fmt::bytes(totals(st, 2).0))));
+    st.sp[0].t = 0.0; st.sp[0].snap(); // the bar is hidden now; start the next scan from zero
+    st.sp[3].t = rec as f32;
+    a.set_tidy(rec < 50 * 1024 * 1024);
+    a.set_flash(ss(st.flash.take().unwrap_or_default()));
     a.set_target(0.0);
     refresh(ui, st);
     set_disk(ui, st);
-    kick(st);
+    kick(ui, st);
 }
 
 fn set_disk(ui: &MainWindow, st: &State) {
@@ -231,36 +224,35 @@ fn set_disk(ui: &MainWindow, st: &State) {
     let (t, u) = st.disk;
     a.set_disk_text(ss(format!("{} / {}", fmt::bytes(u), fmt::bytes(t))));
     a.set_disk_frac(if t > 0 { u as f32 / t as f32 } else { 0.0 });
+    a.set_disk_pct(ss(format!("{:.0}%", if t > 0 { u as f64 * 100.0 / t as f64 } else { 0.0 })));
+    a.set_total_freed(ss(fmt::bytes(st.cfg.total_freed))); a.set_cleans(st.cfg.cleans as i32);
 }
 
-fn start_updates(ui: &MainWindow, st: &mut State) {
+fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
         let a = ui.global::<AppState>();
         if a.get_upd_busy() { return; }
-        a.set_upd_busy(true); a.set_upd_text(ss("Checking for updates…"));
-        st.snd.play(sound::Sfx::ScanStart);
-        std::thread::spawn(|| {
+        a.set_upd_busy(true);
+        if audible { st.snd.play(sound::Sfx::ScanStart); }
+        std::thread::spawn(move || {
             let v = updates::list();
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 a.set_upd_busy(false); a.set_upd_done(true);
-                a.set_upd_text(ss(if v.is_empty() { "Everything is up to date".to_string() } else { format!("{} updates available", v.len()) }));
                 a.set_upd_rows(model(v.iter().map(|u| InfoRow { title: ss(&u.name), sub: ss(if u.from.is_empty() { u.to.clone() } else { format!("{} → {}", u.from, u.to) }), tag: ss(u.source) }).collect()));
-                st.snd.play(sound::Sfx::ScanDone);
+                if audible { st.snd.play(sound::Sfx::ScanDone); }
             });
         });
 }
 
 fn start_scan(ui: &MainWindow, st: &mut State) {
-    start_updates(ui, st); // Smart Care also checks pending updates
     let a = ui.global::<AppState>();
     if a.get_scan_state() == 1 || a.get_scan_state() == 3 { return; }
-    set_state(&a, 1);
+    start_updates(ui, st, false); // Smart Care also checks pending updates
+    a.set_scan_state(1);
     st.snd.play(sound::Sfx::ScanStart);
-    a.set_ring_color(hsv(235.0, 0.55, 1.0));
-    a.set_ring_small(ss("scanning"));
-    a.set_hero_title(ss("Scanning your system…"));
-    a.set_hero_sub(ss("Reading caches, logs, packages and build artifacts in parallel. Nothing is deleted."));
-    st.sp[0].t = 0.02;
+    a.set_flash(ss(""));
+    st.sp[0].x = 0.0; st.sp[0].v = 0.0; st.sp[0].t = 0.02;
+    st.sp[3].x = 0.0; st.sp[3].v = 0.0; st.sp[3].t = 0.0;
     let pr = Arc::new(scan::Progress::default());
     st.scan_prog = pr.clone();
     let prog = pr.clone();
@@ -269,13 +261,13 @@ fn start_scan(ui: &MainWindow, st: &mut State) {
             if ui.global::<AppState>().get_scan_state() != 1 { st.prog_timer.stop(); return; }
             let t = prog.total.load(Ordering::Relaxed).max(1) as f32;
             st.sp[0].t = (prog.done.load(Ordering::Relaxed) as f32 / t).max(0.02) * 0.97;
-            st.sp[4].t = prog.bytes.load(Ordering::Relaxed) as f32;
-            kick(st);
+            st.sp[3].t = prog.bytes.load(Ordering::Relaxed) as f32;
+            kick(ui, st);
         });
     });
     let d = st.distro.clone();
     let art = st.cfg.artifact_days as f32;
-    kick(st);
+    kick(ui, st);
     std::thread::spawn(move || {
         let rules = catalog::build(&d);
         let f = scan::scan(&rules, &d, &scan::ScanOpts { artifact_days: art }, &pr);
@@ -290,21 +282,17 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     if sel.is_empty() { return; }
     let cfg = st.cfg.clone(); let d = st.distro.clone();
     let dry = cfg.dry_run;
-    let prev_state = a.get_scan_state();
-    set_state(&a, 3);
-    a.set_hero_title(ss(if dry { "Simulating…" } else { "Cleaning…" }));
-    a.set_hero_sub(ss("Moving items to Quarantine or deleting safe caches. Please wait."));
-    let _ = prev_state;
+    a.set_scan_state(3);
     std::thread::spawn(move || {
         let refs: Vec<&Finding> = sel.iter().collect();
         let rep = clean::clean(&refs, &cfg, &d, "Cleanup", &|_| {});
         post(move |ui, st| {
-            let msg = if dry { format!("Dry run: {} would be freed from {} items", fmt::bytes(rep.freed), rep.removed) }
-                else if rep.errors.is_empty() { format!("{} freed from {} items", fmt::bytes(rep.freed), rep.removed) }
-                else { format!("{} freed · {} failed ({})", fmt::bytes(rep.freed), rep.errors.len(), rep.errors[0].chars().take(60).collect::<String>()) };
+            let msg = if dry { report_msg(&rep, true) }
+                else if rep.errors.is_empty() { report_msg(&rep, false) }
+                else { format!("{} ({})", report_msg(&rep, false), rep.errors[0].chars().take(60).collect::<String>()) };
             if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); }
             let a = ui.global::<AppState>();
-            set_state(&a, 2);
+            a.set_scan_state(2);
             st.snd.play(if rep.errors.is_empty() && (rep.freed > 0 || dry) { sound::Sfx::Success } else if rep.freed > 0 { sound::Sfx::Warn } else { sound::Sfx::Error });
             toast(ui, st, &msg);
             if dry { refresh(ui, st); } else { start_scan(ui, st); }
@@ -322,21 +310,21 @@ fn mon_tick(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     let mem = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
     st.sp[1].t = s.cpu / 100.0; st.sp[2].t = mem;
-    st.sp[3].t = if st.disk.0 > 0 { st.disk.1 as f32 / st.disk.0 as f32 } else { 0.0 };
-    a.set_cpu_text(ss(format!("{:.0}%", s.cpu))); a.set_mem_text(ss(format!("{:.0}%", mem * 100.0))); a.set_dsk_text(ss(format!("{:.0}%", st.sp[3].t * 100.0)));
+    a.set_cpu_text(ss(format!("{:.0}%", s.cpu))); a.set_mem_text(ss(format!("{:.0}%", mem * 100.0)));
     a.set_mem_sub(ss(format!("{} / {}", fmt::bytes(s.mem_used), fmt::bytes(s.mem_total))));
-    a.set_load_text(ss(format!("load {:.2} · {} cores", s.load, s.cores)));
-    a.set_net_text(ss(format!("↓ {}  ↑ {}", fmt::rate(s.rx), fmt::rate(s.tx))));
-    a.set_temp_text(ss(s.temp.map_or("–".into(), |t| format!("{:.0} °C", t))));
-    a.set_batt_text(ss(s.battery.map_or("None".into(), |(c, ch)| format!("{}%{}", c, if ch { " ⚡" } else { "" }))));
+    a.set_load(ss(format!("{:.2}", s.load))); a.set_cores(s.cores as i32);
+    a.set_net_down(ss(fmt::rate(s.rx))); a.set_net_up(ss(fmt::rate(s.tx)));
+    a.set_temp_text(ss(s.temp.map_or(String::new(), |t| format!("{:.0} °C", t))));
+    a.set_batt_text(ss(s.battery.map_or(String::new(), |(c, _)| format!("{c}%")))); a.set_batt_charging(s.battery.map_or(false, |b| b.1));
     a.set_up_text(ss(fmt::dur(s.uptime)));
     for (h, v) in [(&mut st.cpu_hist, s.cpu / 100.0), (&mut st.net_hist, ((s.rx + s.tx) / 1_000_000.0).min(1e9) as f32)] { h.push_back(v); if h.len() > 60 { h.pop_front(); } }
     let (l, ar) = anim::spark(&st.cpu_hist); a.set_cpu_line(ss(l)); a.set_cpu_area(ss(ar));
     let mx = st.net_hist.iter().cloned().fold(0.1f32, f32::max);
     let norm: VecDeque<f32> = st.net_hist.iter().map(|v| v / mx).collect();
     let (l, ar) = anim::spark(&norm); a.set_net_line(ss(l)); a.set_net_area(ss(ar));
-    a.set_procs(model(s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)) }).collect()));
-    kick(st);
+    let procs: Vec<ProcRow> = s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)) }).collect();
+    if let Some(m) = sync(a.get_procs(), procs) { a.set_procs(m); } // in place: hover and focus survive the refresh
+    kick(ui, st);
 }
 
 // ---------- pages data ----------
@@ -356,14 +344,13 @@ fn load_hist(ui: &MainWindow, st: &mut State) {
     let (line, area, mn, mx) = history::chart(&pts);
     a.set_hist_line(ss(line)); a.set_hist_area(ss(area));
     a.set_hist_min(ss(if mn > 0 { fmt::bytes(mn) } else { "–".into() })); a.set_hist_max(ss(if mx > 0 { fmt::bytes(mx) } else { "–".into() }));
-    a.set_hist_forecast(ss(match history::growth_per_day(&pts) {
-        None => "Not enough data yet. The chart fills in as you use the app.".to_string(),
-        Some(g) if g > 1.0e6 => match history::days_until_full(g, u, t) {
-            Some(d) if d < 3650.0 => format!("Growing ≈ {}/day · full in about {:.0} days if the trend continues", fmt::bytes(g as u64), d),
-            _ => format!("Growing ≈ {}/day", fmt::bytes(g as u64)) },
-        Some(g) if g < -1.0e6 => format!("Shrinking ≈ {}/day", fmt::bytes((-g) as u64)),
-        Some(_) => "Usage is stable".to_string() }));
-    a.set_hist_total(ss(format!("{} in {} cleanups", fmt::bytes(st.cfg.total_freed), st.cfg.cleans)));
+    let (trend, rate, full) = match history::growth_per_day(&pts) {
+        None => (0, 0.0, 0.0),
+        Some(g) if g > 1.0e6 => match history::days_until_full(g, u, t) { Some(d) if d < 3650.0 => (1, g, d), _ => (2, g, 0.0) },
+        Some(g) if g < -1.0e6 => (3, -g, 0.0),
+        Some(_) => (4, 0.0, 0.0) };
+    a.set_hist_trend(trend); a.set_hist_rate(ss(fmt::bytes(rate as u64))); a.set_hist_full_days(full.round() as i32);
+    a.set_total_freed(ss(fmt::bytes(st.cfg.total_freed))); a.set_cleans(st.cfg.cleans as i32);
     let now = fmt::now();
     a.set_hist_rows(model(st.hist.events.iter().rev().take(30).map(|e| HistRow { when: ss(fmt::age(((now - e.t).max(0) as f32) / 86400.0)), label: ss(e.label.clone()), freed: ss(fmt::bytes(e.freed)) }).collect()));
     st.hist.save();
@@ -375,10 +362,6 @@ fn doctor_rows(ui: &MainWindow, st: &State) {
     let ok = st.checks.len() - b - w;
     let sc = doctor::score(&st.checks);
     a.set_doctor_bad(b as i32); a.set_doctor_warn(w as i32); a.set_doctor_ok(ok as i32); a.set_doctor_score(sc as i32);
-    a.set_doctor_arc(ss(arc(sc as f32 / 100.0)));
-    a.set_doctor_color(score_color(sc as f32));
-    a.set_doctor_title(ss(match (b, w) { (0, 0) => "Your system is healthy".to_string(), (0, w) => format!("Healthy, with {w} suggestions"), (b, _) => format!("{b} issues need attention") }));
-    a.set_doctor_sub(ss(if b + w == 0 { "All checks passed. No action needed.".to_string() } else { "Most severe issues are listed first. A fix button appears only when a safe fix exists.".to_string() }));
     a.set_checks(model(st.checks.iter().map(|c| CheckRow { title: ss(c.title.clone()), detail: ss(c.detail.clone()), status: c.status as i32,
         metric: c.metric.unwrap_or(0.0), has_metric: c.metric.is_some(), fix_label: ss(c.fix.as_ref().map(|f| f.0.clone()).unwrap_or_default()) }).collect()));
     a.set_doctor_done(true);
@@ -408,14 +391,13 @@ fn media_totals(ui: &MainWindow, st: &State) {
     a.set_media_sel_text(ss(fmt::bytes(b))); a.set_media_sel_count(n);
 }
 
-fn load_q(ui: &MainWindow, st: &State) {
+fn load_q(ui: &MainWindow, _st: &State) {
     let a = ui.global::<AppState>();
     let b = quarantine::list();
     let now = fmt::now();
     a.set_qrows(model(b.iter().map(|x| QRow { id: ss(x.id.to_string()), when: ss(fmt::age(((now - x.id).max(0) as f32) / 86400.0)), label: ss(x.label.clone()),
-        count: ss(x.entries.len().to_string()), size: ss(fmt::bytes(x.entries.iter().map(|e| e.bytes).sum())) }).collect()));
+        count: x.entries.len() as i32, size: ss(fmt::bytes(x.entries.iter().map(|e| e.bytes).sum())) }).collect()));
     a.set_q_total(ss(fmt::bytes(quarantine::size())));
-    a.set_history(ss(format!("Total freed: {} in {} cleanups · quarantined items are permanently deleted after {} days.", fmt::bytes(st.cfg.total_freed), st.cfg.cleans, st.cfg.quarantine_days)));
 }
 
 fn load_startup(ui: &MainWindow, st: &mut State) {
@@ -431,16 +413,15 @@ fn apply_apps_filter(ui: &MainWindow, st: &mut State) {
     a.set_app_sel(-1);
     a.set_apps(model(st.apps_view.iter().map(|&i| {
         let x = &st.apps_all[i];
-        let h = x.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         AppRow { name: ss(x.name.clone()), desc: ss(x.desc.clone()), size: ss(fmt::bytes(x.bytes)), kind: ss(if x.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" }),
-            initial: ss(x.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()), tint: hsv((h % 360) as f32, 0.55, 0.98) }
+            initial: ss(x.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()) }
     }).collect()));
 }
 
 fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf) {
     let a = ui.global::<AppState>();
     a.set_lens_busy(true); a.set_lens_has_sel(false); st.lens_sel = None;
-    a.set_lens_path(ss(path.display().to_string()));
+    a.set_lens_path(ss(tilde(&path)));
     st.lens_path = path.clone();
     std::thread::spawn(move || {
         let nodes = lens::children(&path);
@@ -464,12 +445,8 @@ fn build_tiles(ui: &MainWindow, st: &mut State, nodes: Vec<lens::Node>) {
     let mut tiles = vec![];
     for (i, r) in rects.iter().enumerate() {
         let node = shown.get(i).cloned();
-        let (name, bytes, dir, tint) = match &node {
-            Some(n) => { let h = n.name.bytes().fold(3u32, |h, b| h.wrapping_mul(33).wrapping_add(b as u32));
-                (n.name.clone(), n.bytes, n.is_dir, if n.is_dir { hsv((i as f32 * 37.0 + (h % 25) as f32) % 360.0, 0.55, 0.8) } else { hsv(220.0 + (h % 30) as f32, 0.18, 0.6) }) }
-            None => ("other".to_string(), rest, false, hsv(230.0, 0.08, 0.45)),
-        };
-        tiles.push(Tile { x: r.x / 16.0, y: r.y / 9.0, w: r.w / 16.0, h: r.h / 9.0, name: ss(name), size: ss(fmt::bytes(bytes)), tint, is_dir: dir, selected: false,
+        let (name, bytes, dir) = match &node { Some(n) => (n.name.clone(), n.bytes, n.is_dir), None => ("Everything else".to_string(), rest, false) };
+        tiles.push(Tile { x: r.x / 16.0, y: r.y / 9.0, w: r.w / 16.0, h: r.h / 9.0, name: ss(name), size: ss(fmt::bytes(bytes)), frac: (bytes as f64 / total.max(1) as f64) as f32, is_dir: dir, selected: false,
             pct: ss(format!("{:.0}%", bytes as f64 * 100.0 / total.max(1) as f64)) });
         st.lens_nodes.push(node);
     }
@@ -489,50 +466,24 @@ fn reasons(f: &Finding) -> Vec<ReasonRow> {
     else if f.sens >= 0.2 { v.push(r(ic::INFO, 1, "May contain some personal data.")); }
     let tot: f64 = f.items.iter().map(|i| i.bytes as f64).sum::<f64>().max(1.0);
     let age = (f.items.iter().map(|i| i.age_days as f64 * i.bytes as f64).sum::<f64>() / tot) as f32;
-    v.push(if age >= 30.0 { r(ic::SCHEDULE, 0, &format!("Last modified {} ago on average — untouched for a long time.", fmt::age(age).replace(" ago", ""))) }
+    v.push(if age >= 30.0 { r(ic::SCHEDULE, 0, &format!("Last modified {} ago on average, untouched for a long time.", fmt::age(age).replace(" ago", ""))) }
         else if age < 3.0 { r(ic::SCHEDULE, 1, "Used recently, probably still needed.") }
         else { r(ic::SCHEDULE, 0, &format!("Last modified about {} ago.", fmt::age(age).replace(" ago", ""))) });
     if f.scope == Scope::System { v.push(r(ic::LOCK, 1, "Cleaning system areas asks for admin permission via polkit.")); }
     v
 }
 
-/// Per-module palette (hue in degrees), indexed by page id.
-fn module_hue(p: i32) -> f32 {
-    { let _ = p; 218.0 } // one hue everywhere: a single accent, no per-page recolouring
-}
-fn palette(p: i32, dark: bool) -> [[f32; 3]; 4] {
-    let h = module_hue(p);
-    let c = |h: f32, sat: f32, v: f32| { let c = hsv(h, sat, v); [c.red() as f32, c.green() as f32, c.blue() as f32] };
-    if dark { [c(h, 0.16, 0.13), c(h, 0.20, 0.08), c(h, 0.58, 1.0), c(h + 14.0, 0.50, 1.0)] }
-    else { [c(h, 0.13, 0.99), c(h + 28.0, 0.24, 0.92), c(h, 0.72, 0.86), c(h + 38.0, 0.68, 0.90)] }
-}
-fn set_pal(t: &Theme, p: &[[f32; 3]; 4]) {
-    let col = |v: [f32; 3]| Color::from_rgb_u8(v[0].round() as u8, v[1].round() as u8, v[2].round() as u8);
-    t.set_tint_a(col(p[0])); t.set_tint_b(col(p[1])); t.set_accent(col(p[2])); t.set_accent_2(col(p[3]));
-}
-/// Tween the module palette over 450ms (ease-out cubic). A new request restarts from the current mix.
-fn apply_module(_ui: &MainWindow, st: &mut State, p: i32, dark: bool) {
-    let to = palette(p, dark);
-    let from = st.pal;
-    let started = Instant::now();
-    st.pal_timer.stop();
-    st.pal_timer.start(TimerMode::Repeated, Duration::from_millis(16), move || {
-        ctx(|ui, st| {
-            let u = (started.elapsed().as_secs_f32() / 0.45).min(1.0);
-            let e = 1.0 - (1.0 - u).powi(3);
-            let mut cur = to;
-            for i in 0..4 { for k in 0..3 { cur[i][k] = from[i][k] + (to[i][k] - from[i][k]) * e; } }
-            st.pal = cur;
-            set_pal(&ui.global::<Theme>(), &cur);
-            if u >= 1.0 { st.pal_timer.stop(); }
-        });
-    });
+/// Swap theme colours in one step: transitions are paused for a moment so the whole window changes at once.
+fn retheme(ui: &MainWindow, st: &mut State, f: impl Fn(&Theme)) {
+    let t = ui.global::<Theme>();
+    t.set_motion(false);
+    f(&t);
+    st.motion_timer.start(TimerMode::SingleShot, Duration::from_millis(60), || { ctx(|ui, st| ui.global::<Theme>().set_motion(!st.cfg.reduce_motion)); });
 }
 
 fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     let a = ui.global::<AppState>();
     a.set_page(p);
-    apply_module(ui, st, p, st.cfg.dark);
     if p != 8 { st.mon_timer.stop(); }
     match p {
         4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h); },
@@ -555,9 +506,41 @@ fn run_trash(list: Vec<(PathBuf, u64)>, label: &'static str, st: &State, done: i
 }
 
 fn report_msg(rep: &clean::Report, dry: bool) -> String {
-    if dry { format!("Dry run: {} would be freed ({} items)", fmt::bytes(rep.freed), rep.removed) }
-    else if rep.errors.is_empty() { format!("{} freed ({} items)", fmt::bytes(rep.freed), rep.removed) }
-    else { format!("{} freed · {} failed", fmt::bytes(rep.freed), rep.errors.len()) }
+    if dry { format!("Dry run: {} would be freed", fmt::bytes(rep.freed)) }
+    else {
+        // Quarantined files still take up space until they expire, so do not call them freed.
+        let mut m = if rep.quarantined == 0 { format!("Freed {}", fmt::bytes(rep.freed)) }
+            else if rep.quarantined >= rep.freed { format!("Moved {} to Quarantine", fmt::bytes(rep.freed)) }
+            else { format!("Cleaned {}, {} of it is in Quarantine", fmt::bytes(rep.freed), fmt::bytes(rep.quarantined)) };
+        if !rep.errors.is_empty() { m += &format!(". {} could not be removed", rep.errors.len()); }
+        m
+    }
+}
+
+fn uninstall(ui: &MainWindow, st: &mut State, ai: usize) {
+        let Some(app) = st.apps_all.get(ai).cloned() else { return };
+        let left = ui.global::<AppState>().get_app_left();
+        let d = st.distro.clone(); let cfg = st.cfg.clone();
+        ui.global::<AppState>().set_apps_busy(true);
+        std::thread::spawn(move || {
+            let res: Result<(), String> = if cfg.dry_run { Ok(()) } else { match app.kind {
+                apps::Kind::Flatpak => apps::uninstall_flatpak(&app.id),
+                apps::Kind::Pkg => proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names: vec![app.id.clone()] }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) }),
+            } };
+            let mut extra = 0u64;
+            if res.is_ok() && left { let l = apps::leftovers(&app); extra = l.iter().map(|x| x.1).sum(); let _ = clean::trash_files(&l, &cfg, "App leftovers"); }
+            let d2 = d.clone();
+            post(move |ui, st| {
+                let _ = d2;
+                match res { Ok(()) => toast(ui, st, &if cfg.dry_run { format!("Dry run: {} would be uninstalled", app.name) } else if extra > 0 { format!("{} uninstalled, {} of leftovers moved to Quarantine", app.name, fmt::bytes(extra)) } else { format!("{} uninstalled", app.name) }),
+                            Err(e) => toast(ui, st, &format!("Failed: {e}")) }
+                ui.global::<AppState>().set_apps_busy(false);
+                if !cfg.dry_run {
+                    let dd = st.distro.clone();
+                    std::thread::spawn(move || { let v = apps::list(&dd); post(move |ui, st| { st.apps_all = v; apply_apps_filter(ui, st); }); });
+                }
+            });
+        });
 }
 
 fn wire(ui: &MainWindow) {
@@ -585,7 +568,7 @@ fn wire(ui: &MainWindow) {
         let a = ui.global::<AppState>();
         let tier = risk::tier(f.risk);
         a.set_sheet_title(ss(f.name.clone()));
-        a.set_sheet_sub(ss(format!("{} · {} · {} item", fmt::bytes(f.bytes), f.cat.label(), f.items.len())));
+        a.set_sheet_size(ss(fmt::bytes(f.bytes))); a.set_sheet_cat(ss(f.cat.label()));
         a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
         a.set_sheet_action(ss(if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
             Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
@@ -593,7 +576,7 @@ fn wire(ui: &MainWindow) {
             Tier::Risky => "Not selected automatically. If you select it anyway, it is quarantined first.".to_string() } }));
         a.set_sheet_reasons(model(reasons(f)));
         a.set_sheet_items(model(f.items.iter().take(80).map(|i| ItemRow { name: ss(i.name.clone()), size: ss(fmt::bytes(i.bytes)),
-            age: ss(format!("{} · {} files · risk {:.0}%", fmt::age(i.age_days), i.files, i.risk * 100.0)), tier: risk::tier(i.risk) as i32 }).collect()));
+            age: ss(format!("{}, {} {}", fmt::age(i.age_days), i.files, if i.files == 1 { "file" } else { "files" })), tier: risk::tier(i.risk) as i32 }).collect()));
         a.set_sheet_open(true);
     }); });
     a.on_close_sheet(|| { ctx(|ui, _| ui.global::<AppState>().set_sheet_open(false)); });
@@ -607,7 +590,7 @@ fn wire(ui: &MainWindow) {
         let p2 = pr.clone();
         st.dup_timer.start(TimerMode::Repeated, Duration::from_millis(150), move || { ctx(|ui, _| {
             let a = ui.global::<AppState>();
-            a.set_dupe_status(ss(format!("{} {} file…", if p2.phase.load(Ordering::Relaxed) == 0 { "Reading" } else { "Hashing" }, p2.scanned.load(Ordering::Relaxed))));
+            a.set_dupe_phase(p2.phase.load(Ordering::Relaxed) as i32); a.set_dupe_scanned(p2.scanned.load(Ordering::Relaxed) as i32);
         }); });
         let min = st.cfg.dup_min_kb * 1024;
         let home = paths::home();
@@ -622,20 +605,17 @@ fn wire(ui: &MainWindow) {
                 let wasted: u64 = groups.iter().map(|g| g.wasted()).sum();
                 for (gi, g) in groups.iter().take(400).enumerate() {
                     let kn = g.files[g.keep].path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    rows.push(DupRow { kind: 0, title: ss(kn), sub: ss(format!("{} copies", g.files.len())), size: ss(fmt::bytes(g.wasted())), checked: false, keep: false, icon: ic::CONTENT_COPY, tint: hsv(215.0, 0.55, 0.98) });
+                    rows.push(DupRow { kind: 0, icon: file_icon(&kn), title: ss(kn), sub: ss(""), copies: g.files.len() as i32, size: ss(fmt::bytes(g.wasted())), checked: false, keep: false });
                     st.dup_rows.push((gi, None)); st.dup_checked.push(false);
                     for (fi, f) in g.files.iter().enumerate() {
-                        let name = f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        let dir = f.path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                         let chk = fi != g.keep;
-                        let (fi_icon, fi_tint) = file_icon(&name);
-                        rows.push(DupRow { kind: 1, title: ss(name), sub: ss(dir), size: ss(fmt::bytes(g.size)), checked: chk, keep: fi == g.keep, icon: fi_icon, tint: fi_tint });
+                        rows.push(DupRow { kind: 1, title: ss(""), sub: ss(tilde(&f.path)), copies: 0, size: ss(fmt::bytes(g.size)), checked: chk, keep: fi == g.keep, icon: 0 });
                         st.dup_rows.push((gi, Some((f.path.clone(), g.size)))); st.dup_checked.push(chk);
                     }
                 }
                 a.set_dupes(model(rows));
-                a.set_dupe_busy(false);
-                a.set_dupe_status(ss(if groups.is_empty() { "No duplicates. Tidy!".to_string() } else { format!("{} duplicate groups · {} wasted", groups.len(), fmt::bytes(wasted)) }));
+                a.set_dupe_busy(false); a.set_dupe_done(true);
+                a.set_dupe_groups(groups.len() as i32); a.set_dupe_wasted(ss(fmt::bytes(wasted)));
                 dup_totals(ui, st);
             });
         });
@@ -667,7 +647,11 @@ fn wire(ui: &MainWindow) {
                     if st.dup_checked[i] && st.dup_rows[i].1.is_some() { continue; }
                     if let Some(r) = model_rows.row_data(i) { keep_rows.push(r); nr.push(st.dup_rows[i].clone()); nc.push(st.dup_checked[i]); }
                 }
-                st.dup_rows = nr; st.dup_checked = nc; a.set_dupes(model(keep_rows)); dup_totals(ui, st);
+                st.dup_rows = nr; st.dup_checked = nc; prune_groups(&mut keep_rows, st);
+                a.set_dupe_groups(keep_rows.iter().filter(|r| r.kind == 0).count() as i32);
+                let left: u64 = { let mut n: std::collections::HashMap<usize, (u64, u64)> = Default::default(); for r in &st.dup_rows { if let Some((_, b)) = &r.1 { let e = n.entry(r.0).or_default(); e.0 += 1; e.1 = *b; } } n.values().map(|(c, b)| (c - 1) * b).sum() };
+                a.set_dupe_wasted(ss(fmt::bytes(left)));
+                a.set_dupes(model(keep_rows)); dup_totals(ui, st);
             }
         });
     }); });
@@ -709,10 +693,9 @@ fn wire(ui: &MainWindow) {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
                 a.set_large(model(v.iter().map(|b| FileRow { name: ss(b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
-                    sub: ss(b.path.parent().map(|p| p.display().to_string()).unwrap_or_default()), size: ss(fmt::bytes(b.bytes)),
-                    age: ss(format!("modified {}", fmt::age(b.mtime_days))), checked: false,
-                    icon: file_icon(&b.path.to_string_lossy()).0, tint: file_icon(&b.path.to_string_lossy()).1 }).collect()));
-                a.set_large_status(ss(if v.is_empty() { format!("No files over {} MB.", st.cfg.large_min_mb) } else { format!("{} largest files · total {}", v.len(), fmt::bytes(tot)) }));
+                    sub: ss(b.path.parent().map(tilde).unwrap_or_default()), size: ss(fmt::bytes(b.bytes)),
+                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()) }).collect()));
+                a.set_large_total(ss(fmt::bytes(tot))); a.set_large_done(true);
                 st.large_checked = vec![false; v.len()]; st.large = v;
                 a.set_large_busy(false); large_totals(ui, st);
             });
@@ -736,7 +719,7 @@ fn wire(ui: &MainWindow) {
                 let a = ui.global::<AppState>(); let m = a.get_large();
                 let rows: Vec<FileRow> = keep.iter().filter_map(|&i| m.row_data(i)).collect();
                 st.large = keep.iter().map(|&i| st.large[i].clone()).collect(); st.large_checked = vec![false; st.large.len()];
-                a.set_large(model(rows)); large_totals(ui, st);
+                a.set_large(model(rows)); a.set_large_total(ss(fmt::bytes(st.large.iter().map(|b| b.bytes).sum()))); large_totals(ui, st);
             }
         });
     }); });
@@ -752,11 +735,11 @@ fn wire(ui: &MainWindow) {
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
-                a.set_media(model(v.iter().map(|b| { let n = b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let (i, t) = file_icon(&n);
+                a.set_media(model(v.iter().map(|b| { let n = b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let i = file_icon(&n);
                     let is_dir = b.path.is_dir();
-                    FileRow { name: ss(n), sub: ss(format!("{} · {}", b.kind.label(), b.path.parent().map(|p| p.display().to_string()).unwrap_or_default())), size: ss(fmt::bytes(b.bytes)),
-                        age: ss(format!("modified {}", fmt::age(b.age_days))), checked: false, icon: if is_dir { ic::FOLDER_ZIP } else { i }, tint: t } }).collect()));
-                a.set_media_status(ss(if v.is_empty() { "No old media or installers found. Tidy!".to_string() } else { format!("{} items · {} can be freed", v.len(), fmt::bytes(tot)) }));
+                    FileRow { name: ss(n), sub: ss(format!("{}, {}", b.kind.label(), b.path.parent().map(tilde).unwrap_or_default())), size: ss(fmt::bytes(b.bytes)),
+                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i } } }).collect()));
+                a.set_media_total(ss(fmt::bytes(tot))); a.set_media_done(true);
                 st.media_checked = vec![false; v.len()]; st.media = v;
                 a.set_media_busy(false); media_totals(ui, st);
             });
@@ -780,18 +763,17 @@ fn wire(ui: &MainWindow) {
                 let a = ui.global::<AppState>(); let m = a.get_media();
                 let rows: Vec<FileRow> = keep.iter().filter_map(|&i| m.row_data(i)).collect();
                 st.media = keep.iter().map(|&i| st.media[i].clone()).collect(); st.media_checked = vec![false; st.media.len()];
-                a.set_media(model(rows)); media_totals(ui, st);
+                a.set_media(model(rows)); a.set_media_total(ss(fmt::bytes(st.media.iter().map(|b| b.bytes).sum()))); media_totals(ui, st);
             }
         });
     }); });
 
     // malware (ClamAV)
     a.set_mal_available(malware::clamav_available());
-    a.set_mal_text(ss(if malware::clamav_available() { "Ready to scan" } else { "ClamAV not found" }));
     a.on_mal_run(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
         if a.get_mal_busy() { return; }
-        a.set_mal_busy(true); a.set_mal_text(ss("Scanning your home folder…"));
+        a.set_mal_busy(true); a.set_mal_error(ss(""));
         st.snd.play(sound::Sfx::ScanStart);
         std::thread::spawn(|| {
             let r = malware::scan(&[paths::home()], |_| {});
@@ -800,17 +782,16 @@ fn wire(ui: &MainWindow) {
                 a.set_mal_busy(false); a.set_mal_done(true);
                 match r {
                     Ok(rep) => {
-                        a.set_mal_text(ss(if rep.threats.is_empty() { "No threats found".to_string() } else { format!("{} threats found", rep.threats.len()) }));
-                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(&t.path), tag: ss(&t.signature) }).collect()));
+                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature) }).collect()));
                         st.snd.play(if rep.threats.is_empty() { sound::Sfx::ScanDone } else { sound::Sfx::Warn });
                     }
-                    Err(e) => { a.set_mal_text(ss(format!("Scan failed: {e}"))); a.set_mal_rows(model(vec![])); st.snd.play(sound::Sfx::Warn); }
+                    Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); st.snd.play(sound::Sfx::Warn); }
                 }
             });
         });
     }); });
     // updater
-    a.on_upd_refresh(|| { ctx(start_updates); });
+    a.on_upd_refresh(|| { ctx(|ui, st| start_updates(ui, st, true)); });
 
     // linux doctor
     a.on_doctor_run(|| { ctx(start_doctor); });
@@ -843,7 +824,7 @@ fn wire(ui: &MainWindow) {
     a.on_hist_range(|d| { ctx(|ui, st| { ui.global::<AppState>().set_hist_days(d); load_hist(ui, st); }); });
     a.on_set_schedule(|v| { ctx(|ui, st| {
         let f = match v { 1 => schedule::Freq::Daily, 2 => schedule::Freq::Weekly, _ => schedule::Freq::Off };
-        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("cleanmylinux"));
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("docnux"));
         match schedule::apply(f, &exe) {
             Ok(()) => { st.cfg.schedule = v as u8; st.cfg.save(); ui.global::<AppState>().set_schedule(v);
                 toast(ui, st, match v { 1 => "Daily scan enabled (systemd user timer)", 2 => "Weekly scan enabled (systemd user timer)", _ => "Scheduled scan disabled" }); }
@@ -860,41 +841,35 @@ fn wire(ui: &MainWindow) {
         let app = st.apps_all[ai].clone();
         let l = apps::leftovers(&app);
         let sz: u64 = l.iter().map(|x| x.1).sum();
-        a.set_app_detail(ss(format!("{} · {} · leftovers: {} locations ({})", app.name, fmt::bytes(app.bytes), l.len(), fmt::bytes(sz))));
+        a.set_app_name(ss(app.name)); a.set_app_left_count(l.len() as i32); a.set_app_left_size(ss(fmt::bytes(sz)));
     }); });
-    a.on_app_uninstall(|i| { ctx(|ui, st| {
-        let Some(&ai) = st.apps_view.get(i as usize) else { return };
-        let app = st.apps_all[ai].clone();
-        let left = ui.global::<AppState>().get_app_left();
-        let d = st.distro.clone(); let cfg = st.cfg.clone();
-        ui.global::<AppState>().set_apps_busy(true);
-        std::thread::spawn(move || {
-            let res: Result<(), String> = if cfg.dry_run { Ok(()) } else { match app.kind {
-                apps::Kind::Flatpak => apps::uninstall_flatpak(&app.id),
-                apps::Kind::Pkg => proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names: vec![app.id.clone()] }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) }),
-            } };
-            let mut extra = 0u64;
-            if res.is_ok() && left { let l = apps::leftovers(&app); extra = l.iter().map(|x| x.1).sum(); let _ = clean::trash_files(&l, &cfg, "App leftovers"); }
-            let d2 = d.clone();
-            post(move |ui, st| {
-                let _ = d2;
-                match res { Ok(()) => toast(ui, st, &format!("{} {}{}", app.name, if cfg.dry_run { "would be uninstalled (dry run)" } else { "uninstalled" }, if extra > 0 { format!(" · {} of leftovers quarantined", fmt::bytes(extra)) } else { String::new() })),
-                            Err(e) => toast(ui, st, &format!("Failed: {e}")) }
-                ui.global::<AppState>().set_apps_busy(false);
-                if !cfg.dry_run {
-                    let dd = st.distro.clone();
-                    std::thread::spawn(move || { let v = apps::list(&dd); post(move |ui, st| { st.apps_all = v; apply_apps_filter(ui, st); }); });
-                }
-            });
+    // anything that cannot be undone asks first
+    a.on_ask(|kind, id, name| { ctx(|ui, st| {
+        let a = ui.global::<AppState>();
+        st.pending = Some(match kind {
+            0 => Ask::EmptyQuarantine,
+            1 => match id.parse() { Ok(i) => Ask::DeleteBatch(i), Err(_) => return },
+            2 => match st.apps_view.get(a.get_app_sel() as usize) { Some(&i) => Ask::Uninstall(i), None => return },
+            _ => match id.parse() { Ok(p) => Ask::EndProcess(p), Err(_) => return },
         });
+        a.set_ask_kind(kind); a.set_ask_name(name); a.set_ask_open(true);
     }); });
-
+    a.on_ask_no(|| { ctx(|ui, st| { st.pending = None; ui.global::<AppState>().set_ask_open(false); }); });
+    a.on_ask_yes(|| { ctx(|ui, st| {
+        ui.global::<AppState>().set_ask_open(false);
+        match st.pending.take() {
+            Some(Ask::EmptyQuarantine) => { for b in quarantine::list() { quarantine::purge(b.id); } toast(ui, st, "Quarantine emptied"); load_q(ui, st); }
+            Some(Ask::DeleteBatch(id)) => { quarantine::purge(id); toast(ui, st, "Deleted"); load_q(ui, st); }
+            Some(Ask::Uninstall(ai)) => uninstall(ui, st, ai),
+            Some(Ask::EndProcess(pid)) => { let ok = monitor::terminate(pid); toast(ui, st, if ok { "Asked the process to quit" } else { "You are not allowed to end that process" }); }
+            None => {}
+        }
+    }); });
     a.on_startup_toggle(|i| { ctx(|ui, st| {
         let Some(e) = st.startup.get(i as usize).cloned() else { return };
         match startup::set(&e, !e.enabled) { Ok(()) => {}, Err(m) => toast(ui, st, &format!("Failed: {m}")) }
         load_startup(ui, st);
     }); });
-    a.on_proc_kill(|pid| { ctx(|ui, st| { let ok = monitor::terminate(pid as u32); toast(ui, st, if ok { "TERM signal sent" } else { "Not allowed to terminate that process" }); }); });
     a.on_boost_memory(|| { ctx(|ui, st| {
         toast(ui, st, "Requesting permission to drop the page cache…");
         std::thread::spawn(|| {
@@ -903,11 +878,10 @@ fn wire(ui: &MainWindow) {
         });
     }); });
 
-    a.on_q_restore(|id| { ctx(|ui, st| { let n = quarantine::restore(id.parse().unwrap_or(0)).unwrap_or(0); toast(ui, st, &format!("{n} items restored")); load_q(ui, st); }); });
-    a.on_q_purge(|id| { ctx(|ui, st| { quarantine::purge(id.parse().unwrap_or(0)); load_q(ui, st); }); });
-    a.on_q_purge_all(|| { ctx(|ui, st| { for b in quarantine::list() { quarantine::purge(b.id); } toast(ui, st, "Quarantine emptied"); load_q(ui, st); }); });
-
-    a.on_set_dark(|v| { ctx(|ui, st| { st.cfg.dark = v; st.cfg.save(); ui.global::<AppState>().set_dark(v); ui.global::<Theme>().set_dark(v); let p = ui.global::<AppState>().get_page(); apply_module(ui, st, p, v); }); });
+    a.on_q_restore(|id| { ctx(|ui, st| { let n = quarantine::restore(id.parse().unwrap_or(0)).unwrap_or(0); toast(ui, st, &if n == 1 { "1 item restored".to_string() } else { format!("{n} items restored") }); load_q(ui, st); }); });
+    a.on_set_dark(|v| { ctx(|ui, st| { st.cfg.dark = v; st.cfg.save(); retheme(ui, st, |t| t.set_dark(v)); }); });
+    a.on_set_accent(|i| { ctx(|ui, st| { let i = i.clamp(0, 5); st.cfg.accent = i as u8; st.cfg.save(); retheme(ui, st, |t| t.set_accent_id(i)); }); });
+    a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); }); });
     a.on_tap(|| { ctx(|_, st| st.snd.play(sound::Sfx::Tap)); });
     a.on_set_sound(|v| { ctx(|ui, st| { st.cfg.sound = v; st.cfg.save(); st.snd.on = v; ui.global::<AppState>().set_sound_on(v); if v { st.snd.play(sound::Sfx::Success); } }); });
     a.on_set_dry(|v| { ctx(|ui, st| { st.cfg.dry_run = v; st.cfg.save(); ui.global::<AppState>().set_dry_run(v); }); });
@@ -927,8 +901,18 @@ fn wire(ui: &MainWindow) {
 }
 
 fn sync_settings(a: &AppState, c: &Config) {
-    a.set_dark(c.dark); a.set_sound_on(c.sound); a.set_dry_run(c.dry_run); a.set_q_days(c.quarantine_days as i32); a.set_risk_pct((c.risk_auto * 100.0).round() as i32);
+    a.set_sound_on(c.sound); a.set_dry_run(c.dry_run); a.set_q_days(c.quarantine_days as i32); a.set_risk_pct((c.risk_auto * 100.0).round() as i32);
     a.set_schedule(c.schedule as i32); a.set_notify_gb(c.notify_gb as i32); a.set_artifact_days(c.artifact_days as i32); a.set_dup_kb(c.dup_min_kb as i32); a.set_large_mb(c.large_min_mb as i32);
+}
+
+/// After a cleanup, drop groups that are down to a single copy: they are no longer duplicates.
+fn prune_groups(rows: &mut Vec<DupRow>, st: &mut State) {
+    let mut n: std::collections::HashMap<usize, usize> = Default::default();
+    for r in &st.dup_rows { if r.1.is_some() { *n.entry(r.0).or_default() += 1; } }
+    let keep: Vec<bool> = st.dup_rows.iter().map(|r| n.get(&r.0).copied().unwrap_or(0) > 1).collect();
+    let mut k = keep.iter(); rows.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter(); st.dup_rows.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter(); st.dup_checked.retain(|_| *k.next().unwrap());
 }
 
 fn dup_totals(ui: &MainWindow, st: &State) {
@@ -946,14 +930,14 @@ fn large_totals(ui: &MainWindow, st: &State) {
 
 struct TrayIcon;
 impl ksni::Tray for TrayIcon {
-    fn id(&self) -> String { "cleanmylinux".into() }
-    fn title(&self) -> String { "CleanMyLinux".into() }
-    fn icon_name(&self) -> String { "cleanmylinux".into() }
+    fn id(&self) -> String { "docnux".into() }
+    fn title(&self) -> String { "Docnux".into() }
+    fn icon_name(&self) -> String { "docnux".into() }
     fn activate(&mut self, _x: i32, _y: i32) { post(|ui, _| { let _ = ui.show(); }); }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
         vec![
-            StandardItem { label: "Open CleanMyLinux".into(), activate: Box::new(|_| post(|ui, _| { let _ = ui.show(); })), ..Default::default() }.into(),
+            StandardItem { label: "Open Docnux".into(), activate: Box::new(|_| post(|ui, _| { let _ = ui.show(); })), ..Default::default() }.into(),
             StandardItem { label: "Run Smart Scan".into(), activate: Box::new(|_| post(|ui, st| { let _ = ui.show(); start_scan(ui, st); })), ..Default::default() }.into(),
             StandardItem { label: "Quit".into(), icon_name: "application-exit".into(), activate: Box::new(|_| std::process::exit(0)), ..Default::default() }.into(),
         ]
@@ -969,9 +953,11 @@ fn main() {
         cli::run(&["--scan".to_string()]);
         return;
     }
+    paths::migrate_legacy();
+    if let Ok(exe) = std::env::current_exe() { std::thread::spawn(move || schedule::migrate_legacy(&exe)); }
     let cfg = Config::load();
     let distro = distro::detect();
-    let ui = match MainWindow::new() { Ok(u) => u, Err(e) => { eprintln!("Failed to open window: {e}\nTry: SLINT_BACKEND=winit-software cleanmylinux, or CLI mode: cleanmylinux --scan"); std::process::exit(1); } };
+    let ui = match MainWindow::new() { Ok(u) => u, Err(e) => { eprintln!("Failed to open window: {e}\nTry: SLINT_BACKEND=winit-software docnux, or CLI mode: docnux --scan"); std::process::exit(1); } };
     // Tray is optional: desktops without StatusNotifier support just get no icon.
     let _tray = { use ksni::blocking::TrayMethods; TrayIcon.spawn().ok() };
     // UI language from the environment (e.g. id_ID.UTF-8 -> "id"); unknown languages fall back to English.
@@ -984,33 +970,30 @@ fn main() {
     {
         let a = ui.global::<AppState>();
         sync_settings(&a, &cfg);
-        ui.global::<Theme>().set_dark(cfg.dark);
-        set_pal(&ui.global::<Theme>(), &palette(0, cfg.dark));
-        a.set_distro(ss(format!("{} · {}", distro.name, distro.pkg.label())));
-        a.set_helper_text(ss(match proto::helper_path() { Some(p) => format!("Found at {} · authorization via polkit (pkexec) only when cleaning system areas.", p.display()), None => "cleanmylinux-helper not found — system-area cleaning is disabled; user areas still work.".into() }));
-        let disk = lens::disk(std::path::Path::new("/"));
-        a.set_disk_text(ss(format!("{} / {}", fmt::bytes(disk.1), fmt::bytes(disk.0))));
-        a.set_disk_frac(if disk.0 > 0 { disk.1 as f32 / disk.0 as f32 } else { 0.0 });
-        a.set_target_text(ss(""));
+        let t = ui.global::<Theme>();
+        t.set_dark(cfg.dark); t.set_accent_id((cfg.accent as i32).min(5)); t.set_motion(!cfg.reduce_motion);
+        a.set_version(ss(env!("CARGO_PKG_VERSION")));
+        a.set_distro(ss(&distro.name));
+        a.set_helper_path(ss(proto::helper_path().map(|p| p.display().to_string()).unwrap_or_default()));
     }
     let disk = lens::disk(std::path::Path::new("/"));
     let qd = cfg.quarantine_days;
     let cfg_sound = cfg.sound;
-    let cfg_dark = cfg.dark;
     ST.with(|s| *s.borrow_mut() = Some(State {
-        pal: palette(0, cfg_dark), pal_timer: Timer::default(), checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
+        motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
-        sp: [Sp::default(); 5], ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
+        sp: [Sp::default(); 4], ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
         dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_sel: None, lens_total: 0,
         large: vec![], large_checked: vec![], apps_all: vec![], apps_view: vec![], startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     wire(&ui);
+    ctx(|ui, st| set_disk(ui, st));
     std::thread::spawn(move || { quarantine::purge_old(qd); });
-    if let Some(p) = std::env::var("CML_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }
-    if std::env::var_os("CML_DOCTOR").is_some() { ui.global::<AppState>().invoke_doctor_run(); }
-    if std::env::var_os("CML_MEDIA").is_some() { ui.global::<AppState>().invoke_media_scan(); }
-    if std::env::var_os("CML_AUTOSCAN").is_some() { ctx(|ui, st| start_scan(ui, st)); }
+    if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }
+    if std::env::var_os("DOCNUX_DOCTOR").is_some() { ui.global::<AppState>().invoke_doctor_run(); }
+    if std::env::var_os("DOCNUX_MEDIA").is_some() { ui.global::<AppState>().invoke_media_scan(); }
+    if std::env::var_os("DOCNUX_AUTOSCAN").is_some() { ctx(|ui, st| start_scan(ui, st)); }
     if let Err(e) = ui.run() { eprintln!("{e}"); }
 }

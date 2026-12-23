@@ -1,784 +1,655 @@
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, InfoRow, Pg, RuleRow, GroupRow, DupRow, Tile, FileRow, AppRow, StartRow, ProcRow, QRow, Seg , CheckRow } from "state.slint";
-import { Icon, Glass, Btn, Chip, Switch, Check, TierPill, Badge, RiskMeter, Ring, Donut, DiskBar, Spark, Steps, TierLegend, Title, ActionBar, EmptyArt } from "components.slint";
+import { AppState, InfoRow, Pg, RuleRow, GroupRow, DupRow, Tile, FileRow, AppRow, StartRow, ProcRow, QRow, CheckRow } from "state.slint";
+import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Header, Footer, Empty, Row, Label, Cell, Section, Stat, Chart, Slider, Stepper } from "components.slint";
 
-component Busy inherits Rectangle {
-    in property <bool> on: false;
-    property <bool> flip;
-    height: 6px; border-radius: 3px; background: Theme.track; clip: true;
-    opacity: on ? 1 : 0; animate opacity { duration: Theme.t-state; easing: ease-out; }
-    Timer { interval: 900ms; running: root.on; triggered => { root.flip = !root.flip; } }
-    Rectangle {
-        width: 120px; height: 6px; border-radius: 3px; background: Theme.accent;
-        x: root.flip ? root.width - self.width : 0px;
-        animate x { duration: 880ms; easing: ease-in-out; }
+// Shared page metrics: header, list and footer all sit on the same two vertical edges.
+component Page inherits Rectangle {
+    out property <length> inset: max(root.width < 760px ? 24px : 32px, (root.width - Theme.max-content) / 2);
+    out property <length> inner: root.width - 2 * inset;
+}
+
+// ---------- Smart Care ----------
+component GroupLine inherits Row {
+    in property <GroupRow> g;
+    in property <bool> wide;
+    property <string> name: g.kind == 0 ? @tr("System") : g.kind == 1 ? @tr("Apps") : g.kind == 2 ? @tr("Developer") : @tr("Privacy");
+    height: 48px; label: name;
+    clicked => { AppState.nav(root.g.page); }
+    HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+        Icon { kind: root.g.kind == 0 ? Ic.hard-drive : root.g.kind == 1 ? Ic.apps : root.g.kind == 2 ? Ic.code : Ic.shield; }
+        Text { text: root.name; font-size: 14px; font-weight: 500; color: Theme.text; width: 96px; overflow: elide; }
+        Text { text: @tr("{n} category" | "{n} categories" % root.g.count); font-size: 13px; color: Theme.text-3; width: 104px; overflow: elide; }
+        if root.wide : Meter { value: root.g.frac; horizontal-stretch: 1; }
+        if !root.wide : Rectangle { horizontal-stretch: 1; }
+        Cell { text: root.g.pct; width: 40px; }
+        Cell { text: root.g.size; strong: true; width: 76px; }
+        Icon { kind: Ic.chevron-right; size: 16px; tint: Theme.text-3; }
     }
 }
 
-component Seek inherits Rectangle {
-    in property <float> value;
-    callback changed(float);
-    height: 32px;
-    Rectangle { x: 0px; width: parent.width; y: (parent.height - 8px) / 2; height: 8px; border-radius: 4px; background: Theme.track; }
-    Rectangle { x: 0px; y: (parent.height - 8px) / 2; height: 8px; border-radius: 4px; width: (root.width - 26px) * root.value + 13px; background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-2 100%); }
-    Rectangle { width: 26px; height: 26px; border-radius: 13px; background: white; y: (parent.height - self.height) / 2; x: (root.width - 26px) * root.value; drop-shadow-blur: 6px; drop-shadow-color: #00000055; transform-scale: ta.pressed ? 1.12 : 1.0; animate transform-scale { duration: 120ms; easing: ease-out; } }
-    ta := TouchArea {
-        pointer-event(e) => { if e.kind == PointerEventKind.down { root.changed(max(0, min(1, (self.mouse-x - 13px) / (root.width - 26px)))); } }
-        moved => { if self.pressed { root.changed(max(0, min(1, (self.mouse-x - 13px) / (root.width - 26px)))); } }
-    }
-}
-
-component RoundBtn inherits Rectangle {
-    in property <int> icon; in property <color> tint: Theme.text;
-    callback clicked();
-    width: 40px; height: 40px; border-radius: 20px; background: Theme.glass-strong;
-    transform-scale: ta.pressed ? 0.96 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-    Rectangle { border-radius: 20px; background: ta.has-hover ? #ffffff14 : transparent; }
-    Icon { kind: root.icon; size: 22px; tint: root.tint; x: 9px; y: 9px; }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
-}
-
-// ---------- rule list (R26 row, pad 12 -> badge R14) ----------
-component RuleItem inherits Rectangle {
-    in property <RuleRow> r;
-    callback toggle();
-    callback detail();
-    height: 80px;
-    Rectangle {
-        y: 4px; height: 72px;
-        background: r.selected ? Theme.accent.with-alpha(0.14) : Theme.glass;
-        border-radius: Theme.r-row; border-width: 1px; border-color: r.selected ? Theme.accent.with-alpha(0.5) : Theme.stroke;
-        animate background { duration: Theme.t-state; easing: ease-out; }
-        animate border-color { duration: Theme.t-state; easing: ease-out; }
-        transform-scale: row.pressed ? 0.99 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-        row := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.toggle(); } }
-        HorizontalLayout { padding: 12px; padding-left: 16px; spacing: 14px;
-            Check { on: root.r.selected; tint: root.r.tint; y: (parent.height - self.height) / 2; }
-            Badge { icon: root.r.icon; tint: root.r.tint; y: (parent.height - self.height) / 2; }
-            VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 3px;
-                HorizontalLayout { spacing: 8px; alignment: start;
-                    Text { text: root.r.name; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; vertical-alignment: center; }
-                    TierPill { tier: root.r.tier; busy: root.r.in-use; }
+export component SmartPage inherits Page {
+    property <bool> results: AppState.scan-state == 2 || AppState.scan-state == 3;
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Smart Care"); sub: AppState.distro; inset: root.inset; busy: AppState.scan-state == 3;
+            if root.results : Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: AppState.scan-state == 2; clicked => { AppState.scan(); } }
+        }
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: self.visible-width;
+            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 32px; padding-bottom: 32px; spacing: 32px; alignment: start;
+                VerticalLayout {
+                // Fixed height, so switching between idle, scanning and results never moves what is below.
+                Rectangle { height: root.inner > 640px ? 124px : 142px;   // room for a second line when narrow
+                    HorizontalLayout { spacing: 24px;
+                        VerticalLayout { horizontal-stretch: 1; alignment: start; spacing: 4px;
+                            Text { font-size: 13px; color: Theme.text-2;
+                                text: AppState.scan-state == 0 ? @tr("Not scanned yet") : AppState.scan-state == 1 ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.flash != "" ? @tr("Freed {} just now", AppState.flash) : @tr("Can be freed"); }
+                            Text { font-size: AppState.scan-state == 0 ? 30px : 44px; height: 52px; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; letter-spacing: -0.6px;
+                                text: AppState.scan-state == 0 ? @tr("See what is taking up space") : root.results && AppState.tidy ? @tr("All clean") : AppState.found-text; }
+                            Text { font-size: 14px; color: Theme.text-2; wrap: word-wrap; line-height-factor: 1.2;
+                                text: AppState.scan-state == 0 ? @tr("The scan only reads. You decide what gets removed.") : AppState.scan-state == 1 ? @tr("Reading caches, logs, packages and build folders. Nothing is deleted.")
+                                    : AppState.selected-count == 0 ? @tr("Nothing is selected. Open a category below to choose.") : @tr("{n} category is selected for you ({}). Risky items stay untouched." | "{n} categories are selected for you ({}). Risky items stay untouched." % AppState.selected-count, AppState.selected-text); }
+                        }
+                        VerticalLayout { alignment: start; padding-top: 28px;
+                            if AppState.scan-state <= 1 : Btn { height: 40px; text: AppState.scan-state == 1 ? @tr("Scanning…") : @tr("Start scan"); icon: Ic.search; enabled: AppState.scan-state == 0; clicked => { AppState.scan(); } }
+                            if root.results : Btn { height: 40px; text: AppState.selected-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", AppState.selected-text) : @tr("Clean {}", AppState.selected-text); icon: Ic.cleaning-services; enabled: AppState.selected-count > 0 && AppState.scan-state == 2; clicked => { AppState.clean(2); } }
+                        }
+                    }
+                    Meter { x: 0; y: parent.height - 6px; width: 100%; value: AppState.scan-state == 1 ? AppState.progress : 0; visible: AppState.scan-state <= 1; }
+                    if root.results : Line { x: 0; y: parent.height - 1px; width: 100%; }
                 }
-                Text { text: @tr("{} · {}", root.r.desc, root.r.scope); font-size: 13px; color: Theme.text-2; overflow: elide; }
-            }
-            if root.width > 700px : VerticalLayout { alignment: center; width: 84px; spacing: 6px;
-                RiskMeter { risk: root.r.risk; }
-                Text { text: @tr("risk {}%", Math.round(root.r.risk * 100)); font-size: 12px; color: Theme.text-3; horizontal-alignment: center; }
-            }
-            VerticalLayout { alignment: center; width: 88px;
-                Text { text: root.r.size; font-size: 17px; font-weight: 800; color: Theme.text; horizontal-alignment: right; }
-                Text { text: root.r.count; font-size: 12px; color: Theme.text-3; horizontal-alignment: right; }
-            }
-            Rectangle { width: 40px; border-radius: 20px;
-                Icon { kind: Ic.chevron-right; size: 24px; tint: Theme.text-3; x: 8px; y: (parent.height - self.height) / 2; }
-                TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.detail(); } }
+                if root.results : VerticalLayout {
+                    for g[i] in AppState.groups : GroupLine { g: g; wide: root.inner > 640px; last: i == AppState.groups.length - 1; }
+                }
+                }
+                VerticalLayout { spacing: 12px;
+                    Section { text: @tr("This computer"); }
+                    Line { }
+                    HorizontalLayout {
+                        Stat { first: true; label: @tr("Disk"); value: AppState.disk-text; meter: AppState.disk-frac; note: @tr("{} used", AppState.disk-pct); }
+                        Stat { label: @tr("Health score"); value: root.results ? @tr("{} of 100", AppState.score) : "–";
+                            note: !root.results ? @tr("Run a scan to see it") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
+                        Stat { label: @tr("Updates"); value: AppState.upd-busy ? "…" : AppState.upd-done ? AppState.upd-rows.length : "–";
+                            note: AppState.upd-busy ? @tr("Checking…") : !AppState.upd-done ? @tr("Checked during a scan") : AppState.upd-rows.length == 0 ? @tr("Up to date") : @tr("Ready to install"); }
+                        if root.inner > 640px : Stat { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+                    }
+                }
             }
         }
     }
 }
 
-component RuleList inherits Rectangle {
+// ---------- System Junk + Privacy ----------
+component RuleItem inherits Row {
+    in property <RuleRow> r;
+    in property <bool> wide;
+    callback detail();
+    label: @tr("{}, {}", r.name, r.size); checkable: true; checked: r.selected;
+    HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+        Check { on: root.r.selected; }
+        Icon { kind: root.r.icon; }
+        Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.desc; }
+        Rectangle { width: 84px; height: 20px; Tier { x: 0; height: 100%; tier: root.r.tier; busy: root.r.in-use; } }
+        if root.wide : Cell { text: Math.round(root.r.risk * 100) + "%"; width: 44px; }
+        if root.wide : Cell { text: root.r.count; width: 56px; }
+        Cell { text: root.r.size; strong: true; width: 76px; }
+        IconBtn { icon: Ic.chevron-right; label: @tr("Details for {}", root.r.name); clicked => { root.detail(); } }
+    }
+}
+
+component RuleList inherits Page {
     in property <[RuleRow]> rows;
     in property <string> sel-text;
     in property <int> sel-count;
     in property <int> scope;
-    in property <bool> show-target: true;
     in property <string> title;
     in property <string> sub;
-    in property <string> empty-title;
-    in property <string> empty-text;
-    in property <int> empty-icon: Ic.auto-awesome;
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: root.title; sub: root.sub; }
-        TierLegend { }
-        HorizontalLayout { spacing: 8px; alignment: space-between;
-            HorizontalLayout { spacing: 8px; alignment: start;
-                Chip { text: @tr("Select safe"); icon: Ic.check-circle; clicked => { AppState.preset(0); } }
-                Chip { text: @tr("Clear"); icon: Ic.close; clicked => { AppState.preset(1); } }
-                Chip { text: @tr("All"); icon: Ic.done-all; clicked => { AppState.preset(2); } }
-            }
-            if root.show-target && root.width > 900px : HorizontalLayout { spacing: 12px;
-                VerticalLayout { alignment: center;
-                    Text { text: @tr("Space to free"); font-size: 13px; font-weight: 700; color: Theme.text; horizontal-alignment: right; }
-                    Text { text: AppState.target-text; font-size: 12px; color: Theme.text-2; horizontal-alignment: right; }
-                }
-                Seek { width: 220px; value: AppState.target; changed(v) => { AppState.target = v; AppState.set-target(v); } y: (parent.height - self.height) / 2; }
-            }
+    in property <int> empty-icon;
+    in property <string> clean-title;
+    in property <string> clean-text;
+    property <bool> wide: root.inner > 700px;
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: root.title; sub: root.sub; inset: root.inset; busy: AppState.scan-state == 1 || AppState.scan-state == 3;
+            if root.rows.length > 0 : Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: AppState.scan-state == 2; clicked => { AppState.scan(); } }
         }
-        if root.rows.length == 0 : EmptyArt { vertical-stretch: 1; icon: root.empty-icon; title: root.empty-title; text: root.empty-text; }
-        if root.rows.length > 0 : ListView {
-            vertical-stretch: 1;
-            for r[i] in root.rows : Rectangle {
-                height: i == root.rows.length - 1 ? 192px : 80px; width: parent.width - 8px;
-                RuleItem { y: 0px; r: r; width: parent.width;
-                    toggle => { AppState.toggle-rule(r.id); }
-                    detail => { AppState.open-detail(r.id); }
-                }
-            }
+        if root.rows.length == 0 : Empty {
+            icon: AppState.scan-state == 2 ? Ic.check-circle : root.empty-icon;
+            title: AppState.scan-state == 0 ? @tr("Not scanned yet") : AppState.scan-state == 1 ? @tr("Scanning…") : root.clean-title;
+            text: AppState.scan-state <= 1 ? @tr("The scan only reads. You decide what gets removed.") : root.clean-text;
+            action: AppState.scan-state == 0 ? @tr("Start scan") : ""; action-icon: Ic.search; clicked => { AppState.scan(); }
         }
-    }
-    Rectangle { y: parent.height - 110px; height: 110px; background: @linear-gradient(180deg, Theme.fade.with-alpha(0.0) 0%, Theme.fade 100%); }
-    ActionBar {
-        host-h: parent.height;
-        x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page;
-        shown: root.sel-count > 0;
-        label: @tr("Clean {}", root.sel-text);
-        info: AppState.dry-run ? @tr("{} categories selected · dry run (nothing is deleted)", root.sel-count) : @tr("{} categories selected · risky items go to Quarantine and can be undone", root.sel-count);
-        button: AppState.dry-run ? @tr("Simulate") : @tr("Clean");
-        enabled: AppState.scan-state != 3;
-        clicked => { AppState.clean(root.scope); }
-    }
-}
-
-export component JunkPage inherits Rectangle {
-    RuleList { rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; scope: 0;
-        title: @tr("System Junk"); sub: @tr("Caches, logs, packages, and developer artifacts, rated by a risk model.");
-        empty-icon: AppState.scan-state == 0 ? Ic.auto-awesome : Ic.check-circle;
-        empty-title: AppState.scan-state == 0 ? @tr("Not scanned yet") : @tr("Your system is clean");
-        empty-text: AppState.scan-state == 0 ? @tr("Run Smart Scan to see what can be cleaned.") : @tr("There is no junk worth removing right now."); }
-}
-
-export component PrivacyPage inherits Rectangle {
-    RuleList { rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; scope: 1; show-target: false;
-        title: @tr("Privacy"); sub: @tr("Browser caches, history, and activity traces. Risky items are not selected automatically.");
-        empty-icon: Ic.shield; empty-title: AppState.scan-state == 0 ? @tr("Not scanned yet") : @tr("No traces found");
-        empty-text: AppState.scan-state == 0 ? @tr("Run Smart Scan to check for privacy traces.") : @tr("No privacy traces were found."); }
-}
-
-// ---------- Smart Scan ----------
-// Big round action button (Scan / Run). Glow + gradient follow the module palette.
-component RoundHero inherits Rectangle {
-    in property <string> text; in property <int> icon; in property <length> dim: 168px;
-    in property <bool> enabled: true;
-    callback clicked();
-    width: root.dim; height: root.dim; border-radius: root.dim / 2;
-    background: @linear-gradient(145deg, Theme.accent 0%, Theme.accent-2 100%);
-    drop-shadow-blur: 36px; drop-shadow-color: Theme.accent.with-alpha(0.55);
-    opacity: root.enabled ? 1.0 : 0.6;
-    border-width: 2px; border-color: #ffffff40;
-    transform-scale: ta.pressed ? 0.96 : (ta.has-hover ? 1.02 : 1.0); animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-    VerticalLayout { alignment: center; spacing: 6px;
-        Icon { kind: root.icon; size: root.dim * 0.26; tint: white; x: (root.dim - self.width) / 2; }
-        Text { text: root.text; font-size: root.dim * 0.12; font-weight: 800; color: white; horizontal-alignment: center; }
-    }
-    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
-}
-
-component GroupCard inherits Rectangle {
-    in property <GroupRow> g;
-    height: 124px; background: Theme.glass; border-radius: Theme.r-card; border-width: 1px; border-color: Theme.stroke;
-    transform-scale: ta.pressed ? 0.98 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-    VerticalLayout { padding: 16px; spacing: 6px;
-        HorizontalLayout { spacing: 10px;
-            Badge { icon: root.g.icon; tint: root.g.tint; dim: 40px; }
-            Text { text: root.g.name; font-size: 15px; font-weight: 700; color: Theme.text-2; vertical-alignment: center; }
-        }
-        Text { text: root.g.size; font-size: 24px; font-weight: 800; color: Theme.text; }
-        Text { text: root.g.count; font-size: 13px; color: Theme.text-3; }
-    }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); AppState.nav(root.g.page); } }
-}
-
-component Tool inherits Rectangle {
-    in property <int> icon; in property <string> title; in property <string> sub; in property <color> tint;
-    callback clicked();
-    height: 76px; horizontal-stretch: 1; min-width: 0px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-    transform-scale: ta.pressed ? 0.98 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-    HorizontalLayout { padding: 12px; padding-left: 14px; spacing: 14px;
-        Badge { icon: root.icon; tint: root.tint; }
-        VerticalLayout { alignment: center;
-            Text { text: root.title; font-size: 15px; font-weight: 700; color: Theme.text; }
-            Text { text: root.sub; font-size: 13px; color: Theme.text-2; overflow: elide; }
-        }
-    }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
-}
-
-export component SmartPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 18px;
-            HorizontalLayout { spacing: 24px;
-                Title { title: @tr("Smart Care"); sub: @tr("{}  ·  {}", AppState.distro, AppState.disk-text); horizontal-stretch: 1; }
-                if root.width > 860px : Steps { step: AppState.step; }
-            }
-            Glass {
-                height: 288px; border-radius: Theme.r-sheet;
-                background: @linear-gradient(135deg, Theme.glass-strong 0%, Theme.glass 100%);
-                HorizontalLayout { padding: 28px; spacing: 36px;
-                    Ring { width: 232px; height: 232px; arc: AppState.ring-arc; tint: AppState.ring-color; thickness: 15px; y: (parent.height - self.height) / 2;
-                        if AppState.scan-state == 0 : RoundHero { dim: 176px; x: 28px; y: 28px; text: @tr("Scan"); icon: Ic.auto-awesome; clicked => { AppState.scan(); } }
-                        if AppState.scan-state != 0 : VerticalLayout { alignment: center; spacing: 0px;
-                            Text { text: AppState.ring-big; font-size: 58px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
-                            Text { text: AppState.ring-small; font-size: 14px; color: Theme.text-2; horizontal-alignment: center; }
-                        }
-                    }
-                    VerticalLayout { alignment: center; spacing: 12px; horizontal-stretch: 1;
-                        Text { text: AppState.hero-title; font-size: 28px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
-                        Text { text: AppState.hero-sub; font-size: 15px; color: Theme.text-2; wrap: word-wrap; }
-                        Busy { on: AppState.scan-state == 1 || AppState.scan-state == 3; }
-                        HorizontalLayout { spacing: 12px; alignment: start;
-                            if AppState.scan-state == 2 || AppState.scan-state == 4 : Btn { text: @tr("Scan again"); icon: Ic.refresh; primary: false; clicked => { AppState.scan(); } }
-                        }
-                    }
-                    if AppState.scan-state == 2 && AppState.selected-count > 0 : RoundHero { dim: 132px; y: (parent.height - self.height) / 2; text: @tr("Clean"); icon: Ic.cleaning-services; clicked => { AppState.clean(2); } }
-                }
-            }
-            if AppState.scan-state == 2 || AppState.scan-state == 4 : HorizontalLayout { spacing: 14px;
-                Glass { horizontal-stretch: 3;
-                    HorizontalLayout { padding: 20px; spacing: 24px;
-                        Donut { width: 148px; height: 148px; segs: AppState.segs; thickness: 18px; y: (parent.height - self.height) / 2;
-                            VerticalLayout { alignment: center;
-                                Text { text: AppState.reclaim-text; font-size: 20px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
-                                Text { text: @tr("can be freed"); font-size: 12px; color: Theme.text-2; horizontal-alignment: center; }
-                            }
-                        }
-                        VerticalLayout { alignment: center; spacing: 10px; horizontal-stretch: 1;
-                            Text { text: @tr("Where the space comes from"); font-size: 15px; font-weight: 800; color: Theme.text; }
-                            for s in AppState.segs : HorizontalLayout { spacing: 10px;
-                                Rectangle { width: 12px; height: 12px; border-radius: 4px; background: s.tint; y: (parent.height - self.height) / 2; }
-                                Text { text: s.label; font-size: 14px; color: Theme.text-2; horizontal-stretch: 1; vertical-alignment: center; }
-                                Text { text: s.size; font-size: 14px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                                Text { text: s.pct; font-size: 13px; color: Theme.text-3; width: 40px; horizontal-alignment: right; vertical-alignment: center; }
-                            }
-                        }
+        if root.rows.length > 0 : VerticalLayout { vertical-stretch: 1;
+            Rectangle { height: 58px; vertical-stretch: 0;
+                HorizontalLayout { padding-left: root.inset - 10px; padding-right: root.inset; spacing: 4px; cross-axis-alignment: center;
+                    Btn { text: @tr("Select safe"); kind: BtnKind.ghost; clicked => { AppState.preset(0); } }
+                    Btn { text: @tr("Select all"); kind: BtnKind.ghost; clicked => { AppState.preset(2); } }
+                    Btn { text: @tr("Clear"); kind: BtnKind.ghost; clicked => { AppState.preset(1); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.scope == 0 && root.wide : HorizontalLayout { spacing: 12px; cross-axis-alignment: center; horizontal-stretch: 0;
+                        Text { horizontal-stretch: 0; max-width: self.preferred-width; text: AppState.target == 0 ? @tr("Pick by size") : @tr("Free at least {} of {}", AppState.target-size, AppState.target-pool); font-size: 13px; color: Theme.text-2; }
+                        Slider { width: 160px; label: @tr("Space to free"); value: AppState.target; changed(v) => { AppState.target = v; AppState.set-target(v); } }
                     }
                 }
-                Glass { horizontal-stretch: 2;
-                    VerticalLayout { padding: 20px; spacing: 12px; alignment: center;
-                        Text { text: @tr("Disk before → after"); font-size: 15px; font-weight: 800; color: Theme.text; }
-                        DiskBar { used: AppState.disk-frac; after: AppState.disk-after; }
-                        Text { text: AppState.disk-after-text; font-size: 13px; color: Theme.text-2; wrap: word-wrap; }
-                        HorizontalLayout { spacing: 14px;
-                            HorizontalLayout { spacing: 6px; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Theme.accent; y: 3px; } Text { text: @tr("used"); font-size: 12px; color: Theme.text-3; } }
-                            HorizontalLayout { spacing: 6px; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Theme.good.with-alpha(0.55); y: 3px; } Text { text: @tr("freed"); font-size: 12px; color: Theme.text-3; } }
+            }
+            Rectangle { height: 28px; vertical-stretch: 0;
+                HorizontalLayout { padding-left: root.inset; padding-right: root.inset; spacing: 16px; cross-axis-alignment: center;
+                    Cell { text: @tr("Category"); horizontal-alignment: left; horizontal-stretch: 1; }
+                    Cell { text: @tr("Rating"); horizontal-alignment: left; width: 84px; }
+                    if root.wide : Cell { text: @tr("Risk"); width: 44px; }
+                    if root.wide : Cell { text: @tr("Items"); width: 56px; }
+                    Cell { text: @tr("Size"); width: 76px; }
+                    Rectangle { width: 32px; }
+                }
+                Line { x: root.inset; width: root.inner; y: parent.height - 1px; }
+            }
+            Rectangle { vertical-stretch: 1; clip: true;
+                ListView { x: root.inset - 14px; width: parent.width - self.x; height: 100%;
+                    for r[i] in root.rows : Rectangle { height: Theme.row-h;
+                        RuleItem { x: 14px; width: root.inner; r: r; wide: root.wide; last: i == root.rows.length - 1;
+                            clicked => { AppState.toggle-rule(r.id); }
+                            detail => { AppState.open-detail(r.id); }
                         }
                     }
                 }
             }
-            if AppState.groups.length > 0 : HorizontalLayout { spacing: 14px; height: 124px;
-                for g in AppState.groups : GroupCard { g: g; }
+            Footer { inset: root.inset;
+                title: root.sel-count == 0 ? @tr("Nothing selected") : @tr("{n} category selected" | "{n} categories selected" % root.sel-count);
+                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be deleted.") : @tr("Safe items are deleted. Review and Risky items go to Quarantine.");
+                button: root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
+                enabled: root.sel-count > 0 && AppState.scan-state == 2;
+                clicked => { AppState.clean(root.scope); }
             }
-            Text { text: @tr("Smart tools"); font-size: 18px; font-weight: 800; color: Theme.text; height: 24px; }
-            GridLayout { spacing: 14px;
-                Row {
-                Tool { icon: Ic.content-copy; title: @tr("Duplicates"); sub: @tr("Staged BLAKE3 hashing"); tint: #60a5fa; clicked => { AppState.nav(Pg.dupes); } }
-                Tool { icon: Ic.pie-chart; title: @tr("Space Lens"); sub: @tr("Treemap disk map"); tint: #a78bfa; clicked => { AppState.nav(Pg.lens); } }
-                }
-                Row {
-                Tool { icon: Ic.bug-report; title: @tr("Malware Removal"); sub: @tr("Scan with ClamAV"); tint: #f87171; clicked => { AppState.nav(Pg.malware); } }
-                Tool { icon: Ic.system-update; title: @tr("Updater"); sub: @tr("Pending package updates"); tint: #34d399; clicked => { AppState.nav(Pg.updates); } }
-                }
-                Row {
-                Tool { icon: Ic.inventory-2; title: @tr("Large & old files"); sub: @tr("Top-N with a min-heap"); tint: #f472b6; clicked => { AppState.nav(Pg.large); } }
-                Tool { icon: Ic.bolt; title: @tr("Speed up memory"); sub: @tr("Free the page cache"); tint: #fbbf24; clicked => { AppState.boost-memory(); } }
-                }
-            }
-            Rectangle { height: 16px; }
         }
     }
 }
 
-// ---------- shared file row (R26 / pad 12 / badge R14) ----------
-component FileItem inherits Rectangle {
+export component JunkPage inherits RuleList {
+    rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; scope: 0;
+    title: @tr("System Junk"); sub: @tr("Caches, logs, packages and build folders"); empty-icon: Ic.delete;
+    clean-title: @tr("No junk found"); clean-text: @tr("There is nothing worth removing right now.");
+}
+
+export component PrivacyPage inherits RuleList {
+    rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; scope: 1;
+    title: @tr("Privacy"); sub: @tr("Browser caches, history and activity traces"); empty-icon: Ic.shield;
+    clean-title: @tr("No traces found"); clean-text: @tr("There are no privacy traces to remove.");
+}
+
+// ---------- file lists ----------
+component FileItem inherits Row {
     in property <string> title; in property <string> sub; in property <string> size; in property <string> meta;
-    in property <bool> checked; in property <int> icon; in property <color> tint; in property <bool> danger: false;
-    in property <string> pill;
-    callback clicked();
-    height: 80px;
-    Rectangle { y: 4px; height: 72px; border-radius: Theme.r-row;
-        background: root.checked ? (root.danger ? Theme.bad.with-alpha(0.12) : Theme.accent.with-alpha(0.14)) : Theme.glass;
-        border-width: 1px; border-color: root.checked ? (root.danger ? Theme.bad.with-alpha(0.4) : Theme.accent.with-alpha(0.5)) : Theme.stroke;
-        animate background { duration: Theme.t-state; easing: ease-out; }
-        transform-scale: ta.pressed ? 0.99 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-        ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
-        HorizontalLayout { padding: 12px; padding-left: 16px; spacing: 14px;
-            Check { on: root.checked; tint: root.danger ? Theme.bad : Theme.accent; y: (parent.height - self.height) / 2; }
-            Badge { icon: root.icon; tint: root.tint; y: (parent.height - self.height) / 2; }
-            VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 2px;
-                Text { text: root.title; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                Text { text: root.sub; font-size: 12px; color: Theme.text-3; overflow: elide; }
-            }
-            if root.pill != "" : Rectangle { width: 72px; height: 26px; y: (parent.height - 26px) / 2; border-radius: 13px; background: Theme.good.with-alpha(0.18);
-                Text { text: root.pill; color: Theme.good; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; } }
-            VerticalLayout { alignment: center; width: 96px;
-                Text { text: root.size; font-size: 15px; font-weight: 800; color: Theme.text; horizontal-alignment: right; }
-                Text { text: root.meta; font-size: 12px; color: Theme.text-3; horizontal-alignment: right; }
-            }
-        }
+    in property <int> icon; in property <string> tag; in property <bool> wide: true;
+    label: @tr("{}, {}", title, size); checkable: true;
+    HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+        Check { on: root.checked; }
+        Icon { kind: root.icon; }
+        Label { title: root.title; sub: root.sub; }
+        if root.tag != "" : Text { text: root.tag; font-size: 13px; color: Theme.good; }
+        if root.meta != "" && root.wide : Cell { text: root.meta; width: 84px; }
+        Cell { text: root.size; strong: true; width: 76px; }
     }
 }
 
-export component DupesPage inherits Rectangle {
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Duplicates"); sub: AppState.dupe-status; }
-        HorizontalLayout { alignment: start; spacing: 10px;
-            Btn { text: AppState.dupe-busy ? @tr("Scanning…") : @tr("Scan for duplicates"); icon: Ic.search; enabled: !AppState.dupe-busy; clicked => { AppState.dupes-scan(); } }
+component FilePage inherits Page {
+    in property <string> title; in property <string> sub; in property <bool> busy; in property <bool> done;
+    in property <[FileRow]> rows; in property <int> icon;
+    in property <string> empty-text; in property <string> none-text; in property <string> scan-label;
+    in property <string> sel-text; in property <int> sel-count;
+    callback scan(); callback toggle(int); callback clean();
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: root.title; sub: root.sub; busy: root.busy; inset: root.inset;
+            if root.rows.length > 0 : Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: !root.busy; clicked => { root.scan(); } }
         }
-        Busy { on: AppState.dupe-busy; }
-        if AppState.dupes.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.content-copy; title: AppState.dupe-busy ? @tr("Comparing…") : @tr("No results yet");
-            text: @tr("The app compares sizes, then a 64 KiB hash, then a full BLAKE3 hash. The best copy is always kept."); }
-        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1;
-            for d[i] in AppState.dupes : Rectangle {
-                height: i == AppState.dupes.length - 1 ? 192px : 80px; width: parent.width - 8px;
-                if d.kind == 0 : HorizontalLayout { y: 0px; height: 80px; padding-left: 6px; padding-top: 30px; spacing: 10px;
-                    Icon { kind: Ic.content-copy; size: 18px; tint: Theme.accent; y: 4px; }
-                    Text { text: d.title; font-size: 15px; font-weight: 800; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
-                    Text { text: @tr("{} · {} wasted", d.sub, d.size); font-size: 13px; color: Theme.text-2; vertical-alignment: center; }
+        if root.rows.length == 0 : Empty { icon: root.done && !root.busy ? Ic.check-circle : root.icon;
+            title: root.busy ? @tr("Scanning…") : root.done ? @tr("Nothing found") : @tr("Not scanned yet"); text: root.done && !root.busy ? root.none-text : root.empty-text;
+            action: root.busy ? "" : root.done ? @tr("Scan again") : root.scan-label; action-icon: Ic.search; clicked => { root.scan(); } }
+        if root.rows.length > 0 : VerticalLayout { vertical-stretch: 1;
+            Rectangle { height: 40px; vertical-stretch: 0;
+                HorizontalLayout { padding-left: root.inset; padding-right: root.inset; spacing: 16px; cross-axis-alignment: center;
+                    Cell { text: @tr("File"); horizontal-alignment: left; horizontal-stretch: 1; }
+                    if root.inner > 640px : Cell { text: @tr("Modified"); width: 84px; }
+                    Cell { text: @tr("Size"); width: 76px; }
                 }
-                if d.kind == 1 : FileItem { y: 0px; width: parent.width; title: d.title; sub: d.sub; size: d.size; meta: ""; checked: d.checked; icon: d.icon; tint: d.tint; danger: true; pill: d.keep ? @tr("Keep") : "";
-                    clicked => { AppState.dupe-toggle(i); } }
+                Line { x: root.inset; width: root.inner; y: parent.height - 1px; }
             }
-        }
-    }
-    Rectangle { y: parent.height - 110px; height: 110px; background: @linear-gradient(180deg, Theme.fade.with-alpha(0.0) 0%, Theme.fade 100%); }
-    ActionBar { host-h: parent.height; x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page; shown: AppState.dupe-sel-count > 0;
-        label: @tr("Delete {} copies", AppState.dupe-sel-count); info: @tr("{} will be freed · moved to Quarantine", AppState.dupe-sel-text);
-        button: AppState.dry-run ? @tr("Simulate") : @tr("Move"); danger: true; clicked => { AppState.dupes-clean(); } }
-}
-
-export component LensPage inherits Rectangle {
-    VerticalLayout { padding: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Space Lens"); sub: @tr("{}  ·  {}", AppState.lens-path, AppState.lens-total); }
-        HorizontalLayout { spacing: 8px; alignment: start;
-            Btn { text: @tr("Up"); icon: Ic.arrow-upward; primary: false; clicked => { AppState.lens-up(); } }
-            Chip { text: @tr("Home"); icon: Ic.folder; clicked => { AppState.lens-goto(0); } }
-            Chip { text: @tr("Root /"); icon: Ic.hard-drive; clicked => { AppState.lens-goto(1); } }
-        }
-        Busy { on: AppState.lens-busy; }
-        area := Rectangle { vertical-stretch: 1; clip: true;
-            for t[i] in AppState.tiles : Rectangle {
-                x: t.x * area.width + 3px; y: t.y * area.height + 3px; width: max(1px, t.w * area.width - 6px); height: max(1px, t.h * area.height - 6px);
-                border-radius: min(Theme.r-inner + 4px, min(self.width, self.height) / 2); clip: true;
-                background: @linear-gradient(145deg, t.tint 0%, t.tint.darker(0.35) 100%);
-                border-width: t.selected ? 3px : 0px; border-color: white;
-                transform-scale: tt.pressed ? 0.99 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-                Rectangle { background: tt.has-hover ? #ffffff1c : transparent; animate background { duration: 120ms; } }
-                if self.width > 64px && self.height > 42px : VerticalLayout { padding: 12px; spacing: 2px; alignment: start;
-                    Text { text: t.name; font-size: 14px; font-weight: 800; color: white; overflow: elide; }
-                    Text { text: (t.pct != "" ? @tr("{}  ·  {}", t.size, t.pct) : t.size); font-size: 12px; color: #ffffffcc; overflow: elide; }
-                }
-                if t.is-dir && self.width > 90px && self.height > 70px : Icon { kind: Ic.chevron-right; size: 20px; tint: #ffffffaa; x: parent.width - 30px; y: parent.height - 30px; }
-                tt := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); AppState.lens-click(i); } }
-            }
-        }
-    }
-    ActionBar { host-h: parent.height; x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page; shown: AppState.lens-has-sel;
-        label: AppState.lens-sel-name; info: @tr("{} · move to Quarantine", AppState.lens-sel-size); button: "Karantina"; danger: true; clicked => { AppState.lens-trash(); } }
-}
-
-export component LargePage inherits Rectangle {
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Large & Old Files"); sub: AppState.large-status; }
-        HorizontalLayout { alignment: start; Btn { text: AppState.large-busy ? @tr("Scanning…") : @tr("Find large files"); icon: Ic.search; enabled: !AppState.large-busy; clicked => { AppState.large-scan(); } } }
-        Busy { on: AppState.large-busy; }
-        if AppState.large.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.inventory-2; tint: #f472b6; title: AppState.large-busy ? @tr("Searching…") : @tr("No results yet");
-            text: @tr("Finds the largest files in your folders using a min-heap, without loading the whole list into memory."); }
-        if AppState.large.length > 0 : ListView { vertical-stretch: 1;
-            for f[i] in AppState.large : Rectangle { height: i == AppState.large.length - 1 ? 192px : 80px; width: parent.width - 8px;
-                FileItem { y: 0px; width: parent.width; title: f.name; sub: f.sub; size: f.size; meta: f.age; checked: f.checked; icon: f.icon; tint: f.tint; clicked => { AppState.large-toggle(i); } } }
-        }
-    }
-    Rectangle { y: parent.height - 110px; height: 110px; background: @linear-gradient(180deg, Theme.fade.with-alpha(0.0) 0%, Theme.fade 100%); }
-    ActionBar { host-h: parent.height; x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page; shown: AppState.large-sel-count > 0;
-        label: @tr("Move {} files", AppState.large-sel-count); info: @tr("{} · can be restored from Quarantine", AppState.large-sel-text); button: AppState.dry-run ? "Simulasikan" : "Pindahkan"; danger: true; clicked => { AppState.large-clean(); } }
-}
-
-export component AppsPage inherits Rectangle {
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Apps"); sub: @tr("Uninstall apps along with their leftover config and cache."); }
-        Rectangle { height: 52px; border-radius: 26px; background: Theme.glass; border-width: 1px; border-color: Theme.stroke;
-            HorizontalLayout { padding-left: 18px; padding-right: 18px; spacing: 10px;
-                Icon { kind: Ic.search; size: 22px; tint: Theme.text-3; y: (parent.height - self.height) / 2; }
-                Rectangle { horizontal-stretch: 1;
-                    if AppState.app-query == "" : Text { x: 0px; text: @tr("Search apps"); color: Theme.text-3; font-size: 15px; vertical-alignment: center; }
-                    TextInput { x: 0px; width: parent.width; text <=> AppState.app-query; color: Theme.text; font-size: 15px; vertical-alignment: center; edited => { AppState.app-query-edited(self.text); } }
+            Rectangle { vertical-stretch: 1; clip: true;
+                ListView { x: root.inset - 14px; width: parent.width - self.x; height: 100%;
+                    for f[i] in root.rows : Rectangle { height: Theme.row-h;
+                        FileItem { x: 14px; width: root.inner; wide: root.inner > 640px; title: f.name; sub: f.sub; size: f.size; meta: f.age; checked: f.checked; icon: f.icon; last: i == root.rows.length - 1; clicked => { root.toggle(i); } } }
                 }
             }
+            Footer { inset: root.inset; enabled: root.sel-count > 0 && !root.busy;
+                title: root.sel-count == 0 ? @tr("Nothing selected") : @tr("{n} file selected" | "{n} files selected" % root.sel-count);
+                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be moved.") : @tr("Files move to Quarantine, where you can restore them.");
+                button: root.sel-count == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Move {}", root.sel-text);
+                clicked => { root.clean(); } }
         }
-        HorizontalLayout { spacing: 12px; alignment: start;
-            Switch { on: AppState.app-left; toggled => { AppState.app-left = !AppState.app-left; } }
-            Text { text: @tr("Also remove leftover files (quarantined)"); color: Theme.text-2; font-size: 14px; vertical-alignment: center; }
+    }
+}
+
+export component LargePage inherits FilePage {
+    title: @tr("Large & Old Files"); icon: Ic.inventory-2; busy: AppState.large-busy; done: AppState.large-done; rows: AppState.large;
+    sub: AppState.large.length > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large.length, AppState.large-total) : @tr("The biggest files in your home folder");
+    empty-text: @tr("Lists files over {} MB in your home folder, largest first.", AppState.large-mb); none-text: @tr("There are no files over {} MB in your home folder.", AppState.large-mb);
+    scan-label: @tr("Find large files"); sel-text: AppState.large-sel-text; sel-count: AppState.large-sel-count;
+    scan => { AppState.large-scan(); } toggle(i) => { AppState.large-toggle(i); } clean => { AppState.large-clean(); }
+}
+
+export component MediaPage inherits FilePage {
+    title: @tr("Media & Downloads"); icon: Ic.photo-library; busy: AppState.media-busy; done: AppState.media-done; rows: AppState.media;
+    sub: AppState.media.length > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media.length, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
+    empty-text: @tr("Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."); none-text: @tr("There are no old screenshots, installers or downloads.");
+    scan-label: @tr("Scan media"); sel-text: AppState.media-sel-text; sel-count: AppState.media-sel-count;
+    scan => { AppState.media-scan(); } toggle(i) => { AppState.media-toggle(i); } clean => { AppState.media-clean(); }
+}
+
+export component DupesPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Duplicates"); busy: AppState.dupe-busy; inset: root.inset;
+            sub: AppState.dupe-busy ? (AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned))
+                : AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
+            if AppState.dupes.length > 0 : Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: !AppState.dupe-busy; clicked => { AppState.dupes-scan(); } }
         }
-        Busy { on: AppState.apps-busy; }
-        if AppState.apps.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.apps; tint: #34d399; title: AppState.apps-busy ? @tr("Loading apps…") : @tr("Nothing found"); text: @tr("The list comes straight from your distro's package manager."); }
-        if AppState.apps.length > 0 : ListView { vertical-stretch: 1;
-            for a[i] in AppState.apps : Rectangle {
-                height: i == AppState.apps.length - 1 ? 192px : 80px; width: parent.width - 8px;
-                Rectangle { y: 4px; height: 72px; border-radius: Theme.r-row; background: AppState.app-sel == i ? Theme.accent.with-alpha(0.14) : Theme.glass; border-width: 1px; border-color: AppState.app-sel == i ? Theme.accent.with-alpha(0.5) : Theme.stroke;
-                    animate background { duration: Theme.t-state; easing: ease-out; }
-                    HorizontalLayout { padding: 12px; padding-left: 14px; spacing: 14px;
-                        Rectangle { width: 48px; height: 48px; y: (parent.height - 48px) / 2; border-radius: 14px; background: a.tint.with-alpha(0.22);
-                            Text { text: a.initial; color: a.tint; font-size: 20px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } }
-                        VerticalLayout { alignment: center; horizontal-stretch: 1;
-                            Text { text: a.name; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                            Text { text: a.desc; font-size: 12px; color: Theme.text-3; overflow: elide; }
+        if AppState.dupes.length == 0 : Empty { icon: AppState.dupe-done && !AppState.dupe-busy ? Ic.check-circle : Ic.content-copy;
+            title: AppState.dupe-busy ? @tr("Comparing files…") : AppState.dupe-done ? @tr("No duplicates") : @tr("Not scanned yet");
+            text: AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept.");
+            action: AppState.dupe-busy ? "" : AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); action-icon: Ic.search; clicked => { AppState.dupes-scan(); } }
+        if AppState.dupes.length > 0 : VerticalLayout { vertical-stretch: 1;
+            Rectangle { vertical-stretch: 1; clip: true;
+                ListView { x: root.inset - 14px; width: parent.width - self.x; height: 100%;
+                    for d[i] in AppState.dupes : Rectangle { height: d.kind == 0 ? 60px : 44px;
+                        if d.kind == 0 : Rectangle { x: 14px; width: root.inner;
+                            HorizontalLayout { padding-top: 24px; spacing: 16px; cross-axis-alignment: center;
+                                Icon { kind: d.icon; }
+                                Section { text: d.title; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+                                Cell { text: @tr("{n} copy, {} wasted" | "{n} copies, {} wasted" % d.copies, d.size); width: 180px; }
+                            }
                         }
-                        VerticalLayout { alignment: center; width: 92px;
-                            Text { text: a.size; font-size: 15px; font-weight: 800; color: Theme.text; horizontal-alignment: right; }
-                            Text { text: a.kind; font-size: 12px; color: Theme.text-3; horizontal-alignment: right; }
+                        if d.kind == 1 : Row { x: 14px; width: root.inner; height: 44px; checkable: true; checked: d.checked; label: d.sub;
+                            clicked => { AppState.dupe-toggle(i); }
+                            HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                                Check { on: d.checked; }
+                                Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+                                Text { text: d.checked ? "" : @tr("Keep"); font-size: 13px; font-weight: 500; color: Theme.good; }
+                                Cell { text: d.size; width: 76px; }
+                            }
                         }
                     }
-                    TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); AppState.app-select(i); } }
                 }
             }
+            Footer { inset: root.inset; enabled: AppState.dupe-sel-count > 0 && !AppState.dupe-busy;
+                title: AppState.dupe-sel-count == 0 ? @tr("Nothing selected") : @tr("{n} copy selected" | "{n} copies selected" % AppState.dupe-sel-count);
+                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be moved.") : @tr("Copies move to Quarantine, where you can restore them.");
+                button: AppState.dupe-sel-count == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", AppState.dupe-sel-text) : @tr("Move {}", AppState.dupe-sel-text);
+                clicked => { AppState.dupes-clean(); } }
         }
     }
-    Rectangle { y: parent.height - 110px; height: 110px; background: @linear-gradient(180deg, Theme.fade.with-alpha(0.0) 0%, Theme.fade 100%); }
-    ActionBar { host-h: parent.height; x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page; shown: AppState.app-sel >= 0;
-        label: @tr("Uninstall selected app"); info: AppState.app-detail; button: @tr("Uninstall"); danger: true; clicked => { AppState.app-uninstall(AppState.app-sel); } }
 }
 
-export component StartupPage inherits Rectangle {
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Startup"); sub: @tr("Cut boot time by disabling programs that start automatically."); }
-        if AppState.startup.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.power-settings-new; tint: #34d399; title: @tr("No items"); text: @tr("No autostart programs or user systemd services."); }
-        if AppState.startup.length > 0 : ListView { vertical-stretch: 1;
-            for s[i] in AppState.startup : Rectangle {
-                height: i == AppState.startup.length - 1 ? 104px : 80px; width: parent.width - 8px;
-                Rectangle { y: 4px; height: 72px; border-radius: Theme.r-row; background: Theme.glass; border-width: 1px; border-color: Theme.stroke;
-                    HorizontalLayout { padding: 12px; padding-left: 14px; padding-right: 20px; spacing: 14px;
-                        Badge { icon: Ic.power-settings-new; tint: s.enabled ? Theme.good : Theme.text-3; y: (parent.height - self.height) / 2; }
-                        VerticalLayout { alignment: center; horizontal-stretch: 1;
-                            Text { text: s.name; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                            Text { text: @tr("{} · {}", s.kind, s.desc); font-size: 12px; color: Theme.text-3; overflow: elide; }
-                        }
-                        Switch { on: s.enabled; y: (parent.height - self.height) / 2; toggled => { AppState.startup-toggle(i); } }
+// ---------- Space Lens ----------
+export component LensPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Space Lens"); sub: AppState.lens-busy ? AppState.lens-path : @tr("{} in {}", AppState.lens-total, AppState.lens-path); busy: AppState.lens-busy; inset: root.inset;
+            Btn { text: @tr("Up"); icon: Ic.arrow-upward; kind: BtnKind.secondary; clicked => { AppState.lens-up(); } }
+            Btn { text: @tr("Home"); kind: BtnKind.secondary; clicked => { AppState.lens-goto(0); } }
+            Btn { text: @tr("Disk"); kind: BtnKind.secondary; clicked => { AppState.lens-goto(1); } }
+        }
+        Rectangle { vertical-stretch: 1;
+            area := Rectangle { x: root.inset; y: 24px; width: root.inner; height: parent.height - 48px; clip: true;
+                for t[i] in AppState.tiles : tile := Press {
+                    property <bool> roomy: self.width > 72px && self.height > 44px;
+                    label: @tr("{}, {}", t.name, t.size);
+                    x: t.x * area.width; y: t.y * area.height; width: max(1px, t.w * area.width - 3px); height: max(1px, t.h * area.height - 3px);
+                    border-radius: min(6px, min(self.width, self.height) / 2); ring-radius: 3px; clip: false;
+                    background: t.is-dir ? Theme.accent.with-alpha(0.10 + 0.34 * sqrt(t.frac)) : Theme.control;
+                    border-width: t.selected ? 2px : 0px; border-color: Theme.accent;
+                    clicked => { AppState.lens-click(i); }
+                    Rectangle { border-radius: parent.border-radius; background: tile.pressed ? Theme.press : tile.hovered ? Theme.press : transparent; animate background { duration: Theme.t-press; easing: ease-out; } }
+                    if tile.roomy : VerticalLayout { padding: 10px; spacing: 2px; alignment: start;
+                        Text { text: t.name; font-size: 13px; font-weight: 500; color: Theme.text; overflow: elide; }
+                        Text { text: tile.width > 120px ? @tr("{}  {}", t.size, t.pct) : t.size; font-size: 12px; color: Theme.text-2; overflow: elide; }
                     }
                 }
             }
         }
+        if AppState.lens-has-sel : Footer { inset: root.inset; title: AppState.lens-sel-name; info: @tr("Moves to Quarantine, where you can restore it."); button: @tr("Move {}", AppState.lens-sel-size); clicked => { AppState.lens-trash(); } }
     }
 }
 
-component Gauge inherits Rectangle {
-    in property <string> arc; in property <string> big; in property <string> small; in property <color> tint; in property <string> label; in property <int> icon;
-    height: 236px; min-width: 150px; max-width: 100000px; background: Theme.glass; border-radius: Theme.r-card; border-width: 1px; border-color: Theme.stroke;
-    VerticalLayout { padding: 16px; spacing: 6px; alignment: center;
-        Ring { width: 140px; height: 140px; arc: root.arc; tint: root.tint; thickness: 11px; x: (parent.width - 32px - self.width) / 2;
-            Text { text: root.big; font-size: 28px; font-weight: 800; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } }
-        HorizontalLayout { spacing: 6px; alignment: center; Icon { kind: root.icon; size: 18px; tint: root.tint; y: 1px; } Text { text: root.label; font-size: 15px; font-weight: 700; color: Theme.text; } }
-        Text { text: root.small; font-size: 13px; color: Theme.text-2; horizontal-alignment: center; overflow: elide; }
-    }
-}
-
-component Stat inherits Rectangle {
-    in property <string> label; in property <string> value; in property <int> icon; in property <color> tint;
-    height: 76px; horizontal-stretch: 1; min-width: 0px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-    HorizontalLayout { padding: 14px; spacing: 12px;
-        Badge { icon: root.icon; tint: root.tint; dim: 48px; y: (parent.height - self.height) / 2; }
-        VerticalLayout { alignment: center;
-            Text { text: root.value; font-size: 16px; font-weight: 800; color: Theme.text; overflow: elide; }
-            Text { text: root.label; font-size: 12px; color: Theme.text-3; }
-        }
-    }
-}
-
-export component MonitorPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 16px;
-            Title { title: @tr("Monitor"); sub: @tr("Live telemetry from /proc & /sys, smoothed with EWMA."); }
-            HorizontalLayout { spacing: 14px;
-                Gauge { arc: AppState.cpu-arc; big: AppState.cpu-text; label: @tr("CPU"); icon: Ic.developer-board; small: AppState.load-text; tint: Theme.accent; }
-                Gauge { arc: AppState.mem-arc; big: AppState.mem-text; label: @tr("Memory"); icon: Ic.memory; small: AppState.mem-sub; tint: Theme.good; }
-                Gauge { arc: AppState.dsk-arc; big: AppState.dsk-text; label: @tr("Disk /"); icon: Ic.hard-drive; small: AppState.disk-text; tint: Theme.warn; }
-            }
-            Glass { height: 150px;
-                VerticalLayout { padding: 18px; spacing: 8px;
-                    HorizontalLayout {
-                        Text { text: @tr("CPU, 60 seconds"); font-size: 14px; font-weight: 700; color: Theme.text; }
-                        Text { text: @tr("Network  {}", AppState.net-text); font-size: 13px; color: Theme.text-2; horizontal-alignment: right; }
-                    }
-                    Rectangle { vertical-stretch: 1;
-                        Spark { x: 0px; line: AppState.cpu-line; area: AppState.cpu-area; tint: Theme.accent; width: parent.width / 2 - 8px; }
-                        Spark { x: parent.width / 2 + 8px; line: AppState.net-line; area: AppState.net-area; tint: Theme.good; width: parent.width / 2 - 8px; }
-                    }
-                }
-            }
-            HorizontalLayout { spacing: 14px;
-                Stat { icon: Ic.thermostat; label: @tr("Temperature"); value: AppState.temp-text; tint: #fb7185; }
-                Stat { icon: Ic.battery-full; label: @tr("Battery"); value: AppState.batt-text; tint: #34d399; }
-                Stat { icon: Ic.timer; label: @tr("Uptime"); value: AppState.up-text; tint: #60a5fa; }
-            }
-            HorizontalLayout { spacing: 12px;
-                Text { text: @tr("Top processes"); font-size: 18px; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
-                Btn { text: @tr("Speed up memory"); icon: Ic.bolt; primary: false; clicked => { AppState.boost-memory(); } }
-            }
-            for p in AppState.procs : Rectangle {
-                height: 64px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-                HorizontalLayout { padding: 12px; padding-left: 20px; spacing: 14px;
-                    Text { text: p.name; font-size: 15px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                    Text { text: @tr("CPU {}", p.cpu); font-size: 13px; color: Theme.text-2; vertical-alignment: center; width: 80px; }
-                    Text { text: p.mem; font-size: 13px; color: Theme.text-2; vertical-alignment: center; width: 80px; }
-                    RoundBtn { icon: Ic.close; tint: Theme.bad; clicked => { AppState.proc-kill(p.pid); } }
-                }
-            }
-            Rectangle { height: 16px; }
-        }
-    }
-}
-
-export component QuarantinePage inherits Rectangle {
-    VerticalLayout { padding: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Quarantine"); sub: AppState.history; }
-        HorizontalLayout { alignment: start; spacing: 10px;
-            Glass { height: 48px; width: 220px; border-radius: 24px; Text { text: @tr("Used: {}", AppState.q-total); color: Theme.text; font-size: 15px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; } }
-            Btn { text: @tr("Empty all"); primary: false; icon: Ic.delete-sweep; enabled: AppState.qrows.length > 0; clicked => { AppState.q-purge-all(); } }
-        }
-        if AppState.qrows.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.history; title: @tr("Quarantine is empty"); text: @tr("Items deleted with medium risk are held here so you can restore them at any time."); }
-        if AppState.qrows.length > 0 : ListView { vertical-stretch: 1;
-            for q in AppState.qrows : Rectangle {
-                height: 80px; width: parent.width - 8px;
-                Rectangle { y: 4px; height: 72px; border-radius: Theme.r-row; background: Theme.glass; border-width: 1px; border-color: Theme.stroke;
-                    HorizontalLayout { padding: 12px; padding-left: 14px; spacing: 12px;
-                        Badge { icon: Ic.history; tint: Theme.accent; y: (parent.height - self.height) / 2; }
-                        VerticalLayout { alignment: center; horizontal-stretch: 1;
-                            Text { text: q.label; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                            Text { text: @tr("{} · {} items · {}", q.when, q.count, q.size); font-size: 12px; color: Theme.text-3; }
-                        }
-                        Btn { text: @tr("Restore"); icon: Ic.undo; primary: false; height: 48px; clicked => { AppState.q-restore(q.id); } }
-                        RoundBtn { icon: Ic.delete; tint: Theme.bad; clicked => { AppState.q-purge(q.id); } }
+// ---------- Uninstaller ----------
+export component AppsPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Uninstaller"); sub: @tr("Remove apps together with the files they leave behind"); busy: AppState.apps-busy; inset: root.inset;
+            field := Rectangle { width: min(260px, root.inner * 0.4); height: 34px; border-radius: 8px; background: Theme.control; border-width: 1px; border-color: input.has-focus ? Theme.accent : transparent;
+                HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px; cross-axis-alignment: center;
+                    Icon { kind: Ic.search; size: 16px; tint: Theme.text-3; }
+                    Rectangle { horizontal-stretch: 1; height: 20px; clip: true;
+                        if AppState.app-query == "" : Text { x: 0; width: 100%; height: 100%; text: @tr("Search apps"); color: Theme.text-3; font-size: 14px; vertical-alignment: center; }
+                        input := TextInput { x: 0; width: 100%; height: 100%; text <=> AppState.app-query; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
+                            accessible-label: @tr("Search apps"); edited => { AppState.app-query-edited(self.text); } }
                     }
                 }
             }
         }
-    }
-}
-
-component Setting inherits Rectangle {
-    in property <string> label; in property <string> sub; in property <bool> on; in property <int> icon: Ic.tune;
-    callback toggled();
-    height: 76px; horizontal-stretch: 1; min-width: 0px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-    HorizontalLayout { padding: 12px; padding-left: 14px; padding-right: 20px; spacing: 14px;
-        Badge { icon: root.icon; tint: Theme.accent; y: (parent.height - self.height) / 2; }
-        VerticalLayout { alignment: center; horizontal-stretch: 1;
-            Text { text: root.label; font-size: 15px; font-weight: 600; color: Theme.text; }
-            Text { text: root.sub; font-size: 13px; color: Theme.text-2; overflow: elide; }
-        }
-        Switch { on: root.on; y: (parent.height - self.height) / 2; toggled => { root.toggled(); } }
-    }
-}
-
-component Stepper inherits Rectangle {
-    in property <string> label; in property <string> sub; in property <string> value; in property <int> icon: Ic.tune;
-    callback minus(); callback plus();
-    height: 76px; horizontal-stretch: 1; min-width: 0px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-    HorizontalLayout { padding: 12px; padding-left: 14px; padding-right: 18px; spacing: 12px;
-        Badge { icon: root.icon; tint: Theme.accent-2; y: (parent.height - self.height) / 2; }
-        VerticalLayout { alignment: center; horizontal-stretch: 1;
-            Text { text: root.label; font-size: 15px; font-weight: 600; color: Theme.text; }
-            Text { text: root.sub; font-size: 13px; color: Theme.text-2; overflow: elide; }
-        }
-        RoundBtn { icon: Ic.remove; y: (parent.height - self.height) / 2; clicked => { root.minus(); } }
-        Text { text: root.value; width: 78px; font-size: 16px; font-weight: 700; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; }
-        RoundBtn { icon: Ic.add; y: (parent.height - self.height) / 2; clicked => { root.plus(); } }
-    }
-}
-
-export component SettingsPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 12px;
-            Title { title: @tr("Settings"); sub: @tr("All changes are saved automatically."); }
-            Setting { icon: Ic.dark-mode; label: @tr("Dark mode"); sub: @tr("Dark glass theme with Material accents."); on: AppState.dark; toggled => { AppState.set-dark(!AppState.dark); } }
-            Setting { icon: Ic.volume-up; label: @tr("Sound effects"); sub: @tr("Soft tones for taps, finished scans, and success."); on: AppState.sound-on; toggled => { AppState.set-sound(!AppState.sound-on); } }
-            Setting { icon: Ic.health-and-safety; label: @tr("Dry run"); sub: @tr("Simulate cleaning without deleting anything."); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } }
-            Stepper { icon: Ic.history; label: @tr("Quarantine period"); sub: @tr("0 = delete permanently, no quarantine"); value: @tr("{} days", AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } }
-            Stepper { icon: Ic.shield; label: @tr("Auto-select threshold"); sub: @tr("Items with risk ≤ this value are selected automatically"); value: AppState.risk-pct + "%"; minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } }
-            Stepper { icon: Ic.code; label: @tr("Stale build artifacts"); sub: @tr("Minimum age of node_modules/target before they are suggested"); value: @tr("{} days", AppState.artifact-days); minus => { AppState.bump(2, -1); } plus => { AppState.bump(2, 1); } }
-            Stepper { icon: Ic.content-copy; label: @tr("Minimum duplicate size"); sub: @tr("Files smaller than this are ignored"); value: AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } }
-            Stepper { icon: Ic.inventory-2; label: @tr("Large file size"); sub: @tr("Threshold for the large file search"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } }
-            Glass { height: 112px; border-radius: Theme.r-row;
-                VerticalLayout { padding: 14px; spacing: 10px;
-                    HorizontalLayout { spacing: 14px;
-                        Badge { icon: Ic.schedule; tint: Theme.accent; y: (parent.height - self.height) / 2; }
-                        VerticalLayout { alignment: center; horizontal-stretch: 1;
-                            Text { text: @tr("Scheduled scan"); font-size: 15px; font-weight: 600; color: Theme.text; }
-                            Text { text: @tr("User systemd timer. You get a notification when safe junk passes the threshold."); font-size: 13px; color: Theme.text-2; wrap: word-wrap; }
+        if AppState.apps.length == 0 : Empty { icon: Ic.apps; title: AppState.apps-busy ? @tr("Loading apps…") : @tr("No app matches"); text: AppState.apps-busy ? @tr("Reading the list from your package manager.") : @tr("Try a shorter name."); }
+        if AppState.apps.length > 0 : Rectangle { vertical-stretch: 1; clip: true;
+            ListView { x: root.inset - 14px; width: parent.width - self.x; y: 8px; height: parent.height - 8px;
+                for a[i] in AppState.apps : Rectangle { height: Theme.row-h;
+                    Row { x: 14px; width: root.inner; label: a.name; checkable: true; checked: AppState.app-sel == i; last: i == AppState.apps.length - 1; clicked => { AppState.app-select(i); }
+                        HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                            Check { round: true; on: AppState.app-sel == i; }
+                            Rectangle { width: 28px; height: 28px; border-radius: 7px; background: Theme.control; Text { text: a.initial; font-size: 13px; font-weight: 600; color: Theme.text-2; width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; } }
+                            Label { title: a.name; sub: a.desc; }
+                            if root.inner > 640px : Cell { text: a.kind; width: 72px; }
+                            Cell { text: a.size; strong: true; width: 76px; }
                         }
                     }
-                    HorizontalLayout { spacing: 8px; alignment: start; padding-left: 62px;
-                        Chip { text: @tr("Off"); on: AppState.schedule == 0; clicked => { AppState.set-schedule(0); } }
-                        Chip { text: @tr("Daily"); on: AppState.schedule == 1; clicked => { AppState.set-schedule(1); } }
-                        Chip { text: @tr("Weekly"); on: AppState.schedule == 2; clicked => { AppState.set-schedule(2); } }
-                    }
                 }
             }
-            Stepper { icon: Ic.notifications; label: @tr("Notification threshold"); sub: @tr("Notify when safe junk exceeds this size"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } }
-            Glass { height: 92px;
-                HorizontalLayout { padding: 14px; spacing: 14px;
-                    Badge { icon: Ic.lock; tint: Theme.warn; y: (parent.height - self.height) / 2; }
-                    VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 4px;
-                        Text { text: @tr("Privileged helper"); font-size: 15px; font-weight: 600; color: Theme.text; }
-                        Text { text: AppState.helper-text; font-size: 13px; color: Theme.text-2; wrap: word-wrap; }
-                    }
-                }
+        }
+        if AppState.app-sel >= 0 : Footer { inset: root.inset; danger: true; enabled: !AppState.apps-busy; title: AppState.app-name; button: @tr("Uninstall…");
+            info: AppState.app-left-count == 0 ? @tr("No leftover files found.") : @tr("{n} leftover folder, {}" | "{n} leftover folders, {}" % AppState.app-left-count, AppState.app-left-size);
+            clicked => { AppState.ask(2, "", AppState.app-name); }
+            if AppState.app-left-count > 0 : HorizontalLayout { spacing: 10px; cross-axis-alignment: center;
+                Text { text: @tr("Remove leftovers too"); font-size: 13px; color: Theme.text-2; }
+                Switch { label: @tr("Remove leftovers too"); on: AppState.app-left; toggled => { AppState.app-left = !AppState.app-left; } }
             }
-            Rectangle { height: 20px; }
         }
     }
 }
 
-// ---------- Media & unduhan ----------
-export component MediaPage inherits Rectangle {
-    VerticalLayout { padding-top: Theme.pad-page; padding-left: Theme.pad-page; padding-right: Theme.pad-page; spacing: 14px;
-        Title { title: @tr("Media & Downloads"); sub: AppState.media-status; }
-        HorizontalLayout { alignment: start; Btn { text: AppState.media-busy ? @tr("Scanning…") : @tr("Scan media"); icon: Ic.photo-library; enabled: !AppState.media-busy; clicked => { AppState.media-scan(); } } }
-        Busy { on: AppState.media-busy; }
-        if AppState.media.length == 0 : EmptyArt { vertical-stretch: 1; icon: Ic.photo-library; tint: #38bdf8; title: AppState.media-busy ? @tr("Scanning…") : @tr("No results yet");
-            text: @tr("Looks for old screenshots, installers (.AppImage .deb .iso .zip), and downloads you haven't opened in a long time."); }
-        if AppState.media.length > 0 : ListView { vertical-stretch: 1;
-            for f[i] in AppState.media : Rectangle { height: i == AppState.media.length - 1 ? 192px : 80px; width: parent.width - 8px;
-                FileItem { y: 0px; width: parent.width; title: f.name; sub: f.sub; size: f.size; meta: f.age; checked: f.checked; icon: f.icon; tint: f.tint; clicked => { AppState.media-toggle(i); } } }
+// ---------- Startup ----------
+export component StartupPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Startup"); sub: @tr("Programs that open when you sign in"); inset: root.inset; }
+        if AppState.startup.length == 0 : Empty { icon: Ic.power-settings-new; title: @tr("Nothing starts by itself"); text: @tr("There are no autostart programs or user services."); }
+        if AppState.startup.length > 0 : Rectangle { vertical-stretch: 1; clip: true;
+            ListView { x: root.inset - 14px; width: parent.width - self.x; y: 8px; height: parent.height - 8px;
+                for s[i] in AppState.startup : Rectangle { height: Theme.row-h;
+                    Row { x: 14px; width: root.inner; clickable: false; last: i == AppState.startup.length - 1;
+                        HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                            Icon { kind: Ic.power-settings-new; tint: s.enabled ? Theme.text-2 : Theme.text-3; }
+                            Label { title: s.name; sub: s.desc; }
+                            if root.inner > 640px : Cell { text: s.kind; width: 130px; }
+                            Switch { label: s.name; on: s.enabled; toggled => { AppState.startup-toggle(i); } }
+                        }
+                    }
+                }
+            }
         }
     }
-    Rectangle { y: parent.height - 110px; height: 110px; background: @linear-gradient(180deg, Theme.fade.with-alpha(0.0) 0%, Theme.fade 100%); }
-    ActionBar { host-h: parent.height; x: Theme.pad-page; width: parent.width - 2 * Theme.pad-page; shown: AppState.media-sel-count > 0;
-        label: @tr("Move {} items", AppState.media-sel-count); info: @tr("{} · can be restored from Quarantine", AppState.media-sel-text); button: AppState.dry-run ? "Simulasikan" : "Pindahkan"; danger: true; clicked => { AppState.media-clean(); } }
 }
 
-// ---------- Dokter Linux ----------
+// ---------- Monitor ----------
+export component MonitorPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Monitor"); sub: @tr("Updated every second"); inset: root.inset;
+            Btn { text: @tr("Free page cache"); icon: Ic.bolt; kind: BtnKind.secondary; clicked => { AppState.boost-memory(); } }
+        }
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: self.visible-width;
+            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 16px; padding-bottom: 32px; spacing: 24px; alignment: start;
+                HorizontalLayout {
+                    Stat { first: true; label: @tr("CPU"); value: AppState.cpu-text; note: @tr("Load {}, {} cores", AppState.load, AppState.cores); meter: AppState.cpu-frac; }
+                    Stat { label: @tr("Memory"); value: AppState.mem-text; note: AppState.mem-sub; meter: AppState.mem-frac; }
+                    Stat { label: @tr("Disk"); value: AppState.disk-pct; note: AppState.disk-text; meter: AppState.disk-frac; meter-tint: AppState.disk-frac > 0.9 ? Theme.bad : Theme.accent; }
+                }
+                Line { }
+                HorizontalLayout { spacing: 32px;
+                    VerticalLayout { spacing: 12px; horizontal-stretch: 1; preferred-width: 0px;
+                        HorizontalLayout { Section { text: @tr("CPU, last 60 seconds"); horizontal-stretch: 1; overflow: elide; } Cell { text: AppState.cpu-text; } }
+                        Chart { height: 120px; line: AppState.cpu-line; area: AppState.cpu-area; }
+                    }
+                    VerticalLayout { spacing: 12px; horizontal-stretch: 1; preferred-width: 0px;
+                        HorizontalLayout { Section { text: @tr("Network"); horizontal-stretch: 1; overflow: elide; } Cell { text: @tr("↓ {}  ↑ {}", AppState.net-down, AppState.net-up); } }
+                        Chart { height: 120px; line: AppState.net-line; area: AppState.net-area; }
+                    }
+                }
+                Line { }
+                HorizontalLayout {
+                    Stat { first: true; height: 64px; label: @tr("Uptime"); value: AppState.up-text; }
+                    Stat { height: 64px; label: @tr("Temperature"); value: AppState.temp-text == "" ? @tr("No sensor") : AppState.temp-text; }
+                    Stat { height: 64px; label: AppState.batt-charging ? @tr("Battery, charging") : @tr("Battery"); value: AppState.batt-text == "" ? @tr("None") : AppState.batt-text; }
+                }
+                Line { }
+                VerticalLayout {
+                    HorizontalLayout { spacing: 16px; padding-bottom: 8px; cross-axis-alignment: center;
+                        Section { text: @tr("Top processes"); horizontal-stretch: 1; }
+                        Cell { text: @tr("CPU"); width: 56px; }
+                        Cell { text: @tr("Memory"); width: 84px; }
+                        Rectangle { width: 32px; }
+                    }
+                    Line { }
+                    for p[i] in AppState.procs : Row { height: 44px; clickable: false; last: i == AppState.procs.length - 1;
+                        HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                            Text { text: p.name; font-size: 14px; font-weight: 500; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                            Cell { text: p.cpu; width: 56px; }
+                            Cell { text: p.mem; width: 84px; }
+                            IconBtn { icon: Ic.close; label: @tr("End {}", p.name); clicked => { AppState.ask(3, p.pid, p.name); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Quarantine ----------
+export component QuarantinePage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Quarantine"); inset: root.inset;
+            sub: AppState.qrows.length == 0 ? @tr("Removed items wait here before they are deleted") : @tr("{} held. Deleted for good after {n} day." | "{} held. Deleted for good after {n} days." % AppState.q-days, AppState.q-total);
+            if AppState.qrows.length > 0 : Btn { text: @tr("Empty…"); icon: Ic.delete; kind: BtnKind.secondary; clicked => { AppState.ask(0, "", AppState.q-total); } }
+        }
+        if AppState.qrows.length == 0 : Empty { icon: Ic.history; title: @tr("Quarantine is empty"); text: @tr("When you remove something that might matter, it lands here first, so you can put it back."); }
+        if AppState.qrows.length > 0 : Rectangle { vertical-stretch: 1; clip: true;
+            ListView { x: root.inset - 14px; width: parent.width - self.x; y: 8px; height: parent.height - 8px;
+                for q[i] in AppState.qrows : Rectangle { height: Theme.row-h;
+                    Row { x: 14px; width: root.inner; clickable: false; last: i == AppState.qrows.length - 1;
+                        HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                            Icon { kind: Ic.history; }
+                            Label { title: q.label; sub: @tr("{n} item, {}" | "{n} items, {}" % q.count, q.when); }
+                            Cell { text: q.size; strong: true; width: 76px; }
+                            Btn { text: @tr("Restore"); kind: BtnKind.secondary; clicked => { AppState.q-restore(q.id); } }
+                            IconBtn { icon: Ic.delete; label: @tr("Delete {}", q.label); clicked => { AppState.ask(1, q.id, q.label); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Settings ----------
+component SetRow inherits Rectangle {
+    in property <string> label; in property <string> sub; in property <bool> last: false;
+    height: 60px;
+    HorizontalLayout { spacing: 24px; cross-axis-alignment: center;
+        Label { title: root.label; sub: root.sub; }
+        @children
+    }
+    if !root.last : Line { x: 0; y: parent.height - 1px; width: 100%; }
+}
+
+export component SettingsPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Settings"); sub: @tr("Changes are saved right away"); inset: root.inset; }
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: self.visible-width;
+            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 24px; padding-bottom: 32px; spacing: 32px; alignment: start;
+                VerticalLayout { spacing: 4px;
+                    Section { text: @tr("Appearance"); }
+                    SetRow { label: @tr("Theme");
+                        Segmented { options: [@tr("Dark"), @tr("Light")]; index: Theme.dark ? 0 : 1; picked(i) => { AppState.set-dark(i == 0); } }
+                    }
+                    SetRow { label: @tr("Accent colour"); sub: Theme.accents[Theme.accent-id].name;
+                        HorizontalLayout { spacing: 10px;
+                            for a[i] in Theme.accents : Press { width: 28px; height: 28px; border-radius: 14px; ring-radius: 14px; label: a.name; accessible-checkable: true; accessible-checked: i == Theme.accent-id;
+                                background: Theme.dark ? a.dark : a.light;
+                                clicked => { AppState.set-accent(i); }
+                                if i == Theme.accent-id : Icon { kind: Ic.check; size: 16px; x: 6px; y: 6px; tint: Theme.dark ? a.on-dark : #ffffff; }
+                            }
+                        }
+                    }
+                    SetRow { label: @tr("Animations"); sub: @tr("Turn off for instant changes without movement"); Switch { label: @tr("Animations"); on: Theme.motion; toggled => { AppState.set-motion(!Theme.motion); } } }
+                    SetRow { label: @tr("Sounds"); sub: @tr("Soft tones for clicks and finished scans"); last: true; Switch { label: @tr("Sounds"); on: AppState.sound-on; toggled => { AppState.set-sound(!AppState.sound-on); } } }
+                }
+                VerticalLayout { spacing: 4px;
+                    Section { text: @tr("Cleaning"); }
+                    SetRow { label: @tr("Dry run"); sub: @tr("Show what would happen without deleting anything"); Switch { label: @tr("Dry run"); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } } }
+                    SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
+                    SetRow { label: @tr("Select automatically up to"); sub: @tr("Items at or below this risk are preselected"); last: true; Stepper { label: @tr("Select automatically up to"); value: @tr("{}% risk", AppState.risk-pct); minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } } }
+                }
+                VerticalLayout { spacing: 4px;
+                    Section { text: @tr("Finding files"); }
+                    SetRow { label: @tr("Old build folders"); sub: @tr("Suggest node_modules and target after this long"); Stepper { label: @tr("Old build folders"); value: @tr("{n} day" | "{n} days" % AppState.artifact-days); minus => { AppState.bump(2, -1); } plus => { AppState.bump(2, 1); } } }
+                    SetRow { label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
+                    SetRow { label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); last: true; Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
+                }
+                VerticalLayout { spacing: 4px;
+                    Section { text: @tr("Schedule"); }
+                    SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you");
+                        Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } }
+                    }
+                    SetRow { label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); last: true; Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }
+                }
+                VerticalLayout { spacing: 4px;
+                    Section { text: @tr("About"); }
+                    SetRow { label: @tr("Admin helper"); sub: AppState.helper-path != "" ? AppState.helper-path : @tr("Not installed, so system folders are skipped"); 
+                        Text { text: AppState.helper-path != "" ? @tr("Ready") : @tr("Missing"); font-size: 13px; color: AppState.helper-path != "" ? Theme.good : Theme.warn; }
+                    }
+                    SetRow { label: @tr("Docnux"); sub: AppState.distro; last: true; Text { text: AppState.version; font-size: 13px; color: Theme.text-2; } }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Linux Doctor ----------
 component CheckItem inherits Rectangle {
-    in property <CheckRow> c;
+    in property <CheckRow> c; in property <bool> last;
     callback fix();
-    height: 96px;
-    property <color> tone: c.status == 0 ? Theme.good : c.status == 1 ? Theme.warn : Theme.bad;
-    Rectangle { y: 4px; height: 88px; border-radius: Theme.r-row; background: Theme.glass; border-width: 1px; border-color: c.status == 2 ? Theme.bad.with-alpha(0.4) : Theme.stroke;
-        HorizontalLayout { padding: 12px; padding-left: 14px; padding-right: 16px; spacing: 14px;
-            Badge { icon: c.status == 0 ? Ic.check-circle : c.status == 1 ? Ic.warning : Ic.error; tint: root.tone; y: (parent.height - self.height) / 2; }
-            VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 3px;
-                Text { text: c.title; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                Rectangle { height: 36px; clip: true; Text { text: c.detail; font-size: 14px; color: Theme.text-2; wrap: word-wrap; width: parent.width; } }
-                if c.has-metric : Rectangle { height: 5px; border-radius: 3px; background: Theme.track; max-width: 260px;
-                    Rectangle { x: 0px; width: parent.width * c.metric; border-radius: 3px; background: root.tone; } }
+    min-height: 60px;
+    HorizontalLayout { spacing: 16px; padding-top: 10px; padding-bottom: 11px; cross-axis-alignment: center;
+        Icon { kind: c.status == 0 ? Ic.check-circle : c.status == 1 ? Ic.warning : Ic.error; tint: c.status == 0 ? Theme.good : c.status == 1 ? Theme.warn : Theme.bad; }
+        VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+            Text { text: c.title; font-size: 14px; font-weight: 500; color: Theme.text; overflow: elide; }
+            Text { text: c.detail; font-size: 13px; color: Theme.text-3; wrap: word-wrap; }
+        }
+        if c.has-metric : Meter { width: 120px; value: c.metric; tint: c.status == 0 ? Theme.accent : c.status == 1 ? Theme.warn : Theme.bad; }
+        if c.fix-label != "" : Btn { text: c.fix-label; kind: BtnKind.secondary; clicked => { root.fix(); } }
+    }
+    if !root.last : Line { x: 0; y: parent.height - 1px; width: 100%; }
+}
+
+export component DoctorPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Linux Doctor"); busy: AppState.doctor-busy; inset: root.inset;
+            sub: AppState.doctor-busy ? @tr("Checking your system…") : !AppState.doctor-done ? @tr("Checks your system and suggests safe fixes")
+                : AppState.doctor-bad > 0 ? @tr("{n} problem needs attention" | "{n} problems need attention" % AppState.doctor-bad) : AppState.doctor-warn > 0 ? @tr("Healthy, with {n} suggestion" | "Healthy, with {n} suggestions" % AppState.doctor-warn) : @tr("Your system is healthy");
+            if AppState.doctor-done : Btn { text: @tr("Check again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: !AppState.doctor-busy; clicked => { AppState.doctor-run(); } }
+        }
+        if !AppState.doctor-done : Empty { icon: Ic.stethoscope; title: AppState.doctor-busy ? @tr("Checking…") : @tr("Not checked yet");
+            text: @tr("Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs.");
+            action: AppState.doctor-busy ? "" : @tr("Start check"); action-icon: Ic.stethoscope; clicked => { AppState.doctor-run(); } }
+        if AppState.doctor-done : ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: self.visible-width;
+            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 16px; padding-bottom: 32px; spacing: 12px; alignment: start;
+                HorizontalLayout {
+                    Stat { height: 64px; first: true; label: @tr("Score"); value: @tr("{} of 100", AppState.doctor-score); }
+                    Stat { height: 64px; label: @tr("Problems"); value: AppState.doctor-bad; }
+                    Stat { height: 64px; label: @tr("Suggestions"); value: AppState.doctor-warn; }
+                    Stat { height: 64px; label: @tr("Passed"); value: AppState.doctor-ok; }
+                }
+                VerticalLayout {
+                    Line { }
+                    for c[i] in AppState.checks : CheckItem { c: c; last: i == AppState.checks.length - 1; fix => { AppState.doctor-fix(i); } }
+                }
             }
-            if c.fix-label != "" : Btn { text: c.fix-label; icon: Ic.build; primary: c.status == 2; height: 48px; y: (parent.height - 48px) / 2; clicked => { root.fix(); } }
         }
     }
 }
 
-export component DoctorPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 14px; alignment: start;
-            Title { title: @tr("Linux Doctor"); sub: @tr("Full diagnosis and 1-click fixes from a safe list."); }
-            Glass { height: 168px; border-radius: Theme.r-card;
-                HorizontalLayout { padding: 22px; spacing: 24px;
-                    Ring { width: 124px; height: 124px; arc: AppState.doctor-arc; tint: AppState.doctor-color; thickness: 11px; y: (parent.height - self.height) / 2;
-                        Text { text: AppState.doctor-done ? AppState.doctor-score : "–"; font-size: 36px; font-weight: 800; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } }
-                    VerticalLayout { alignment: center; spacing: 6px; horizontal-stretch: 1;
-                        Text { text: AppState.doctor-title; font-size: 22px; font-weight: 800; color: Theme.text; overflow: elide; }
-                        Text { text: AppState.doctor-sub; font-size: 14px; color: Theme.text-2; wrap: word-wrap; }
-                        HorizontalLayout { spacing: 10px; alignment: start; padding-top: 6px;
-                            Btn { text: AppState.doctor-busy ? @tr("Checking…") : (AppState.doctor-done ? @tr("Check again") : @tr("Start check")); icon: Ic.stethoscope; enabled: !AppState.doctor-busy; clicked => { AppState.doctor-run(); } }
-                            if AppState.doctor-done : Rectangle { height: 48px; width: 250px;
-                                HorizontalLayout { spacing: 8px; alignment: start;
-                                    Chip { text: @tr("{} issues", AppState.doctor-bad); icon: Ic.error; on: AppState.doctor-bad > 0; y: 6px; }
-                                    Chip { text: @tr("{} suggestions", AppState.doctor-warn); icon: Ic.warning; y: 6px; }
-                                    Chip { text: @tr("{} healthy", AppState.doctor-ok); icon: Ic.check-circle; y: 6px; }
-                                } }
+// ---------- History ----------
+export component HistoryPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("History"); sub: @tr("Disk use over time and past cleanups"); inset: root.inset;
+            Segmented { option-w: 76px; options: [@tr("7 days"), @tr("30 days"), @tr("90 days")]; index: AppState.hist-days == 7 ? 0 : AppState.hist-days == 30 ? 1 : 2; picked(i) => { AppState.hist-range(i == 0 ? 7 : i == 1 ? 30 : 90); } }
+        }
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: self.visible-width;
+            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 24px; padding-bottom: 32px; spacing: 32px; alignment: start;
+                VerticalLayout { spacing: 12px;
+                    HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                        Section { text: @tr("Disk use"); }
+                        Text { horizontal-stretch: 1; min-width: 0px; overflow: elide; font-size: 13px; color: Theme.text-2; horizontal-alignment: right;
+                            text: AppState.hist-trend == 0 ? @tr("The trend appears after a few hours of use") : AppState.hist-trend == 1 ? @tr("Growing {} a day, full in about {n} day" | "Growing {} a day, full in about {n} days" % AppState.hist-full-days, AppState.hist-rate)
+                                : AppState.hist-trend == 2 ? @tr("Growing {} a day", AppState.hist-rate) : AppState.hist-trend == 3 ? @tr("Shrinking {} a day", AppState.hist-rate) : @tr("Stable"); }
+                    }
+                    HorizontalLayout { spacing: 16px;
+                        Chart { horizontal-stretch: 1; height: 168px; line: AppState.hist-line; area: AppState.hist-area; }
+                        VerticalLayout { width: 64px; alignment: space-between; Cell { text: AppState.hist-max; } Cell { text: AppState.hist-min; } }
+                    }
+                }
+                HorizontalLayout {
+                    Stat { height: 64px; first: true; label: @tr("Freed so far"); value: AppState.total-freed; }
+                    Stat { height: 64px; label: @tr("Cleanups"); value: AppState.cleans; }
+                }
+                VerticalLayout {
+                    Section { text: @tr("Past cleanups"); height: 28px; vertical-alignment: top; }
+                    Line { }
+                    if AppState.hist-rows.length == 0 : Text { text: @tr("Your cleanups will be listed here."); font-size: 14px; color: Theme.text-2; height: 56px; vertical-alignment: center; }
+                    for h[i] in AppState.hist-rows : Row { height: 44px; clickable: false; last: i == AppState.hist-rows.length - 1;
+                        HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                            Text { text: h.label; font-size: 14px; font-weight: 500; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                            Cell { text: h.when; width: 96px; }
+                            Cell { text: h.freed; strong: true; width: 84px; }
                         }
                     }
                 }
             }
-            Busy { on: AppState.doctor-busy; }
-            if !AppState.doctor-done && !AppState.doctor-busy : EmptyArt { height: 280px; icon: Ic.stethoscope; tint: #34d399; title: @tr("Check system health");
-                text: @tr("Disk, memory, swap, temperature, systemd services, package locks, time, DNS, and more. Every fix shows the exact command before it runs."); }
-            for c[i] in AppState.checks : CheckItem { c: c; fix => { AppState.doctor-fix(i); } }
-            Rectangle { height: 20px; }
         }
     }
 }
 
-// ---------- Riwayat ----------
-export component HistoryPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 14px; alignment: start;
-            Title { title: @tr("History"); sub: @tr("Disk usage trends and every cleanup you've ever run."); }
-            HorizontalLayout { spacing: 8px; alignment: start;
-                Chip { text: @tr("7 days"); on: AppState.hist-days == 7; clicked => { AppState.hist-range(7); } }
-                Chip { text: @tr("30 days"); on: AppState.hist-days == 30; clicked => { AppState.hist-range(30); } }
-                Chip { text: @tr("90 days"); on: AppState.hist-days == 90; clicked => { AppState.hist-range(90); } }
-            }
-            Glass { height: 230px; border-radius: Theme.r-card;
-                VerticalLayout { padding: 20px; spacing: 10px;
-                    HorizontalLayout {
-                        Text { text: @tr("Disk usage /"); font-size: 15px; font-weight: 700; color: Theme.text; horizontal-stretch: 1; }
-                        Text { text: AppState.hist-max + "  ↑"; font-size: 13px; color: Theme.text-2; }
-                    }
-                    Spark { vertical-stretch: 1; line: AppState.hist-line; area: AppState.hist-area; tint: Theme.accent; }
-                    HorizontalLayout {
-                        Text { text: AppState.hist-forecast; font-size: 13px; color: Theme.text-2; horizontal-stretch: 1; wrap: word-wrap; }
-                        Text { text: AppState.hist-min + "  ↓"; font-size: 13px; color: Theme.text-2; }
-                    }
+// ---------- Malware + Updates ----------
+component InfoList inherits Page {
+    in property <[InfoRow]> rows; in property <int> icon;
+    vertical-stretch: 1; clip: true;
+    ListView { x: root.inset - 14px; width: parent.width - self.x; y: 8px; height: parent.height - 8px;
+        for r[i] in root.rows : Rectangle { height: Theme.row-h;
+            Row { x: 14px; width: root.inner; clickable: false; last: i == root.rows.length - 1;
+                HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                    Icon { kind: root.icon; }
+                    Label { title: r.title; sub: r.sub; }
+                    Cell { text: r.tag; width: 180px; }
                 }
             }
-            Stat { icon: Ic.trending-up; label: @tr("Total freed all time"); value: AppState.hist-total; tint: #34d399; }
-            Text { text: @tr("Recent cleanups"); font-size: 18px; font-weight: 800; color: Theme.text; }
-            if AppState.hist-rows.length == 0 : EmptyArt { height: 220px; icon: Ic.history; tint: #a78bfa; title: @tr("No history yet"); text: @tr("Every cleanup will be logged here along with the space freed."); }
-            for h in AppState.hist-rows : Rectangle { height: 64px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-                HorizontalLayout { padding: 12px; padding-left: 14px; spacing: 12px;
-                    Badge { icon: Ic.check-circle; tint: Theme.good; dim: 40px; y: (parent.height - self.height) / 2; }
-                    VerticalLayout { alignment: center; horizontal-stretch: 1;
-                        Text { text: h.label; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-                        Text { text: h.when; font-size: 12px; color: Theme.text-3; }
-                    }
-                    Text { text: h.freed; font-size: 15px; font-weight: 800; color: Theme.good; vertical-alignment: center; }
-                }
-            }
-            Rectangle { height: 20px; }
         }
     }
 }
 
-component InfoItem inherits Rectangle {
-    in property <InfoRow> r; in property <int> icon; in property <color> tint;
-    height: 64px; background: Theme.glass; border-radius: Theme.r-row; border-width: 1px; border-color: Theme.stroke;
-    HorizontalLayout { padding: 12px; padding-left: 14px; spacing: 14px;
-        Badge { icon: root.icon; tint: root.tint; }
-        VerticalLayout { alignment: center; horizontal-stretch: 1;
-            Text { text: root.r.title; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
-            Text { text: root.r.sub; font-size: 13px; color: Theme.text-2; overflow: elide; }
+export component MalwarePage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Malware"); busy: AppState.mal-busy; inset: root.inset;
+            sub: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : @tr("Scans your home folder with ClamAV");
+            if AppState.mal-rows.length > 0 : Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: !AppState.mal-busy; clicked => { AppState.mal-run(); } }
         }
-        Text { text: root.r.tag; font-size: 13px; color: Theme.text-3; vertical-alignment: center; }
+        if AppState.mal-rows.length == 0 : Empty {
+            icon: !AppState.mal-available || AppState.mal-error != "" ? Ic.warning : AppState.mal-done && !AppState.mal-busy ? Ic.check-circle : Ic.bug-report;
+            title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Scanning…") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Not scanned yet");
+            text: !AppState.mal-available ? @tr("Install the clamav package, then open Docnux again.") : AppState.mal-busy ? @tr("This can take a while. You can keep using Docnux.") : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? @tr("Your home folder looks clean.") : @tr("Finds viruses and unwanted files, including Windows malware you might pass on. Nothing is deleted.");
+            action: !AppState.mal-available || AppState.mal-busy ? "" : AppState.mal-done ? @tr("Scan again") : @tr("Start scan"); action-icon: Ic.search; clicked => { AppState.mal-run(); } }
+        if AppState.mal-rows.length > 0 : InfoList { rows: AppState.mal-rows; icon: Ic.bug-report; }
     }
 }
 
-export component MalwarePage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 14px; alignment: start;
-            Title { title: @tr("Malware Removal"); sub: @tr("Scan your home folder with ClamAV. Nothing is deleted without your approval."); }
-            Glass { height: 120px; border-radius: Theme.r-card;
-                HorizontalLayout { padding: 22px; spacing: 20px;
-                    VerticalLayout { alignment: center; spacing: 6px; horizontal-stretch: 1;
-                        Text { text: AppState.mal-text; font-size: 20px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
-                        Text { text: AppState.mal-available ? @tr("Uses the clamscan command. Keep signatures fresh with freshclam.") : @tr("ClamAV is not installed. Install the clamav package to enable scanning."); font-size: 14px; color: Theme.text-2; wrap: word-wrap; }
-                    }
-                    Btn { y: (parent.height - self.height) / 2; text: AppState.mal-busy ? @tr("Scanning…") : @tr("Start scan"); icon: Ic.bug-report; enabled: !AppState.mal-busy && AppState.mal-available; clicked => { AppState.mal-run(); } }
-                }
-            }
-            Busy { on: AppState.mal-busy; }
-            if !AppState.mal-done && !AppState.mal-busy : EmptyArt { height: 260px; icon: Ic.shield; tint: #f87171; title: @tr("Check for malware");
-                text: @tr("Finds viruses and unwanted files in your home folder, including Windows malware you might forward to others."); }
-            for r in AppState.mal-rows : InfoItem { r: r; icon: Ic.bug-report; tint: #f87171; }
-            Rectangle { height: 20px; }
+export component UpdatesPage inherits Page {
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Header { title: @tr("Updates"); busy: AppState.upd-busy; inset: root.inset;
+            sub: AppState.upd-rows.length > 0 ? @tr("{n} update available. Install it with your package manager." | "{n} updates available. Install them with your package manager." % AppState.upd-rows.length) : @tr("Packages and Flatpaks waiting for an update");
+            if AppState.upd-rows.length > 0 : Btn { text: @tr("Check again"); icon: Ic.refresh; kind: BtnKind.secondary; enabled: !AppState.upd-busy; clicked => { AppState.upd-refresh(); } }
         }
-    }
-}
-
-export component UpdatesPage inherits Rectangle {
-    Flickable {
-        VerticalLayout { padding: Theme.pad-page; spacing: 14px; alignment: start;
-            Title { title: @tr("Updater"); sub: @tr("Pending package and Flatpak updates."); }
-            Glass { height: 120px; border-radius: Theme.r-card;
-                HorizontalLayout { padding: 22px; spacing: 20px;
-                    Text { text: AppState.upd-text; font-size: 20px; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                    Btn { y: (parent.height - self.height) / 2; text: AppState.upd-busy ? @tr("Checking…") : @tr("Check for updates"); icon: Ic.system-update; enabled: !AppState.upd-busy; clicked => { AppState.upd-refresh(); } }
-                }
-            }
-            Busy { on: AppState.upd-busy; }
-            for r in AppState.upd-rows : InfoItem { r: r; icon: Ic.system-update; tint: #60a5fa; }
-            Rectangle { height: 20px; }
-        }
+        if AppState.upd-rows.length == 0 : Empty { icon: AppState.upd-done && !AppState.upd-busy ? Ic.check-circle : Ic.system-update;
+            title: AppState.upd-busy ? @tr("Checking…") : AppState.upd-done ? @tr("Everything is up to date") : @tr("Not checked yet");
+            text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : @tr("Asks your package manager and Flatpak which updates are waiting.");
+            action: AppState.upd-busy ? "" : AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); action-icon: Ic.search; clicked => { AppState.upd-refresh(); } }
+        if AppState.upd-rows.length > 0 : InfoList { rows: AppState.upd-rows; icon: Ic.package-2; }
     }
 }

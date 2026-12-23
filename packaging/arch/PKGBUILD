@@ -1,13 +1,15 @@
 # Build from a repo checkout: cd packaging/arch && makepkg -f
-pkgname=cleanmylinux
-pkgver=0.1.0
+pkgname=docnux
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Smart Linux cleaner: junk, duplicates, privacy, monitor'
 arch=(x86_64 aarch64)
-url='https://github.com/falaaaaaaafel/cleanmylinux'
+url='https://github.com/falaaaaaaafel/docnux'
 license=(MIT)
 depends=(polkit fontconfig libxkbcommon)
 makedepends=(cargo)
+replaces=(cleanmylinux)
+conflicts=(cleanmylinux)
 options=(!lto)
 
 build() {
@@ -18,12 +20,12 @@ build() {
 package() {
   cd "$startdir/../.."
   local t="$srcdir/target/release" p=packaging
-  install -Dm755 "$t/cleanmylinux" "$pkgdir/usr/bin/cleanmylinux"
-  install -Dm755 "$t/cleanmylinux-helper" "$pkgdir/usr/libexec/cleanmylinux/cleanmylinux-helper"
-  install -Dm644 $p/cleanmylinux.desktop "$pkgdir/usr/share/applications/cleanmylinux.desktop"
-  install -Dm644 crates/app/assets/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/cleanmylinux.png"
-  install -Dm644 crates/app/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/cleanmylinux.png"
-  install -Dm644 crates/app/assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/cleanmylinux.svg"
-  sed 's|@HELPER@|/usr/libexec/cleanmylinux/cleanmylinux-helper|' $p/org.cleanmylinux.helper.policy.in \
-    | install -Dm644 /dev/stdin "$pkgdir/usr/share/polkit-1/actions/org.cleanmylinux.helper.policy"
+  install -Dm755 "$t/docnux" "$pkgdir/usr/bin/docnux"
+  install -Dm755 "$t/docnux-helper" "$pkgdir/usr/libexec/docnux/docnux-helper"
+  install -Dm644 $p/docnux.desktop "$pkgdir/usr/share/applications/docnux.desktop"
+  install -Dm644 crates/app/assets/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/docnux.png"
+  install -Dm644 crates/app/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/docnux.png"
+  install -Dm644 crates/app/assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/docnux.svg"
+  sed 's|@HELPER@|/usr/libexec/docnux/docnux-helper|' $p/org.docnux.helper.policy.in \
+    | install -Dm644 /dev/stdin "$pkgdir/usr/share/polkit-1/actions/org.docnux.helper.policy"
 }

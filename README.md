@@ -1,50 +1,113 @@
-# CleanMyLinux
+<div align="center">
+<img src="crates/app/assets/icon.svg" width="88" alt="">
 
-A smart Linux cleaner in the style of CleanMyMac, written in Rust. Slint UI (lightweight, GPU with software fallback, X11 + Wayland),
-iOS × Material You look.
+# Docnux
 
-## Features
-- **Smart Scan** – health score 0–100, spring-animated ring, safe items auto-selected.
-- **System Junk** – user/app/Flatpak/Snap/Electron/GPU caches, thumbnails, rotated logs, journald, crash dumps,
-  trash, `/tmp`, package caches (pacman/apt/dnf/zypper/apk/xbps), orphaned packages, old kernels (apt), Docker, unused Flatpak runtimes.
-- **Developer** – Cargo/npm/pip/Go/Gradle/Maven/JetBrains/ccache caches and **stale build artifacts** (`node_modules`, `target`, `.venv`…)
-  from projects untouched for a long time.
-- **Privacy** – browser caches (Chrome/Chromium/Brave/Edge/Vivaldi/Opera/Firefox/LibreWolf), recent files, shell history.
-- **Duplicates** – size → 64 KiB hash → full BLAKE3, hardlinks ignored, automatically suggests which copy to keep.
-- **Space Lens** – interactive squarified (Bruls) treemap. **Large & old files** – top‑N with a min‑heap.
-- **Uninstaller** (apps + leftover files), **Startup** (XDG autostart + systemd user), **Monitor** (CPU/RAM/disk/network/temperature/battery), **Quarantine** (undo).
-- **Malware Removal** (ClamAV) and **Updater** (pacman/apt/dnf + Flatpak), plus an optional tray icon (StatusNotifier).
-- UI language follows `$LANG` (English default, Indonesian bundled; add one with `crates/app/gen_pot.py` + a `.po` in `crates/app/lang/<lang>/LC_MESSAGES/`).
-- CLI mode without a display: `cleanmylinux --scan`, `--clean [--dry-run]`.
+**See what is filling your Linux disk, and clean it without breaking anything.**
 
-## Math
+[![CI](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml/badge.svg)](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-45d6a0)](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/smart-light.webp">
+  <img src="docs/smart-dark.webp" alt="Docnux Smart Care: 1.31 GB can be freed, split into Developer, Privacy, System and Apps">
+</picture>
+</div>
+
+Docnux is a desktop cleaner written in Rust with a [Slint](https://slint.dev) interface. It rates everything it finds by risk, preselects only what is safe, and keeps the rest in a quarantine you can restore from. It has no account and no telemetry.
+
+## What it does
+
+| | |
+|---|---|
+| **Smart Care** | One scan, one number, one button. Safe items are already selected. |
+| **System Junk** | App, Flatpak, Snap and GPU caches, logs, crash dumps, trash, package caches, orphaned packages, Docker, and stale `node_modules`, `target` and `.venv` folders |
+| **Privacy** | Browser caches, recent files, shell history |
+| **Malware** | Scans your home folder with ClamAV |
+| **Space Lens** | A treemap of your folders. Click to go deeper. |
+| **Large & Old Files**, **Duplicates**, **Media & Downloads** | The files you forgot about. Duplicates are compared by full content. |
+| **Linux Doctor** | Checks disk, memory, temperature, services, package locks, time and DNS. Shows the exact command before any fix runs. |
+| **Monitor**, **Startup**, **Uninstaller**, **Updates** | Live usage, autostart programs, apps with their leftovers, pending updates |
+
+<table>
+<tr>
+<td><img src="docs/junk-dark.webp" alt="System Junk: each category with its rating, risk and size"></td>
+<td><img src="docs/lens-dark.webp" alt="Space Lens: a treemap of the home folder"></td>
+</tr>
+</table>
+
+### Dark, light, six accents
+
+<img src="docs/accents.webp" alt="Smart Care in Mint, Blue, Violet, Rose, Orange and Graphite">
+
+Change them under **Settings → Appearance**. You can also turn animations and sounds off there. The interface follows `$LANG` and comes in English and Indonesian.
+
+## Install
+
+You need a [Rust toolchain](https://rustup.rs).
+
+```sh
+git clone https://github.com/falaaaaaaafel/docnux && cd docnux && cargo build --release && sudo ./install.sh
+```
+
+This installs to `/usr/local`. For `/usr`, run `sudo ./install.sh /usr`. Recipes for Arch, Debian, RPM, AppImage and Flatpak are in [`packaging/`](packaging/README.md).
+
+Docnux runs on X11 and Wayland. If it does not open on a machine without a working GPU driver, start it with `SLINT_BACKEND=winit-software docnux`.
+
+<details>
+<summary><b>Coming from CleanMyLinux?</b></summary>
+
+Docnux is the new name. On first start it moves your settings, history and quarantine to the new folders and replaces the old scheduled scan. `install.sh` removes the old program files from the same prefix.
+</details>
+
+## Command line
+
+```sh
+docnux --scan               # list what can be cleaned, delete nothing
+docnux --clean --dry-run    # show what a clean would remove
+docnux --clean --user-only  # clean safe items, skip system folders
+```
+
+Run `docnux --help` for the rest.
+
+## How it stays safe
+
+1. **Every path is checked before it is touched.** It must be absolute, resolve inside a known cleanup root, and not be a protected folder. `~/.ssh` and `~/.gnupg` are never touched.
+2. **Anything that might matter goes to Quarantine first**, where you can restore it. It is deleted for good after 7 days by default. Safe caches that rebuild themselves are deleted directly.
+3. **The app runs as your user, not as root.** System folders go through a small helper, authorised by polkit, that accepts only a fixed list of folders and commands and never uses a shell.
+4. **Apps in use raise the risk.** The cache of a running browser is not preselected.
+5. **Dry run** in Settings shows the outcome without deleting anything.
+
+Deleting files always carries some risk. Look at the list before you clean, and keep backups.
+
+<details>
+<summary><b>How the numbers are calculated</b></summary>
+
 | Part | Model |
 |---|---|
-| Item risk | `σ(−3.2 + 3.4(1−regen) + 2.6·sens + 3.0·in_use + 1.4·e^(−age/14d) + 0.5·ln(1+MB)/ln(1+10240))` → Safe <25%, Review <60%, Risky |
-| Health score | `100·e^(−9w)·(1 − 0.35σ(14(p−0.85)))`, w = share of the disk that is safe to free, p = disk fullness |
-| Free-space target | greedy fractional knapsack: sort by `bytes/(risk+0.05)` + redundant-pick pruning |
-| Treemap | squarified, worst aspect ratio minimized |
-| Monitor | EWMA α=0.4 for CPU; `/proc` tick deltas per process |
-| Animation | critically damped spring (k=120), 60 fps ticker only while moving → idle ≈ 0% CPU |
+| Item risk | `σ(−3.2 + 3.4(1−regen) + 2.6·sens + 3.0·in_use + 1.4·e^(−age/14d) + 0.5·ln(1+MB)/ln(1+10240))`. Safe is below 25%, Review below 60%, the rest is Risky. |
+| Health score | `100·e^(−9w)·(1 − 0.35σ(14(p−0.85)))`, where `w` is the share of the disk that is safe to free and `p` is how full the disk is |
+| Pick by size | Greedy knapsack by `bytes / (risk + 0.05)`, then redundant picks are dropped |
+| Duplicates | Size, then a 64 KiB hash, then a full BLAKE3 hash. Hard links are ignored. |
+| Space Lens | Squarified treemap |
+| Disk forecast | Least-squares line through past disk use |
+</details>
 
-## Safety (layered)
-1. Every path is checked by `guard`: absolute, no `..`, not a protected directory, must be a direct child of a rule root (symlinks are canonicalized), `~/.ssh`/`~/.gnupg` are never touched.
-2. Risky items go to **Quarantine** (rename, restorable; permanently deleted after N days). Regenerable caches are deleted directly.
-3. System areas go through a separate **`cleanmylinux-helper`** via polkit/`pkexec`: fixed root allowlist, commands from a fixed table (no shell), validated package names.
-4. A running app (e.g. Firefox) raises the risk of its cache → not auto-selected. **Dry-run** mode is available.
+## Development
 
-## Build & install
+| Crate | Role |
+|---|---|
+| `crates/core` | Scanning, risk model, path guard, quarantine, doctor. No interface code. |
+| `crates/helper` | The privileged helper |
+| `crates/app` | The Slint interface, tray icon and command line |
+
 ```sh
-cargo build --release
-sudo ./install.sh            # or ./install.sh /usr
-cargo test -p cleanmylinux-core
+cargo test --workspace
+python3 crates/app/tests/contrast.py   # text contrast of every theme and accent
 ```
-Runtime dependencies: fontconfig, X11 or Wayland. Without a GPU: `SLINT_BACKEND=winit-software cleanmylinux`.
 
-## More features
+To translate Docnux, run `python3 gen_pot.py` in `crates/app`, then add `lang/<language>/LC_MESSAGES/docnux.po`. The script lists what a translation is missing. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
 
-- **Linux Doctor**: diagnoses disk, inodes, /boot, memory, swap, temperature, systemd services, package locks, time sync, DNS, boot time. One-click fixes come only from a fixed list (reset-failed, restart unit, remove pacman/apt lock when no such process runs, `dpkg --configure -a`, NTP, TRIM, SMART). The exact command is shown before it runs, through the allowlisted no-shell helper.
-- **Media & Downloads**: old screenshots, installers/archives (.AppImage .deb .iso .zip), old downloads. Moved to Quarantine.
-- **History**: disk usage chart, least-squares linear regression for a "full in N days" forecast, cleanup log.
-- **Scheduled scan**: systemd *user* timer (`cleanmylinux --scheduled`), notifies when safe junk exceeds the threshold.
-- **Sound effects**: synthesized in code (no audio files), played via pw-play/paplay/aplay/play when available. Can be turned off in Settings.
+## License
+
+[MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC). The font is a subset of [Inter](https://rsms.me/inter/), renamed as its [licence](crates/app/assets/fonts/OFL.txt) requires.

@@ -1,13 +1,15 @@
-Source: cleanmylinux
+Source: docnux
 Section: utils
 Priority: optional
-Maintainer: CleanMyLinux Maintainers <maintainers@cleanmylinux.invalid>
+Maintainer: Docnux Maintainers <maintainers@docnux.invalid>
 Build-Depends: debhelper-compat (= 13), cargo, rustc
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
-Package: cleanmylinux
+Package: docnux
 Architecture: any
+Replaces: cleanmylinux
+Conflicts: cleanmylinux
 Depends: ${shlibs:Depends}, ${misc:Depends}, polkitd | policykit-1
 Description: Smart Linux cleaner
  Cleans junk, finds duplicates, protects privacy and monitors the system.

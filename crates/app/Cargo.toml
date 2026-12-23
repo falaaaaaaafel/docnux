@@ -1,12 +1,12 @@
 [package]
-name = "cleanmylinux"
+name = "docnux"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 build = "build.rs"
 
 [dependencies]
-cleanmylinux-core = { path = "../core" }
+docnux-core = { path = "../core" }
 slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "compat-1-2"] }
 rayon = "1"
 libc = "0.2"

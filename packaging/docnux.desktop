@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=CleanMyLinux
+Name=Docnux
 Comment=Smart Linux cleaner: junk, duplicates, privacy, monitor
-Exec=cleanmylinux
-Icon=cleanmylinux
+Exec=docnux
+Icon=docnux
 Categories=System;Utility;
 Terminal=false

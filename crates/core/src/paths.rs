@@ -12,8 +12,20 @@ fn xdg(var: &str, fallback: &str) -> PathBuf {
 pub fn cache() -> PathBuf { xdg("XDG_CACHE_HOME", ".cache") }
 pub fn data() -> PathBuf { xdg("XDG_DATA_HOME", ".local/share") }
 pub fn config() -> PathBuf { xdg("XDG_CONFIG_HOME", ".config") }
-pub fn app_data() -> PathBuf { data().join("cleanmylinux") }
-pub fn app_config() -> PathBuf { config().join("cleanmylinux") }
+pub fn app_data() -> PathBuf { data().join("docnux") }
+pub fn app_config() -> PathBuf { config().join("docnux") }
+
+/// Docnux used to be called CleanMyLinux. Carry settings, history and (most importantly) quarantined
+/// files over to the new location. Never overwrites: if the new directory exists, the old one is left alone.
+pub fn migrate_legacy() {
+    move_dir(&config().join("cleanmylinux"), &app_config());
+    move_dir(&data().join("cleanmylinux"), &app_data());
+}
+pub fn move_dir(old: &std::path::Path, new: &std::path::Path) -> bool {
+    if !old.is_dir() || new.exists() { return false; }
+    if let Some(p) = new.parent() { let _ = std::fs::create_dir_all(p); }
+    std::fs::rename(old, new).is_ok()
+}
 pub fn uid() -> u32 { unsafe { libc::geteuid() } }
 
 /// XDG user dir (localized names); `key` like "DOWNLOAD". Falls back to ~/`fallback`.

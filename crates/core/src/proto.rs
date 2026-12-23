@@ -41,17 +41,17 @@ pub const SYSTEM_ROOTS: &[&str] = &[
 pub fn helper_path() -> Option<PathBuf> {
     let mut cands = vec![];
     if let Ok(exe) = std::env::current_exe() {
-        if let Some(d) = exe.parent() { cands.push(d.join("cleanmylinux-helper")); }
+        if let Some(d) = exe.parent() { cands.push(d.join("docnux-helper")); }
     }
-    for d in ["/usr/libexec/cleanmylinux", "/usr/lib/cleanmylinux", "/usr/local/libexec/cleanmylinux"] {
-        cands.push(PathBuf::from(d).join("cleanmylinux-helper"));
+    for d in ["/usr/libexec/docnux", "/usr/lib/docnux", "/usr/local/libexec/docnux"] {
+        cands.push(PathBuf::from(d).join("docnux-helper"));
     }
     cands.into_iter().find(|p| p.is_file())
 }
 
 /// Send a request to the privileged helper (through pkexec unless already root).
 pub fn call(req: &Request) -> Result<Response, String> {
-    let helper = helper_path().ok_or("cleanmylinux-helper not found")?;
+    let helper = helper_path().ok_or("docnux-helper not found")?;
     let mut cmd = if crate::paths::uid() == 0 {
         Command::new(&helper)
     } else {

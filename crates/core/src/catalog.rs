@@ -1,4 +1,4 @@
-//! The rule catalog: what CleanMyLinux knows how to clean, adapted to the host distro.
+//! The rule catalog: what Docnux knows how to clean, adapted to the host distro.
 use crate::distro::Distro;
 use crate::paths::{cache, config, data, home};
 use serde::{Deserialize, Serialize};

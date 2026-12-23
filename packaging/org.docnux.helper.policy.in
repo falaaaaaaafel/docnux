@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <policyconfig>
-  <vendor>CleanMyLinux</vendor>
-  <action id="org.cleanmylinux.helper">
+  <vendor>Docnux</vendor>
+  <action id="org.docnux.helper">
     <description>Clean system areas</description>
     <message>Authentication is required to clean system caches, logs and packages</message>
     <defaults>

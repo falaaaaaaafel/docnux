@@ -1,10 +1,10 @@
 [package]
-name = "cleanmylinux-helper"
+name = "docnux-helper"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-cleanmylinux-core = { path = "../core" }
+docnux-core = { path = "../core" }
 serde_json = "1"
 libc = "0.2"

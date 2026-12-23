@@ -1,210 +1,241 @@
+import "../assets/fonts/DocnuxUI-Regular.otf";
+import "../assets/fonts/DocnuxUI-Medium.otf";
+import "../assets/fonts/DocnuxUI-SemiBold.otf";
+import { Palette, ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, Pg, ItemRow, ReasonRow } from "state.slint";
-import { Icon, Glass, Btn, TierPill, RiskMeter } from "components.slint";
+import { AppState, Pg } from "state.slint";
+import { Icon, Press, Btn, BtnKind, IconBtn, Tier, Meter, Line, Section, Cell, Label } from "components.slint";
 import { SmartPage, JunkPage, PrivacyPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage } from "pages.slint";
-import { ListView } from "std-widgets.slint";
 export { AppState, Theme }
 
-// sidebar R32, padding 10 -> nav pill R22 (height 44 = full pill)
-component NavItem inherits Rectangle {
-    in property <int> icon; in property <string> label; in property <bool> active; in property <bool> compact;
-    callback clicked();
-    height: 38px;
-    Rectangle { y: 0px; height: 38px; border-radius: 10px;
-        background: Theme.accent.with-alpha(root.active ? 0.22 : (ta.pressed ? 0.14 : ta.has-hover ? 0.08 : 0.0));
-        border-width: 1px; border-color: Theme.accent.with-alpha(root.active ? 0.38 : 0.0);
-        animate background { duration: Theme.t-state; easing: ease-out; }
-        animate border-color { duration: Theme.t-state; easing: ease-out; }
-        transform-scale: ta.pressed ? 0.98 : 1.0; animate transform-scale { duration: Theme.t-press; easing: ease-out; }
-        Icon { kind: root.icon; size: 20px; x: root.compact ? (parent.width - self.width) / 2 : 14px; y: (parent.height - self.height) / 2; tint: root.active ? Theme.accent : Theme.text-2; animate tint { duration: Theme.t-state; } }
-        if !root.compact : Text { text: root.label; x: 44px; font-size: 15px; font-weight: root.active ? 800 : 600; color: root.active ? Theme.text : Theme.text-2; vertical-alignment: center; height: parent.height; }
-    }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); root.clicked(); } }
+struct NavEntry { icon: int, label: string, page: int, y: length }
+
+component NavItem inherits Press {
+    in property <int> icon; in property <bool> active; in property <bool> compact;
+    height: 30px; border-radius: 7px; ring-radius: 7px; ring-gap: -2px;
+    accessible-role: tab; accessible-item-selected: active;
+    background: self.hovered && !active ? Theme.hover : transparent;
+    Icon { kind: root.icon; size: 16px; x: root.compact ? (parent.width - 16px) / 2 : 10px; y: 7px; tint: root.active ? Theme.accent : Theme.text-2; }
+    if !root.compact : Text { x: 36px; width: parent.width - 44px; height: 100%; text: root.label; font-size: 14px; font-weight: root.active ? 500 : 400; color: root.active ? Theme.text : Theme.text-2; vertical-alignment: center; overflow: elide; }
 }
 
-// A page change shows the new page over 150ms and hides the old one instantly:
-// no overlap, no sliding, nothing jumps.
+// A page change fades the new page in and drops the old one at once: nothing overlaps, slides or jumps.
 component PageHost inherits Rectangle {
     in property <int> idx;
-    opacity: AppState.page == idx ? 1.0 : 0.0;
-    animate opacity { duration: AppState.page == idx ? 150ms : 0ms; easing: ease-out; }
-    visible: AppState.page == idx || self.opacity > 0.01;
+    property <bool> on: AppState.page == idx;
+    opacity: on ? 1 : 0.4;    // starts part-way: from 0 the first frame would be a blank flash
+    visible: on;
+    animate opacity { duration: on ? Theme.t-state : 0ms; easing: ease-out; }
     @children
 }
 
+// Scrim + centred panel: 2% scale and a fade, quicker on the way out.
+component Dialog inherits Rectangle {
+    in property <bool> open;
+    in property <length> w: 440px;
+    callback dismiss();
+    property <float> k: open ? 1 : 0;
+    animate k { duration: open ? Theme.t-panel : Theme.t-state; easing: ease-out; }
+    visible: k > 0.01;
+    changed open => { if open { esc.focus(); } }
+    Rectangle { background: Theme.scrim; opacity: root.k; TouchArea { clicked => { root.dismiss(); } } }
+    esc := FocusScope { focus-on-click: false; focus-on-tab-navigation: false;
+        key-pressed(e) => { if e.text == Key.Escape { root.dismiss(); return accept; } return reject; }
+        panel := Rectangle {
+            width: min(root.w, root.width - 48px); height: body.preferred-height;
+            x: (root.width - self.width) / 2; y: (root.height - self.height) / 2;
+            opacity: min(1, root.k * 2.5); transform-scale: 0.98 + 0.02 * root.k;
+            border-radius: 14px; background: Theme.raised; border-width: 1px; border-color: Theme.line;
+            drop-shadow-blur: 40px; drop-shadow-offset-y: 12px; drop-shadow-color: #00000059;
+            TouchArea { }
+            body := VerticalLayout { padding: 24px; spacing: 0px; @children }
+        }
+    }
+}
+
 export component MainWindow inherits Window {
-    title: "CleanMyLinux";
+    title: "Docnux";
     icon: @image-url("../assets/icon.png");
     preferred-width: 1200px; preferred-height: 800px; min-width: 720px; min-height: 560px;
-    background: Theme.bg-a;
-    default-font-size: 15px;
-    property <bool> compact: root.width < 940px;
-    property <[{kind: int, icon: int, label: string, page: int}]> items: [
-        { kind: 1, icon: Ic.auto-awesome, label: @tr("Smart Care"), page: Pg.smart },
-        { kind: 0, icon: 0, label: @tr("CLEANUP"), page: -1 },
-        { kind: 1, icon: Ic.delete, label: @tr("System Junk"), page: Pg.junk },
-        { kind: 0, icon: 0, label: @tr("PROTECTION"), page: -1 },
-        { kind: 1, icon: Ic.bug-report, label: @tr("Malware Removal"), page: Pg.malware },
-        { kind: 1, icon: Ic.shield, label: @tr("Privacy"), page: Pg.privacy },
-        { kind: 0, icon: 0, label: @tr("PERFORMANCE"), page: -1 },
-        { kind: 1, icon: Ic.stethoscope, label: @tr("Linux Doctor"), page: Pg.doctor },
-        { kind: 1, icon: Ic.power-settings-new, label: @tr("Startup"), page: Pg.startup },
-        { kind: 1, icon: Ic.monitor-heart, label: @tr("Monitor"), page: Pg.monitor },
-        { kind: 0, icon: 0, label: @tr("APPLICATIONS"), page: -1 },
-        { kind: 1, icon: Ic.apps, label: @tr("Uninstaller"), page: Pg.apps },
-        { kind: 1, icon: Ic.system-update, label: @tr("Updater"), page: Pg.updates },
-        { kind: 0, icon: 0, label: @tr("MY CLUTTER"), page: -1 },
-        { kind: 1, icon: Ic.photo-library, label: @tr("Media & Downloads"), page: Pg.media },
-        { kind: 1, icon: Ic.content-copy, label: @tr("Duplicates"), page: Pg.dupes },
-        { kind: 1, icon: Ic.inventory-2, label: @tr("Large & Old Files"), page: Pg.large },
-        { kind: 0, icon: 0, label: @tr("SPACE"), page: -1 },
-        { kind: 1, icon: Ic.pie-chart, label: @tr("Space Lens"), page: Pg.lens },
-        { kind: 0, icon: 0, label: @tr("MORE"), page: -1 },
-        { kind: 1, icon: Ic.trending-up, label: @tr("History"), page: Pg.history },
-        { kind: 1, icon: Ic.history, label: @tr("Quarantine"), page: Pg.quarantine },
-        { kind: 1, icon: Ic.tune, label: @tr("Settings"), page: Pg.settings } ];
+    background: Theme.bg;
+    default-font-family: "Docnux UI";
+    default-font-size: 14px;
+    default-font-weight: 400;
+    property <bool> compact: root.width < 900px;
+    property <length> side-w: compact ? 60px : 220px;
+    property <[NavEntry]> items: [
+        { icon: Ic.auto-awesome, label: @tr("Smart Care"), page: Pg.smart, y: 0px },
+        { icon: Ic.delete, label: @tr("System Junk"), page: Pg.junk, y: 62px },
+        { icon: Ic.shield, label: @tr("Privacy"), page: Pg.privacy, y: 92px },
+        { icon: Ic.bug-report, label: @tr("Malware"), page: Pg.malware, y: 122px },
+        { icon: Ic.pie-chart, label: @tr("Space Lens"), page: Pg.lens, y: 184px },
+        { icon: Ic.inventory-2, label: @tr("Large & Old Files"), page: Pg.large, y: 214px },
+        { icon: Ic.content-copy, label: @tr("Duplicates"), page: Pg.dupes, y: 244px },
+        { icon: Ic.photo-library, label: @tr("Media & Downloads"), page: Pg.media, y: 274px },
+        { icon: Ic.stethoscope, label: @tr("Linux Doctor"), page: Pg.doctor, y: 336px },
+        { icon: Ic.monitor-heart, label: @tr("Monitor"), page: Pg.monitor, y: 366px },
+        { icon: Ic.power-settings-new, label: @tr("Startup"), page: Pg.startup, y: 396px },
+        { icon: Ic.apps, label: @tr("Uninstaller"), page: Pg.apps, y: 426px },
+        { icon: Ic.system-update, label: @tr("Updates"), page: Pg.updates, y: 456px },
+        { icon: Ic.trending-up, label: @tr("History"), page: Pg.history, y: 502px },
+        { icon: Ic.history, label: @tr("Quarantine"), page: Pg.quarantine, y: 532px },
+        { icon: Ic.tune, label: @tr("Settings"), page: Pg.settings, y: 562px } ];
+    property <length> nav-h: 592px;
+    // y of the active entry, indexed by page id (see Pg)
+    property <[length]> slot: [0px, 62px, 92px, 244px, 184px, 214px, 426px, 396px, 366px, 532px, 562px, 274px, 336px, 502px, 122px, 456px];
+    property <int> tip: -1;
 
-    Rectangle { background: @linear-gradient(160deg, Theme.tint-a 0%, Theme.tint-b 100%); }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
+    property <bool> dark: Theme.dark;
+    changed dark => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
 
-    side := Rectangle {
-        x: 14px; y: 14px; width: root.compact ? 76px : 240px; height: root.height - 28px;
-        border-radius: 20px; background: Theme.side; border-width: 1px; border-color: Theme.stroke;
-        animate width { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); }
-        // brand: icon tile R12 inside sidebar R32 with 10px inset
-        Rectangle { x: root.compact ? (parent.width - 40px) / 2 : 20px; y: 18px; width: 40px; height: 40px; border-radius: 13px; background: @linear-gradient(135deg, Theme.accent 0%, Theme.accent-2 100%);
-            Icon { kind: Ic.auto-awesome; size: 24px; tint: white; x: 8px; y: 8px; } }
-        if !root.compact : Text { x: 70px; y: 18px; height: 40px; text: "CleanMyLinux"; font-size: 17px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
-        Flickable { x: 10px; y: 70px; width: parent.width - 20px; height: parent.height - 70px - 84px;
-            VerticalLayout { spacing: 0px;
-                for it in root.items : Rectangle {
-                    height: it.kind == 0 ? (root.compact ? 8px : 28px) : 38px;
-                    if it.kind == 0 && !root.compact : Text { x: 16px; y: 8px; text: it.label; font-size: 11px; font-weight: 800; color: Theme.text-3; letter-spacing: 1px; }
-                    if it.kind == 1 : NavItem { icon: it.icon; label: it.label; active: AppState.page == it.page; compact: root.compact; clicked => { AppState.nav(it.page); } }
-                }
+    side := Rectangle { x: 0; y: 0; width: root.side-w; height: root.height; background: Theme.side;
+        Rectangle { x: parent.width - 1px; width: 1px; height: 100%; background: Theme.line; }
+        // brand, centred on the same line as the page header
+        Image { source: @image-url("../assets/mark.svg"); colorize: Theme.accent; width: 22px; height: 22px; x: root.compact ? 19px : 19px; y: 29px; }
+        if !root.compact : Text { x: 48px; y: 0; height: 80px; text: "Docnux"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        nav := Flickable { x: 10px; y: 80px; width: parent.width - 21px; height: parent.height - 80px - (root.compact ? 12px : 72px); mouse-drag-pan-enabled: false;
+            content-height: root.nav-h + 8px;
+            Rectangle { x: 0; width: 100%; height: 30px; border-radius: 7px; background: Theme.control; y: root.slot[AppState.page]; animate y { duration: Theme.t-state; easing: ease-out; } }
+            if !root.compact : Text { x: 10px; y: 41px; text: @tr("Cleanup"); font-size: 12px; font-weight: 500; color: Theme.text-3; }
+            if !root.compact : Text { x: 10px; y: 163px; text: @tr("Files"); font-size: 12px; font-weight: 500; color: Theme.text-3; }
+            if !root.compact : Text { x: 10px; y: 315px; text: @tr("System"); font-size: 12px; font-weight: 500; color: Theme.text-3; }
+            if root.compact : Line { x: 8px; width: parent.width - 16px; y: 46px; }
+            if root.compact : Line { x: 8px; width: parent.width - 16px; y: 168px; }
+            if root.compact : Line { x: 8px; width: parent.width - 16px; y: 320px; }
+            Line { x: 8px; width: parent.width - 16px; y: 494px; }
+            for it[i] in root.items : NavItem { x: 0; y: it.y; width: 100%; icon: it.icon; label: it.label; active: AppState.page == it.page; compact: root.compact; silent: true;
+                clicked => { AppState.nav(it.page); }
+                changed hovered => { if self.hovered { root.tip = i; } else if root.tip == i { root.tip = -1; } } }
+        }
+        // more entries below the fold
+        if nav.content-height + nav.content-y > nav.height + 8px : Rectangle { x: 0; y: nav.y + nav.height - 32px; width: parent.width - 1px; height: 32px; background: @linear-gradient(180deg, Theme.side.with-alpha(0) 0%, Theme.side 100%);
+            Icon { kind: Ic.expand-more; size: 14px; tint: Theme.text-3; x: (parent.width - 14px) / 2; y: 16px; } }
+        if !root.compact : Rectangle { x: 0; y: parent.height - 72px; width: parent.width - 1px; height: 72px;
+            Line { x: 0; y: 0; width: 100%; }
+            VerticalLayout { padding-left: 20px; padding-right: 20px; spacing: 8px; alignment: center;
+                HorizontalLayout { Text { text: @tr("Disk"); font-size: 12px; color: Theme.text-2; horizontal-stretch: 1; } Text { text: AppState.disk-text; font-size: 12px; color: Theme.text-3; } }
+                Meter { height: 4px; value: AppState.disk-frac; tint: AppState.disk-frac > 0.9 ? Theme.bad : Theme.accent; }
             }
         }
-        // disk mini card: R22 with 12px inset in R32
-        Rectangle { x: 12px; y: parent.height - 72px; width: parent.width - 24px; height: 60px; border-radius: 20px; background: Theme.glass;
-            if !root.compact : VerticalLayout { padding: 12px; spacing: 7px; alignment: center;
-                Text { text: AppState.disk-text; font-size: 12px; color: Theme.text-2; overflow: elide; }
-                Rectangle { height: 6px; border-radius: 3px; background: Theme.track; Rectangle { width: parent.width * AppState.disk-frac; border-radius: 3px; background: AppState.disk-frac > 0.9 ? Theme.bad : Theme.accent; animate width { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); } } }
-            }
-            if root.compact : Icon { kind: Ic.hard-drive; size: 24px; tint: Theme.text-2; x: (parent.width - 24px) / 2; y: 18px; }
-        }
+    }
+    content := Rectangle { x: root.side-w; y: 0; width: root.width - root.side-w; height: root.height; clip: true;
+        PageHost { idx: Pg.smart; SmartPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.junk; JunkPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.privacy; PrivacyPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.dupes; DupesPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.lens; LensPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.large; LargePage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.apps; AppsPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.startup; StartupPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.monitor; MonitorPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.quarantine; QuarantinePage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.media; MediaPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.doctor; DoctorPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.malware; MalwarePage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.updates; UpdatesPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.history; HistoryPage { width: parent.width; height: parent.height; } }
+        PageHost { idx: Pg.settings; SettingsPage { width: parent.width; height: parent.height; } }
     }
 
-    content := Rectangle {
-        x: side.x + side.width + 6px; y: 0px; width: root.width - self.x; height: root.height; clip: true;
-        animate x { duration: Theme.t-panel; easing: cubic-bezier(0.2, 0, 0, 1); }
-        PageHost { idx: Pg.smart; width: parent.width; height: parent.height; SmartPage {} }
-        PageHost { idx: Pg.junk; width: parent.width; height: parent.height; JunkPage {} }
-        PageHost { idx: Pg.privacy; width: parent.width; height: parent.height; PrivacyPage {} }
-        PageHost { idx: Pg.dupes; width: parent.width; height: parent.height; DupesPage {} }
-        PageHost { idx: Pg.lens; width: parent.width; height: parent.height; LensPage {} }
-        PageHost { idx: Pg.large; width: parent.width; height: parent.height; LargePage {} }
-        PageHost { idx: Pg.apps; width: parent.width; height: parent.height; AppsPage {} }
-        PageHost { idx: Pg.startup; width: parent.width; height: parent.height; StartupPage {} }
-        PageHost { idx: Pg.monitor; width: parent.width; height: parent.height; MonitorPage {} }
-        PageHost { idx: Pg.quarantine; width: parent.width; height: parent.height; QuarantinePage {} }
-        PageHost { idx: Pg.media; width: parent.width; height: parent.height; MediaPage {} }
-        PageHost { idx: Pg.doctor; width: parent.width; height: parent.height; DoctorPage {} }
-        PageHost { idx: Pg.malware; width: parent.width; height: parent.height; MalwarePage {} }
-        PageHost { idx: Pg.updates; width: parent.width; height: parent.height; UpdatesPage {} }
-        PageHost { idx: Pg.history; width: parent.width; height: parent.height; HistoryPage {} }
-        PageHost { idx: Pg.settings; width: parent.width; height: parent.height; SettingsPage {} }
-    }
+    // icon-only sidebar: name on hover
+    if root.compact && root.tip >= 0 && root.items[root.tip].page != AppState.page : Rectangle { x: root.side-w + 6px; y: nav.y + nav.content-y + root.items[root.tip].y; height: 30px; width: tip-text.preferred-width + 20px; border-radius: 7px; background: Theme.raised; border-width: 1px; border-color: Theme.line; drop-shadow-blur: 12px; drop-shadow-color: #00000040;
+        tip-text := Text { x: 10px; height: 100%; text: root.items[root.tip].label; font-size: 13px; color: Theme.text; vertical-alignment: center; } }
 
-    // ---- bottom sheet: R36, 20px inset -> inner cards R16 ----
-    Rectangle {
-        background: #000000; opacity: AppState.sheet-open ? 0.45 : 0.0; visible: self.opacity > 0.01;
-        animate opacity { duration: Theme.t-state; easing: ease-out; }
-        TouchArea { clicked => { AppState.close-sheet(); } }
-    }
-    Rectangle {
-        width: min(680px, root.width - 32px); x: (root.width - self.width) / 2;
-        height: min(640px, root.height - 64px);
-        y: AppState.sheet-open ? root.height - self.height - 16px : root.height + 24px;
-        animate y { duration: 400ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-        border-radius: Theme.r-sheet; background: Theme.sheet; border-width: 1px; border-color: Theme.stroke;
-        drop-shadow-blur: 40px; drop-shadow-color: #00000077;
-        VerticalLayout { padding: 20px; spacing: 12px;
-            HorizontalLayout { spacing: 12px;
-                VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                    Text { text: AppState.sheet-title; font-size: 22px; font-weight: 800; color: Theme.text; overflow: elide; }
-                    Text { text: AppState.sheet-sub; font-size: 13px; color: Theme.text-2; overflow: elide; }
-                }
-                Rectangle { width: 40px; height: 40px; border-radius: 20px; background: Theme.glass-strong; Icon { kind: Ic.close; size: 22px; x: 9px; y: 9px; } TouchArea { mouse-cursor: pointer; clicked => { AppState.tap(); AppState.close-sheet(); } } }
-            }
-            Rectangle { height: 108px; border-radius: 16px; background: Theme.glass;
-                VerticalLayout { padding: 14px; spacing: 10px; alignment: center;
-                    HorizontalLayout { spacing: 10px;
-                        TierPill { tier: AppState.sheet-tier; }
-                        Text { text: @tr("Risk score {}%", Math.round(AppState.sheet-risk * 100)); font-size: 14px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
-                    }
-                    RiskMeter { risk: AppState.sheet-risk; }
-                    HorizontalLayout { spacing: 8px;
-                        Icon { kind: Ic.info; size: 18px; tint: Theme.accent; y: 1px; }
-                        Text { text: AppState.sheet-action; font-size: 13px; color: Theme.text-2; wrap: word-wrap; horizontal-stretch: 1; }
-                    }
-                }
-            }
-            Text { text: @tr("Why this rating"); font-size: 14px; font-weight: 800; color: Theme.text; }
-            for r in AppState.sheet-reasons : HorizontalLayout { spacing: 10px;
-                Icon { kind: r.icon; size: 20px; tint: r.tone == 0 ? Theme.good : r.tone == 1 ? Theme.warn : Theme.bad; y: 1px; }
-                Text { text: r.text; font-size: 14px; color: Theme.text-2; wrap: word-wrap; horizontal-stretch: 1; }
-            }
-            Text { text: @tr("Largest contents"); font-size: 14px; font-weight: 800; color: Theme.text; }
-            ListView { vertical-stretch: 1;
-                for it in AppState.sheet-items : Rectangle { height: 54px;
-                    HorizontalLayout { spacing: 12px; padding-right: 8px;
-                        VerticalLayout { alignment: center; horizontal-stretch: 1;
-                            Text { text: it.name; font-size: 14px; font-weight: 600; color: Theme.text; overflow: elide; }
-                            Text { text: it.age; font-size: 12px; color: Theme.text-3; overflow: elide; }
+    // ---- details drawer: solid from the first frame, slides in from the edge it is attached to ----
+    drawer := Rectangle { width: 100%; height: 100%;
+        property <float> k: AppState.sheet-open ? 1 : 0;
+        animate k { duration: AppState.sheet-open ? Theme.t-panel : Theme.t-state; easing: ease-out; }
+        visible: k > 0.01;
+        property <bool> open: AppState.sheet-open;
+        changed open => { if self.open { drawer-keys.focus(); } }
+        Rectangle { background: Theme.scrim; opacity: drawer.k; TouchArea { clicked => { AppState.close-sheet(); } } }
+        drawer-keys := FocusScope { focus-on-click: false; focus-on-tab-navigation: false;
+            key-pressed(e) => { if e.text == Key.Escape { AppState.close-sheet(); return accept; } return reject; }
+            Rectangle {
+                width: min(440px, root.width - 60px); height: 100%;
+                x: root.width - self.width * drawer.k;
+                background: Theme.raised;
+                TouchArea { }
+                Rectangle { x: 0; width: 1px; height: 100%; background: Theme.line; }
+                VerticalLayout { padding-left: 24px; padding-right: 24px; padding-top: 24px; spacing: 24px;
+                    HorizontalLayout { spacing: 16px; cross-axis-alignment: start; vertical-stretch: 0;
+                        VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px;
+                            Text { text: AppState.sheet-title; font-size: 18px; font-weight: 600; color: Theme.text; overflow: elide; }
+                            Text { text: AppState.sheet-cat; font-size: 13px; color: Theme.text-2; overflow: elide; }
                         }
-                        Text { text: it.size; font-size: 14px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
-                        Rectangle { width: 10px; height: 10px; y: (parent.height - 10px) / 2; border-radius: 5px; background: it.tier == 0 ? Theme.good : it.tier == 1 ? Theme.warn : Theme.bad; }
+                        IconBtn { icon: Ic.close; label: @tr("Close"); clicked => { AppState.close-sheet(); } }
+                    }
+                    VerticalLayout { spacing: 10px; vertical-stretch: 0;
+                        HorizontalLayout { cross-axis-alignment: center; vertical-stretch: 0; Tier { tier: AppState.sheet-tier; } Rectangle { horizontal-stretch: 1; height: 1px; } Text { text: @tr("{}% risk", Math.round(AppState.sheet-risk * 100)); font-size: 13px; color: Theme.text-2; } }
+                        Meter { value: AppState.sheet-risk; tint: AppState.sheet-tier == 0 ? Theme.good : AppState.sheet-tier == 1 ? Theme.warn : Theme.bad; }
+                        Text { text: AppState.sheet-action; font-size: 13px; line-height-factor: 1.15; color: Theme.text-2; wrap: word-wrap; }
+                    }
+                    VerticalLayout { spacing: 10px; vertical-stretch: 0;
+                        Section { text: @tr("Why this rating"); }
+                        for r in AppState.sheet-reasons : HorizontalLayout { spacing: 10px; cross-axis-alignment: start;
+                            Icon { kind: r.icon; size: 16px; tint: r.tone == 0 ? Theme.good : r.tone == 1 ? Theme.warn : Theme.bad; }
+                            Text { text: r.text; font-size: 13px; color: Theme.text-2; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+                        }
+                    }
+                    VerticalLayout { spacing: 8px; vertical-stretch: 1;
+                        HorizontalLayout { Section { text: @tr("Largest items"); horizontal-stretch: 1; } Cell { text: AppState.sheet-size; } }
+                        Line { }
+                        ListView { vertical-stretch: 1;
+                            for it[i] in AppState.sheet-items : Rectangle { height: 52px;
+                                HorizontalLayout { spacing: 16px; padding-right: 2px; cross-axis-alignment: center;
+                                    Label { title: it.name; sub: it.age; }
+                                    Cell { text: it.size; strong: true; width: 76px; }
+                                }
+                                if i < AppState.sheet-items.length - 1 : Line { x: 0; y: parent.height - 1px; width: 100%; }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    // ---- fix confirmation: shows the exact command first ----
-    Rectangle {
-        background: #000000; opacity: AppState.fix-open ? 0.5 : 0.0; visible: self.opacity > 0.01;
-        animate opacity { duration: Theme.t-state; easing: ease-out; }
-        TouchArea { clicked => { if !AppState.fix-busy { AppState.fix-cancel(); } } }
-    }
-    Rectangle {
-        width: min(560px, root.width - 32px); x: (root.width - self.width) / 2; height: 292px;
-        y: AppState.fix-open ? (root.height - self.height) / 2 : root.height + 24px;
-        animate y { duration: 400ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-        border-radius: Theme.r-sheet; background: Theme.sheet; border-width: 1px; border-color: Theme.stroke;
-        drop-shadow-blur: 40px; drop-shadow-color: #00000077;
-        VerticalLayout { padding: 22px; spacing: 12px;
-            HorizontalLayout { spacing: 12px;
-                Rectangle { width: 44px; height: 44px; border-radius: 14px; background: Theme.warn.with-alpha(0.2); Icon { kind: Ic.build; size: 24px; tint: Theme.warn; x: 10px; y: 10px; } }
-                Text { text: AppState.fix-title; font-size: 20px; font-weight: 800; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-            }
-            Text { text: @tr("Command to run as admin (via a restricted helper, no shell):"); font-size: 13px; color: Theme.text-2; wrap: word-wrap; }
-            Rectangle { vertical-stretch: 1; border-radius: 16px; background: Theme.dark ? #0b0d1f : #eceefb;
-                Text { x: 14px; y: 12px; width: parent.width - 28px; height: parent.height - 24px; text: AppState.fix-cmd; font-family: "monospace"; font-size: 14px; color: Theme.text; wrap: word-wrap; } }
-            HorizontalLayout { spacing: 10px; alignment: end;
-                Btn { text: @tr("Cancel"); primary: false; enabled: !AppState.fix-busy; clicked => { AppState.fix-cancel(); } }
-                Btn { text: AppState.fix-busy ? @tr("Running…") : @tr("Run fix"); icon: Ic.play-arrow; enabled: !AppState.fix-busy; clicked => { AppState.fix-confirm(); } }
-            }
+    // ---- fix: the exact command comes first ----
+    Dialog { width: 100%; height: 100%; w: 520px; open: AppState.fix-open; dismiss => { if !AppState.fix-busy { AppState.fix-cancel(); } }
+        Text { text: AppState.fix-title; font-size: 18px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        Rectangle { height: 6px; }
+        Text { text: @tr("This command runs as admin:"); font-size: 14px; color: Theme.text-2; }
+        Rectangle { height: 14px; }
+        Rectangle { border-radius: 8px; background: Theme.control; height: cmd.preferred-height + 24px;
+            cmd := Text { x: 12px; y: 12px; width: parent.width - 24px; text: AppState.fix-cmd; font-family: "monospace"; font-size: 13px; color: Theme.text; wrap: word-wrap; } }
+        Rectangle { height: 24px; }
+        HorizontalLayout { spacing: 8px; alignment: end;
+            Btn { text: @tr("Cancel"); kind: BtnKind.secondary; enabled: !AppState.fix-busy; clicked => { AppState.fix-cancel(); } }
+            Btn { text: AppState.fix-busy ? @tr("Running…") : @tr("Run fix"); enabled: !AppState.fix-busy; clicked => { AppState.fix-confirm(); } }
         }
     }
 
-    // toast: pill
+    // ---- confirmation for what cannot be undone ----
+    Dialog { width: 100%; height: 100%; open: AppState.ask-open; dismiss => { AppState.ask-no(); }
+        Text { font-size: 18px; font-weight: 600; color: Theme.text; wrap: word-wrap;
+            text: AppState.ask-kind == 0 ? @tr("Empty Quarantine?") : AppState.ask-kind == 1 ? @tr("Delete “{}” for good?", AppState.ask-name) : AppState.ask-kind == 2 ? @tr("Uninstall {}?", AppState.ask-name) : @tr("End {}?", AppState.ask-name); }
+        Rectangle { height: 8px; }
+        Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
+            text: AppState.ask-kind == 0 ? @tr("This permanently deletes {}. You will not be able to restore anything.", AppState.ask-name) : AppState.ask-kind == 1 ? @tr("You will not be able to restore these items.")
+                : AppState.ask-kind == 2 ? (AppState.dry-run ? @tr("Dry run is on, so nothing will be removed.") : AppState.app-left && AppState.app-left-count > 0 ? @tr("The app is removed and its leftover files move to Quarantine.") : @tr("The app is removed. Its settings stay where they are.")) : @tr("Unsaved work in this program may be lost."); }
+        Rectangle { height: 24px; }
+        HorizontalLayout { spacing: 8px; alignment: end;
+            Btn { text: @tr("Cancel"); kind: BtnKind.secondary; clicked => { AppState.ask-no(); } }
+            Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : @tr("End process"); clicked => { AppState.ask-yes(); } }
+        }
+    }
+
+    // ---- toast ----
     Rectangle {
-        width: min(560px, root.width - 48px); height: 52px; x: (root.width - self.width) / 2;
-        y: AppState.toast-on ? root.height - 88px : root.height + 12px;
-        opacity: AppState.toast-on ? 1 : 0;
-        animate y { duration: 300ms; easing: cubic-bezier(0.2, 0, 0, 1); }
-        animate opacity { duration: Theme.t-state; easing: ease-out; }
-        border-radius: 26px; background: Theme.dark ? #2a2f55 : #1b1f3d; drop-shadow-blur: 24px; drop-shadow-color: #00000066;
-        Text { text: AppState.toast; color: white; font-size: 15px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; overflow: elide; x: 18px; width: parent.width - 36px; }
+        property <float> k: AppState.toast-on ? 1 : 0;
+        animate k { duration: AppState.toast-on ? Theme.t-panel : Theme.t-state; easing: ease-out; }
+        visible: k > 0.01; opacity: k;
+        width: min(toast-text.preferred-width + 32px, root.width - 48px); height: 40px;
+        x: root.side-w + (root.width - root.side-w - self.width) / 2; y: root.height - 40px - Theme.footer-h - 16px + (1 - k) * 8px;
+        border-radius: 10px; background: Theme.raised; border-width: 1px; border-color: Theme.line;
+        drop-shadow-blur: 24px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000059;
+        toast-text := Text { x: 16px; width: parent.width - 32px; height: 100%; text: AppState.toast; color: Theme.text; font-size: 14px; vertical-alignment: center; horizontal-alignment: center; overflow: elide; accessible-role: text; }
     }
 }

@@ -79,7 +79,7 @@ pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
             let n = e.file_name().to_string_lossy().into_owned();
             let nn = norm(&n);
             let hit = nn == key || (a.kind == Kind::Flatpak && n == a.id) || (key.len() >= 4 && nn.len() >= 4 && (nn.starts_with(&key) || key.starts_with(&nn)) && nn.len().abs_diff(key.len()) <= 3);
-            if hit && !["cleanmylinux"].contains(&n.as_str()) { let p = e.path(); let s = walk::usage(&p).bytes; out.push((p, s)); }
+            if hit && !["docnux", "cleanmylinux"].contains(&n.as_str()) { let p = e.path(); let s = walk::usage(&p).bytes; out.push((p, s)); }
         }
     }
     out
