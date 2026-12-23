@@ -1,0 +1,17 @@
+# Security
+
+Docnux deletes files and has a helper that runs as administrator, so security reports get priority.
+
+**Report privately** through [Report a vulnerability](https://github.com/falaaaaaaafel/docnux/security/advisories/new). If that page is not available to you, open an issue that says only that you found a security problem, without details, and you will be given a private way to send them.
+
+Please include the version, your distribution, and the steps to reproduce it.
+
+**What matters most**
+
+- Making the helper delete, run or change anything outside its fixed lists
+- Getting a protected or mounted folder deleted
+- Reading another user's quarantined files
+
+Fixes go into the latest release. Older versions are not updated.
+
+[How Docnux works](docs/how-it-works.md) describes the helper and the checks.

@@ -1,0 +1,14 @@
+name: Suggestion
+description: A new feature, a folder worth cleaning, or a better way to do something
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would this help you do?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you have in mind?
+      description: For a folder to clean, give its path, the program that creates it, and whether the program recreates it by itself.
