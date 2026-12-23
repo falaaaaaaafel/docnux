@@ -11,7 +11,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/smart-light.webp">
-  <img src="docs/smart-dark.webp" alt="Docnux Smart Care: 1.31 GB can be freed, split into Developer, Privacy, System and Apps">
+  <img src="docs/smart-dark.webp" alt="Docnux Smart Care: 1.47 GB can be freed, split into Developer, Privacy, System and Apps">
 </picture>
 </div>
 
