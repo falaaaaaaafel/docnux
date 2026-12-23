@@ -1,7 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect x="32" y="32" width="448" height="448" rx="104" fill="#111214"/>
-  <rect x="33" y="33" width="446" height="446" rx="103" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="2"/>
-  <g transform="translate(116 112) scale(12)">
-    <path fill="#45d6a0" fill-rule="evenodd" d="M4.5 1.5h6.8C17.6 1.5 22 5.8 22 12s-4.4 10.5-10.7 10.5H4.5A2.5 2.5 0 0 1 2 20V4a2.5 2.5 0 0 1 2.5-2.5Zm6.1 4.9a1.2 1.2 0 0 0-1.2 1.2v1.9H7.5a1.2 1.2 0 0 0-1.2 1.2v2.6c0 .66.54 1.2 1.2 1.2h1.9v1.9c0 .66.54 1.2 1.2 1.2h2.4a1.2 1.2 0 0 0 1.2-1.2v-1.9h1.9a1.2 1.2 0 0 0 1.2-1.2v-2.6a1.2 1.2 0 0 0-1.2-1.2h-1.9V7.6A1.2 1.2 0 0 0 13 6.4h-2.4Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="40" y1="8" x2="216" y2="248" gradientUnits="userSpaceOnUse"><stop stop-color="#6cf5bd"/><stop offset=".5" stop-color="#23bf93"/><stop offset="1" stop-color="#087a6d"/></linearGradient>
+    <radialGradient id="halo" cx="128" cy="118" r="104" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="coat" x1="80" y1="44" x2="184" y2="214" gradientUnits="userSpaceOnUse"><stop stop-color="#24404a"/><stop offset=".45" stop-color="#0f222a"/><stop offset="1" stop-color="#081519"/></linearGradient>
+    <linearGradient id="belly" x1="128" y1="82" x2="128" y2="208" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#d9f1ea"/></linearGradient>
+    <linearGradient id="beak" x1="128" y1="120" x2="128" y2="142" gradientUnits="userSpaceOnUse"><stop stop-color="#ffc94d"/><stop offset="1" stop-color="#ff9420"/></linearGradient>
+    <linearGradient id="sheen" x1="128" y1="8" x2="128" y2="120" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="60" fill="url(#bg)"/>
+  <circle cx="128" cy="118" r="104" fill="url(#halo)"/>
+  <path d="M8 68A60 60 0 0 1 68 8H188A60 60 0 0 1 248 68V84C200 112 60 112 8 84Z" fill="url(#sheen)"/>
+  <ellipse cx="128" cy="219" rx="62" ry="9" fill="#04443d" opacity=".35"/>
+  <ellipse cx="104" cy="213" rx="19" ry="8.5" fill="#ff9420"/><ellipse cx="152" cy="213" rx="19" ry="8.5" fill="#ff9420"/>
+  <path d="M75 122C55 134 43 158 45 180C46 189 55 190 61 183L80 160Z" fill="#0b1b21"/>
+  <path d="M181 122C201 134 213 158 211 180C210 189 201 190 195 183L176 160Z" fill="#0b1b21"/>
+  <path d="M128 38C88 38 67 68 67 106V152C67 190 92 212 128 212C164 212 189 190 189 152V106C189 68 168 38 128 38Z" fill="url(#coat)"/>
+  <path d="M128 92C114 74 81 78 81 109C81 120 85 124 85 136V158C85 188 103 203 128 203C153 203 171 188 171 158V136C171 124 175 120 175 109C175 78 142 74 128 92Z" fill="url(#belly)"/>
+  <ellipse cx="96" cy="127" rx="8" ry="5" fill="#ff8fab" opacity=".6"/><ellipse cx="160" cy="127" rx="8" ry="5" fill="#ff8fab" opacity=".6"/>
+  <circle cx="106" cy="109" r="9.5" fill="#0c1a1f"/><circle cx="150" cy="109" r="9.5" fill="#0c1a1f"/>
+  <circle cx="109" cy="105.500" r="3.300" fill="#fff"/><circle cx="153" cy="105.500" r="3.300" fill="#fff"/>
+  <path d="M113 121C117 117.500 139 117.500 143 121C144.500 122.500 131 137 128 137C125 137 111.500 122.500 113 121Z" fill="url(#beak)"/>
+  <path d="M121 149H135A2.500 2.500 0 0 1 137.500 151.500V160H146A2.500 2.500 0 0 1 148.500 162.500V175A2.500 2.500 0 0 1 146 177.500H137.500V186A2.500 2.500 0 0 1 135 188.500H121A2.500 2.500 0 0 1 118.500 186V177.500H110A2.500 2.500 0 0 1 107.500 175V162.500A2.500 2.500 0 0 1 110 160H118.500V151.500A2.500 2.500 0 0 1 121 149Z" fill="#12b886"/>
+  <path d="M90 74C98 56 112 48 128 47" fill="none" stroke="#7fb7c0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
 </svg>

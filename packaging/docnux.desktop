@@ -6,3 +6,4 @@ Exec=docnux
 Icon=docnux
 Categories=System;Utility;
 Terminal=false
+StartupWMClass=docnux

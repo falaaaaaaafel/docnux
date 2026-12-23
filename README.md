@@ -24,23 +24,25 @@ Docnux is a desktop cleaner written in Rust with a [Slint](https://slint.dev) in
 | **System Junk** | App, Flatpak, Snap and GPU caches, logs, crash dumps, trash, package caches, orphaned packages, Docker, and stale `node_modules`, `target` and `.venv` folders |
 | **Privacy** | Browser caches, recent files, shell history |
 | **Malware** | Scans your home folder with ClamAV |
-| **Space Lens** | A treemap of your folders. Click to go deeper. |
+| **Space Lens** | Your folders as bubbles, sized by the space they take. Click one to burst it open. |
 | **Large & Old Files**, **Duplicates**, **Media & Downloads** | The files you forgot about. Duplicates are compared by full content. |
 | **Linux Doctor** | Checks disk, memory, temperature, services, package locks, time and DNS. Shows the exact command before any fix runs. |
 | **Monitor**, **Startup**, **Uninstaller**, **Updates** | Live usage, autostart programs, apps with their leftovers, pending updates |
 
+<img src="docs/motion.webp" alt="A scan running in Smart Care, then a folder bubble opening in Space Lens">
+
 <table>
 <tr>
 <td><img src="docs/junk-dark.webp" alt="System Junk: each category with its rating, risk and size"></td>
-<td><img src="docs/lens-dark.webp" alt="Space Lens: a treemap of the home folder"></td>
+<td><img src="docs/lens-dark.webp" alt="Space Lens: the home folder as bubbles, with a list of exact sizes"></td>
 </tr>
 </table>
 
 ### Dark, light, six accents
 
-<img src="docs/accents.webp" alt="Smart Care in Mint, Blue, Violet, Rose, Orange and Graphite">
+<img src="docs/accents.webp" alt="System Junk in Mint, Blue, Violet, Rose, Orange and Graphite">
 
-Change them under **Settings → Appearance**. You can also turn animations and sounds off there. The interface follows `$LANG` and comes in English and Indonesian.
+Change them under **Settings → Appearance**. You can also turn animations and sounds off there. Movement stops by itself when the window is in the background. The interface follows `$LANG` and comes in English and Indonesian.
 
 ## Install
 
@@ -89,7 +91,7 @@ Deleting files always carries some risk. Look at the list before you clean, and 
 | Health score | `100·e^(−9w)·(1 − 0.35σ(14(p−0.85)))`, where `w` is the share of the disk that is safe to free and `p` is how full the disk is |
 | Pick by size | Greedy knapsack by `bytes / (risk + 0.05)`, then redundant picks are dropped |
 | Duplicates | Size, then a 64 KiB hash, then a full BLAKE3 hash. Hard links are ignored. |
-| Space Lens | Squarified treemap |
+| Space Lens | Circle packing, largest folder first |
 | Disk forecast | Least-squares line through past disk use |
 </details>
 

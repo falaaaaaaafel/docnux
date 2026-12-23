@@ -1,6 +1,6 @@
 # Build from repo root: rpmbuild -bb --build-in-place --define "_topdir $PWD/rpmbuild" packaging/rpm/docnux.spec
 Name:           docnux
-Version:        0.2.0
+Version:        0.3.0
 Release:        1%{?dist}
 Summary:        Smart Linux cleaner: junk, duplicates, privacy, monitor
 License:        MIT
@@ -36,6 +36,9 @@ sed 's|@HELPER@|%{_libexecdir}/docnux/docnux-helper|' packaging/org.docnux.helpe
 %{_datadir}/polkit-1/actions/org.docnux.helper.policy
 
 %changelog
+* Wed Dec 23 2026 Docnux Maintainers <maintainers@docnux.invalid> - 0.3.0-1
+- New icon, illustrated interface, bubble Space Lens and animation on every page
+
 * Wed Dec 23 2026 Docnux Maintainers <maintainers@docnux.invalid> - 0.2.0-1
 - Renamed from CleanMyLinux to Docnux; redesigned interface
 

@@ -1,12 +1,13 @@
-export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool }
+export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool, frac: float, hue: int }
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
-export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int }
-export struct Tile { x: float, y: float, w: float, h: float, name: string, size: string, frac: float, is-dir: bool, selected: bool, pct: string }
-export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
-export struct AppRow { name: string, desc: string, size: string, kind: string, initial: string }
+export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool }
+// Space Lens entry: a bubble (centre and radius on the packed canvas) and its line in the list. `rest` stands for everything too small to show.
+export struct Bubble { x: float, y: float, r: float, name: string, size: string, frac: float, is-dir: bool, rest: bool, selected: bool, pct: string, tint: int }
+export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int, frac: float }
+export struct AppRow { name: string, desc: string, size: string, kind: string, initial: string, hue: int, frac: float }
 export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
-export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
+export struct ProcRow { pid: int, name: string, cpu: string, mem: string, frac: float }
 export struct QRow { id: string, when: string, label: string, count: int, size: string }
 export struct GroupRow { kind: int, size: string, count: int, frac: float, pct: string, page: int }
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
@@ -51,6 +52,7 @@ export global AppState {
     in-out property <bool> tidy: false;      // almost nothing to clean
     in-out property <string> flash: "";      // "1.1 GB" right after a clean
     in-out property <int> score: 0;
+    in-out property <float> score-frac: 0;     // springs towards score / 100
     in-out property <string> selected-text: "0 B";
     in-out property <int> selected-count: 0;
     in-out property <[GroupRow]> groups: [];
@@ -89,7 +91,13 @@ export global AppState {
     in-out property <int> dupe-sel-count: 0;
 
     // space lens
-    in-out property <[Tile]> tiles: [];
+    in-out property <[Bubble]> bubbles: [];
+    in-out property <float> lens-w: 1;         // size of the packed canvas
+    in-out property <float> lens-h: 1;
+    in-out property <int> lens-open: -1;       // the bubble being entered
+    in-out property <float> lens-zoom: 0;      // 0..1 it grows over the canvas (or, going up, all of them fall inwards)
+    in-out property <float> lens-burst: 1;     // 0..1 the contents burst out
+    in-out property <int> lens-hover: -1;
     in-out property <bool> lens-busy: false;
     in-out property <string> lens-path: "";
     in-out property <string> lens-total: "";
@@ -126,6 +134,10 @@ export global AppState {
     in-out property <[StartRow]> startup: [];
 
     // monitor
+    in-out property <float> party: 0;          // confetti after a clean, 0..1
+    in-out property <float> cpu-end: 30;       // height of the newest chart point
+    in-out property <float> net-end: 30;
+    in-out property <float> hist-end: 15;
     in-out property <float> cpu-frac: 0;
     in-out property <float> mem-frac: 0;
     in-out property <string> cpu-text: "0%";

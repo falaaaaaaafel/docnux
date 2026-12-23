@@ -10,12 +10,19 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 #[test]
-fn squarify_fills_area_exactly() {
-    let v = [50.0f32, 30.0, 10.0, 6.0, 4.0];
-    let r = lens::squarify(&v, lens::Rect { x: 0.0, y: 0.0, w: 16.0, h: 9.0 });
-    let area: f32 = r.iter().map(|x| x.w * x.h).sum();
-    assert!((area - 144.0).abs() < 0.01, "area {area}");
-    for (x, val) in r.iter().zip(v) { assert!((x.w * x.h - val * 1.44).abs() < 0.01); }
+fn bubbles_never_overlap_and_stay_on_the_canvas() {
+    for n in [0usize, 1, 2, 3, 9, 24] {
+        let v: Vec<f32> = (0..n).map(|i| 1.0e10 / (1.0 + i as f32).powf(1.6)).collect();
+        let (c, w, h) = lens::pack(&v, 1.2);
+        assert_eq!(c.len(), n);
+        for (i, a) in c.iter().enumerate() {
+            assert!(a.x.abs() + a.r <= w / 2.0 + 1e-3 && a.y.abs() + a.r <= h / 2.0 + 1e-3, "{n}: {a:?} outside {w} x {h}");
+            for b in &c[..i] { assert!((a.x - b.x).hypot(a.y - b.y) >= a.r + b.r, "{n}: {a:?} overlaps {b:?}"); }
+        }
+    }
+    // area follows size
+    let (c, ..) = lens::pack(&[4.0, 1.0], 1.2);
+    assert!((c[0].r / c[1].r - 2.0).abs() < 1e-3);
 }
 
 #[test]

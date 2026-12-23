@@ -4,7 +4,7 @@ mod icon_ids;
 mod sound;
 use icon_ids as ic;
 
-use anim::Sp;
+use anim::{Sp, Tween};
 use docnux_core::catalog::{self, Cat, Scope};
 use docnux_core::config::Config;
 use docnux_core::distro::{self, Distro};
@@ -40,8 +40,13 @@ struct State {
     selected: HashSet<String>,
     scan_prog: Arc<scan::Progress>,
     flash: Option<String>,
-    // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found
-    sp: [Sp; 4],
+    // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found, 4..8 bytes per group, 8 health score
+    sp: [Sp; 9],
+    party: Tween,
+    zoom: Tween,
+    burst: Tween,
+    ambient: Timer,
+    active: bool,
     ticker: Timer,
     prog_timer: Timer,
     dup_timer: Timer,
@@ -53,8 +58,8 @@ struct State {
     dup_checked: Vec<bool>,
     lens_path: PathBuf,
     lens_nodes: Vec<Option<lens::Node>>,
+    lens_next: Option<Vec<lens::Node>>,      // measured, waiting for the zoom to finish
     lens_sel: Option<usize>,
-    lens_total: u64,
     large: Vec<lens::Big>,
     large_checked: Vec<bool>,
     apps_all: Vec<apps::App>,
@@ -97,6 +102,10 @@ fn cat_icon(c: Cat) -> i32 {
     match c { Cat::Cache => ic::INVENTORY_2, Cat::Logs => ic::DESCRIPTION, Cat::Temp => ic::SCHEDULE, Cat::Packages => ic::PACKAGE_2, Cat::Trash => ic::DELETE,
         Cat::Crash => ic::BUG_REPORT, Cat::Containers => ic::DEPLOYED_CODE, Cat::Dev => ic::CODE, Cat::Browsers => ic::GLOBE_PUBLIC, Cat::Privacy => ic::VISIBILITY_OFF }
 }
+/// Hue (index into Theme.hues) of a category chip.
+fn cat_hue(c: Cat) -> i32 {
+    match c { Cat::Cache => 1, Cat::Logs => 4, Cat::Temp => 6, Cat::Packages => 5, Cat::Trash | Cat::Crash => 7, Cat::Containers => 3, Cat::Dev => 9, Cat::Browsers => 3, Cat::Privacy => 2 }
+}
 /// Icon by file extension (Duplicates / Large files / Media).
 fn file_icon(name: &str) -> i32 {
     let ext = name.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
@@ -123,28 +132,56 @@ fn toast(ui: &MainWindow, st: &mut State, msg: &str) {
 }
 
 // ---------- animation ticker ----------
-/// Run the ticker until every spring rests. With animations off, values land immediately.
+const AMBIENT_MS: u64 = 33;
+
+/// Run the ticker until every spring and timeline rests. With animations off, values land immediately.
 fn kick(ui: &MainWindow, st: &mut State) {
-    if st.cfg.reduce_motion { for s in st.sp.iter_mut() { s.snap(); } apply_springs(ui, st); return; }
+    if st.cfg.reduce_motion { step_motion(ui, st, f32::INFINITY); return; }
     if st.ticker.running() { return; }
     let mut last = Instant::now();
     st.ticker.start(TimerMode::Repeated, Duration::from_millis(16), move || {
         // real elapsed time, so motion keeps its speed when frames are late
         let dt = last.elapsed().as_secs_f32().min(0.05); last = Instant::now();
-        ctx(|ui, st| {
-            for s in st.sp.iter_mut() { s.step(dt); }
-            let rest = st.sp.iter().all(|s| s.settled());
-            if rest { for s in st.sp.iter_mut() { s.snap(); } st.ticker.stop(); }
-            apply_springs(ui, st);
-        });
+        ctx(|ui, st| step_motion(ui, st, dt));
     });
 }
 
-fn apply_springs(ui: &MainWindow, st: &State) {
+fn step_motion(ui: &MainWindow, st: &mut State, dt: f32) {
+    let instant = dt.is_infinite();
+    if !instant { for s in st.sp.iter_mut() { s.step(dt); } }
+    st.party.step(dt); st.burst.step(dt);
+    let zoomed = st.zoom.step(dt);
+    if instant || st.sp.iter().all(|s| s.settled()) {
+        for s in st.sp.iter_mut() { s.snap(); }
+        if !st.party.running() && !st.burst.running() && !st.zoom.running() { st.ticker.stop(); }
+    }
+    apply_motion(ui, st);
+    if zoomed && st.lens_next.is_some() { lens_reveal(ui, st); }
+}
+
+fn apply_motion(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
     a.set_progress(st.sp[0].x.clamp(0.0, 1.0));
     a.set_cpu_frac(st.sp[1].x); a.set_mem_frac(st.sp[2].x);
     a.set_found_text(ss(fmt::bytes(st.sp[3].x.max(0.0) as u64)));
+    a.set_score_frac(st.sp[8].x.clamp(0.0, 1.0));
+    a.set_party(st.party.p); a.set_lens_zoom(st.zoom.p); a.set_lens_burst(st.burst.p);
+    set_groups(&a, st);
+}
+
+/// The ambient clock behind drifting shapes and illustrations. It stands still while the window is
+/// in the background or animations are off, so an idle Docnux costs nothing.
+fn ambient(st: &mut State) {
+    if st.active && !st.cfg.reduce_motion {
+        if st.ambient.running() { return; }
+        let mut last = Instant::now();
+        st.ambient.start(TimerMode::Repeated, Duration::from_millis(AMBIENT_MS), move || {
+            let dt = last.elapsed().as_secs_f32().min(0.1); last = Instant::now();
+            let Some(ui) = UIW.with(|u| u.borrow().as_ref().and_then(|w| w.upgrade())) else { return };
+            let t = ui.global::<Theme>(); let s = t.get_s() + dt;
+            t.set_s(s); if s - t.get_slow() > 0.19 { t.set_slow(s); }
+        });
+    } else { st.ambient.stop(); }
 }
 
 // ---------- scan views ----------
@@ -158,10 +195,11 @@ fn totals(st: &State, scope: i32) -> (u64, usize) {
 fn refresh(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     let rows = |scope: i32| -> Vec<RuleRow> {
+        let top = st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| f.bytes).max().unwrap_or(0).max(1) as f32;
         st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| RuleRow {
             id: ss(f.id.clone()), name: ss(f.name.clone()), desc: ss(f.desc.clone()), size: ss(fmt::bytes(f.bytes)),
             count: f.items.len() as i32, tier: risk::tier(f.risk) as i32, risk: f.risk, icon: cat_icon(f.cat),
-            selected: st.selected.contains(&f.id), system: f.scope == Scope::System, in_use: f.in_use,
+            selected: st.selected.contains(&f.id), system: f.scope == Scope::System, in_use: f.in_use, frac: f.bytes as f32 / top, hue: cat_hue(f.cat),
         }).collect()
     };
     if let Some(m) = sync(a.get_junk_rules(), rows(0)) { a.set_junk_rules(m); }
@@ -171,22 +209,23 @@ fn refresh(ui: &MainWindow, st: &mut State) {
     a.set_priv_sel_text(ss(fmt::bytes(pb))); a.set_priv_sel_count(pn as i32);
     a.set_selected_text(ss(fmt::bytes(ab))); a.set_selected_count(an as i32);
 
-    let total: u64 = st.findings.iter().map(|f| f.bytes).sum();
-    let mut gb = [0u64; 4]; let mut gc = [0usize; 4];
-    for f in &st.findings { let g = f.cat.group() as usize; gb[g] += f.bytes; gc[g] += 1; }
-    let mut groups = vec![];
-    let mut order = [0usize, 1, 2, 3];
-    order.sort_by_key(|&g| std::cmp::Reverse(gb[g]));
-    for g in order {
-        let frac = if total > 0 { gb[g] as f32 / total as f32 } else { 0.0 };
-        groups.push(GroupRow { kind: g as i32, size: ss(fmt::bytes(gb[g])), count: gc[g] as i32, frac, pct: ss(format!("{:.0}%", frac * 100.0)), page: if g == 3 { 2 } else { 1 } });
-    }
-    if let Some(m) = sync(a.get_groups(), groups) { a.set_groups(m); }
+    set_groups(&a, st);
     update_target_text(ui, st);
     let (t, u) = st.disk;
     if t > 0 {
         a.set_disk_frac(u as f32 / t as f32);
     }
+}
+
+/// The four category cards. Sizes come from the springs, so they roll up after a scan.
+fn set_groups(a: &AppState, st: &State) {
+    let total: f32 = st.sp[4..8].iter().map(|s| s.t).sum::<f32>().max(1.0);
+    let groups = (0..4).map(|g| {
+        let b = st.sp[4 + g].x.max(0.0);
+        GroupRow { kind: g as i32, size: ss(fmt::bytes(b as u64)), count: st.findings.iter().filter(|f| f.cat.group() as usize == g).count() as i32,
+            frac: b / total, pct: ss(format!("{:.0}%", b * 100.0 / total)), page: if g == 3 { 2 } else { 1 } }
+    }).collect();
+    if let Some(m) = sync(a.get_groups(), groups) { a.set_groups(m); }
 }
 
 fn reclaimable(st: &State) -> u64 { st.findings.iter().filter(|f| !f.in_use && risk::tier(f.risk) != Tier::Risky).map(|f| f.bytes).sum() }
@@ -210,7 +249,8 @@ fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     a.set_score(score as i32);
     let rec = reclaimable(st);
     st.sp[0].t = 0.0; st.sp[0].snap(); // the bar is hidden now; start the next scan from zero
-    st.sp[3].t = rec as f32;
+    st.sp[3].t = rec as f32; st.sp[8].t = score as f32 / 100.0;
+    for g in 0..4 { st.sp[4 + g].t = st.findings.iter().filter(|f| f.cat.group() as usize == g).map(|f| f.bytes).sum::<u64>() as f32; }
     a.set_tidy(rec < 50 * 1024 * 1024);
     a.set_flash(ss(st.flash.take().unwrap_or_default()));
     a.set_target(0.0);
@@ -252,7 +292,7 @@ fn start_scan(ui: &MainWindow, st: &mut State) {
     st.snd.play(sound::Sfx::ScanStart);
     a.set_flash(ss(""));
     st.sp[0].x = 0.0; st.sp[0].v = 0.0; st.sp[0].t = 0.02;
-    st.sp[3].x = 0.0; st.sp[3].v = 0.0; st.sp[3].t = 0.0;
+    for i in 3..9 { st.sp[i] = Sp::default(); }
     let pr = Arc::new(scan::Progress::default());
     st.scan_prog = pr.clone();
     let prog = pr.clone();
@@ -290,7 +330,7 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
             let msg = if dry { report_msg(&rep, true) }
                 else if rep.errors.is_empty() { report_msg(&rep, false) }
                 else { format!("{} ({})", report_msg(&rep, false), rep.errors[0].chars().take(60).collect::<String>()) };
-            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); }
+            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); st.party.start(2.2); }
             let a = ui.global::<AppState>();
             a.set_scan_state(2);
             st.snd.play(if rep.errors.is_empty() && (rep.freed > 0 || dry) { sound::Sfx::Success } else if rep.freed > 0 { sound::Sfx::Warn } else { sound::Sfx::Error });
@@ -318,11 +358,11 @@ fn mon_tick(ui: &MainWindow, st: &mut State) {
     a.set_batt_text(ss(s.battery.map_or(String::new(), |(c, _)| format!("{c}%")))); a.set_batt_charging(s.battery.map_or(false, |b| b.1));
     a.set_up_text(ss(fmt::dur(s.uptime)));
     for (h, v) in [(&mut st.cpu_hist, s.cpu / 100.0), (&mut st.net_hist, ((s.rx + s.tx) / 1_000_000.0).min(1e9) as f32)] { h.push_back(v); if h.len() > 60 { h.pop_front(); } }
-    let (l, ar) = anim::spark(&st.cpu_hist); a.set_cpu_line(ss(l)); a.set_cpu_area(ss(ar));
+    let (l, ar) = anim::spark(&st.cpu_hist); a.set_cpu_end(anim::end_y(&l)); a.set_cpu_line(ss(l)); a.set_cpu_area(ss(ar));
     let mx = st.net_hist.iter().cloned().fold(0.1f32, f32::max);
     let norm: VecDeque<f32> = st.net_hist.iter().map(|v| v / mx).collect();
-    let (l, ar) = anim::spark(&norm); a.set_net_line(ss(l)); a.set_net_area(ss(ar));
-    let procs: Vec<ProcRow> = s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)) }).collect();
+    let (l, ar) = anim::spark(&norm); a.set_net_end(anim::end_y(&l)); a.set_net_line(ss(l)); a.set_net_area(ss(ar));
+    let procs: Vec<ProcRow> = s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)), frac: p.cpu / 100.0 }).collect();
     if let Some(m) = sync(a.get_procs(), procs) { a.set_procs(m); } // in place: hover and focus survive the refresh
     kick(ui, st);
 }
@@ -342,7 +382,7 @@ fn load_hist(ui: &MainWindow, st: &mut State) {
     let days = a.get_hist_days() as i64;
     let pts = st.hist.window(days);
     let (line, area, mn, mx) = history::chart(&pts);
-    a.set_hist_line(ss(line)); a.set_hist_area(ss(area));
+    a.set_hist_end(anim::end_y(&line)); a.set_hist_line(ss(line)); a.set_hist_area(ss(area));
     a.set_hist_min(ss(if mn > 0 { fmt::bytes(mn) } else { "–".into() })); a.set_hist_max(ss(if mx > 0 { fmt::bytes(mx) } else { "–".into() }));
     let (trend, rate, full) = match history::growth_per_day(&pts) {
         None => (0, 0.0, 0.0),
@@ -411,48 +451,56 @@ fn apply_apps_filter(ui: &MainWindow, st: &mut State) {
     let q = a.get_app_query().to_lowercase();
     st.apps_view = st.apps_all.iter().enumerate().filter(|(_, x)| q.is_empty() || x.name.to_lowercase().contains(&q) || x.desc.to_lowercase().contains(&q)).map(|(i, _)| i).take(600).collect();
     a.set_app_sel(-1);
+    let top = st.apps_all.iter().map(|x| x.bytes).max().unwrap_or(0).max(1) as f32;
     a.set_apps(model(st.apps_view.iter().map(|&i| {
         let x = &st.apps_all[i];
         AppRow { name: ss(x.name.clone()), desc: ss(x.desc.clone()), size: ss(fmt::bytes(x.bytes)), kind: ss(if x.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" }),
-            initial: ss(x.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()) }
+            initial: ss(x.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()),
+            hue: [3, 9, 2, 1, 5, 6, 7, 4][x.name.bytes().map(|b| b as usize).sum::<usize>() % 8], frac: x.bytes as f32 / top }
     }).collect()));
 }
 
-fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf) {
+/// Measure `path`. `open` is the bubble being entered; -1 leaves for somewhere else.
+fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf, open: i32) {
     let a = ui.global::<AppState>();
-    a.set_lens_busy(true); a.set_lens_has_sel(false); st.lens_sel = None;
+    a.set_lens_busy(true); a.set_lens_has_sel(false); a.set_lens_hover(-1); st.lens_sel = None; st.lens_next = None;
     a.set_lens_path(ss(tilde(&path)));
     st.lens_path = path.clone();
+    if !st.lens_nodes.is_empty() && !st.zoom.running() && st.zoom.p < 1.0 { a.set_lens_open(open); st.zoom.start(0.42); }
+    kick(ui, st);
     std::thread::spawn(move || {
         let nodes = lens::children(&path);
-        post(move |ui, st| { if st.lens_path != path { return; } build_tiles(ui, st, nodes); });
+        post(move |ui, st| {
+            if st.lens_path != path { return; }
+            st.lens_next = Some(nodes);
+            if !st.zoom.running() { lens_reveal(ui, st); }
+        });
     });
 }
 
-fn build_tiles(ui: &MainWindow, st: &mut State, nodes: Vec<lens::Node>) {
+/// Swap in the measured folder: its bubbles burst out from the middle.
+fn lens_reveal(ui: &MainWindow, st: &mut State) {
+    let Some(nodes) = st.lens_next.take() else { return };
     let a = ui.global::<AppState>();
     let total: u64 = nodes.iter().map(|n| n.bytes).sum();
-    st.lens_total = total;
-    let thr = (total as f64 * 0.006) as u64;
-    let mut shown: Vec<lens::Node> = nodes.iter().filter(|n| n.bytes >= thr.max(1)).take(36).cloned().collect();
-    let shown_sum: u64 = shown.iter().map(|n| n.bytes).sum();
-    let rest = total.saturating_sub(shown_sum);
-    shown.sort_by(|x, y| y.bytes.cmp(&x.bytes));
-    let mut vals: Vec<f32> = shown.iter().map(|n| n.bytes as f32).collect();
-    if rest > 0 { vals.push(rest as f32); }
-    let rects = lens::squarify(&vals, lens::Rect { x: 0.0, y: 0.0, w: 16.0, h: 9.0 });
-    st.lens_nodes.clear();
-    let mut tiles = vec![];
-    for (i, r) in rects.iter().enumerate() {
-        let node = shown.get(i).cloned();
-        let (name, bytes, dir) = match &node { Some(n) => (n.name.clone(), n.bytes, n.is_dir), None => ("Everything else".to_string(), rest, false) };
-        tiles.push(Tile { x: r.x / 16.0, y: r.y / 9.0, w: r.w / 16.0, h: r.h / 9.0, name: ss(name), size: ss(fmt::bytes(bytes)), frac: (bytes as f64 / total.max(1) as f64) as f32, is_dir: dir, selected: false,
-            pct: ss(format!("{:.0}%", bytes as f64 * 100.0 / total.max(1) as f64)) });
-        st.lens_nodes.push(node);
-    }
-    a.set_tiles(model(tiles));
+    let thr = ((total as f64 * 0.004) as u64).max(1);
+    let mut entries: Vec<(Option<lens::Node>, u64)> = nodes.into_iter().filter(|n| n.bytes >= thr).take(22).map(|n| { let b = n.bytes; (Some(n), b) }).collect();
+    let rest = total - entries.iter().map(|e| e.1).sum::<u64>();
+    if rest > 0 { entries.push((None, rest)); }
+    entries.sort_by_key(|e| std::cmp::Reverse(e.1));
+    let (circles, w, h) = lens::pack(&entries.iter().map(|e| e.1 as f32).collect::<Vec<_>>(), 1.2);
+    a.set_bubbles(model(entries.iter().zip(circles).enumerate().map(|(i, ((n, bytes), c))| {
+        let share = *bytes as f64 / total.max(1) as f64;
+        Bubble { x: c.x, y: c.y, r: c.r, name: ss(n.as_ref().map(|n| n.name.clone()).unwrap_or_default()), size: ss(fmt::bytes(*bytes)), frac: share as f32,
+            is_dir: n.as_ref().is_some_and(|n| n.is_dir), rest: n.is_none(), selected: false, pct: ss(if share > 0.0 && share < 0.01 { "<1%".into() } else { format!("{:.0}%", share * 100.0) }), tint: i as i32 % 8 }
+    }).collect()));
+    st.lens_nodes = entries.into_iter().map(|e| e.0).collect();
+    a.set_lens_w(w); a.set_lens_h(h); a.set_lens_open(-1);
     a.set_lens_total(ss(fmt::bytes(total)));
     a.set_lens_busy(false);
+    st.zoom = Tween::default(); st.burst.start(1.1);
+    apply_motion(ui, st);
+    kick(ui, st);
 }
 
 fn reasons(f: &Finding) -> Vec<ReasonRow> {
@@ -486,7 +534,7 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     a.set_page(p);
     if p != 8 { st.mon_timer.stop(); }
     match p {
-        4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h); },
+        4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h, -1); },
         6 => if st.apps_all.is_empty() && !a.get_apps_busy() {
             a.set_apps_busy(true);
             let d = st.distro.clone();
@@ -605,11 +653,11 @@ fn wire(ui: &MainWindow) {
                 let wasted: u64 = groups.iter().map(|g| g.wasted()).sum();
                 for (gi, g) in groups.iter().take(400).enumerate() {
                     let kn = g.files[g.keep].path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    rows.push(DupRow { kind: 0, icon: file_icon(&kn), title: ss(kn), sub: ss(""), copies: g.files.len() as i32, size: ss(fmt::bytes(g.wasted())), checked: false, keep: false });
+                    rows.push(DupRow { kind: 0, icon: file_icon(&kn), title: ss(kn), sub: ss(""), copies: g.files.len() as i32, size: ss(fmt::bytes(g.wasted())), checked: false, keep: false, last: false });
                     st.dup_rows.push((gi, None)); st.dup_checked.push(false);
                     for (fi, f) in g.files.iter().enumerate() {
                         let chk = fi != g.keep;
-                        rows.push(DupRow { kind: 1, title: ss(""), sub: ss(tilde(&f.path)), copies: 0, size: ss(fmt::bytes(g.size)), checked: chk, keep: fi == g.keep, icon: 0 });
+                        rows.push(DupRow { kind: 1, title: ss(""), sub: ss(tilde(&f.path)), copies: 0, size: ss(fmt::bytes(g.size)), checked: chk, keep: fi == g.keep, icon: 0, last: fi + 1 == g.files.len() });
                         st.dup_rows.push((gi, Some((f.path.clone(), g.size)))); st.dup_checked.push(chk);
                     }
                 }
@@ -659,24 +707,25 @@ fn wire(ui: &MainWindow) {
     // lens
     a.on_lens_click(|i| { ctx(|ui, st| {
         let i = i as usize;
+        if ui.global::<AppState>().get_lens_busy() { return; }
         let Some(Some(n)) = st.lens_nodes.get(i).cloned() else { return };
-        if n.is_dir { load_lens(ui, st, n.path); }
+        if n.is_dir { load_lens(ui, st, n.path, i as i32); }
         else {
             st.lens_sel = Some(i);
             let a = ui.global::<AppState>();
-            let t = a.get_tiles();
+            let t = a.get_bubbles();
             for k in 0..t.row_count() { if let Some(mut r) = t.row_data(k) { r.selected = k == i; t.set_row_data(k, r); } }
             a.set_lens_has_sel(true); a.set_lens_sel_name(ss(n.name)); a.set_lens_sel_size(ss(fmt::bytes(n.bytes)));
         }
     }); });
-    a.on_lens_up(|| { ctx(|ui, st| { if let Some(p) = st.lens_path.parent() { let p = p.to_path_buf(); load_lens(ui, st, p); } }); });
-    a.on_lens_goto(|k| { ctx(|ui, st| { let p = if k == 0 { paths::home() } else { PathBuf::from("/") }; load_lens(ui, st, p); }); });
+    a.on_lens_up(|| { ctx(|ui, st| { if let Some(p) = st.lens_path.parent() { let p = p.to_path_buf(); load_lens(ui, st, p, -1); } }); });
+    a.on_lens_goto(|k| { ctx(|ui, st| { let p = if k == 0 { paths::home() } else { PathBuf::from("/") }; load_lens(ui, st, p, -1); }); });
     a.on_lens_trash(|| { ctx(|_ui, st| {
         let Some(Some(n)) = st.lens_sel.and_then(|i| st.lens_nodes.get(i).cloned()) else { return };
         let dry = st.cfg.dry_run;
         run_trash(vec![(n.path.clone(), n.bytes)], "Space Lens", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
-            if !dry { let p = st.lens_path.clone(); load_lens(ui, st, p); }
+            if !dry { let p = st.lens_path.clone(); load_lens(ui, st, p, -1); }
         });
     }); });
 
@@ -692,9 +741,10 @@ fn wire(ui: &MainWindow) {
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
+                let top = v.first().map_or(1, |b| b.bytes.max(1)) as f32;
                 a.set_large(model(v.iter().map(|b| FileRow { name: ss(b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
                     sub: ss(b.path.parent().map(tilde).unwrap_or_default()), size: ss(fmt::bytes(b.bytes)),
-                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()) }).collect()));
+                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()), frac: b.bytes as f32 / top }).collect()));
                 a.set_large_total(ss(fmt::bytes(tot))); a.set_large_done(true);
                 st.large_checked = vec![false; v.len()]; st.large = v;
                 a.set_large_busy(false); large_totals(ui, st);
@@ -735,10 +785,11 @@ fn wire(ui: &MainWindow) {
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
+                let top = v.iter().map(|b| b.bytes).max().unwrap_or(0).max(1) as f32;
                 a.set_media(model(v.iter().map(|b| { let n = b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let i = file_icon(&n);
                     let is_dir = b.path.is_dir();
                     FileRow { name: ss(n), sub: ss(format!("{}, {}", b.kind.label(), b.path.parent().map(tilde).unwrap_or_default())), size: ss(fmt::bytes(b.bytes)),
-                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i } } }).collect()));
+                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i }, frac: b.bytes as f32 / top } }).collect()));
                 a.set_media_total(ss(fmt::bytes(tot))); a.set_media_done(true);
                 st.media_checked = vec![false; v.len()]; st.media = v;
                 a.set_media_busy(false); media_totals(ui, st);
@@ -881,7 +932,7 @@ fn wire(ui: &MainWindow) {
     a.on_q_restore(|id| { ctx(|ui, st| { let n = quarantine::restore(id.parse().unwrap_or(0)).unwrap_or(0); toast(ui, st, &if n == 1 { "1 item restored".to_string() } else { format!("{n} items restored") }); load_q(ui, st); }); });
     a.on_set_dark(|v| { ctx(|ui, st| { st.cfg.dark = v; st.cfg.save(); retheme(ui, st, |t| t.set_dark(v)); }); });
     a.on_set_accent(|i| { ctx(|ui, st| { let i = i.clamp(0, 5); st.cfg.accent = i as u8; st.cfg.save(); retheme(ui, st, |t| t.set_accent_id(i)); }); });
-    a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); }); });
+    a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); ambient(st); kick(ui, st); }); });
     a.on_tap(|| { ctx(|_, st| st.snd.play(sound::Sfx::Tap)); });
     a.on_set_sound(|v| { ctx(|ui, st| { st.cfg.sound = v; st.cfg.save(); st.snd.on = v; ui.global::<AppState>().set_sound_on(v); if v { st.snd.play(sound::Sfx::Success); } }); });
     a.on_set_dry(|v| { ctx(|ui, st| { st.cfg.dry_run = v; st.cfg.save(); ui.global::<AppState>().set_dry_run(v); }); });
@@ -913,6 +964,7 @@ fn prune_groups(rows: &mut Vec<DupRow>, st: &mut State) {
     let mut k = keep.iter(); rows.retain(|_| *k.next().unwrap());
     let mut k = keep.iter(); st.dup_rows.retain(|_| *k.next().unwrap());
     let mut k = keep.iter(); st.dup_checked.retain(|_| *k.next().unwrap());
+    for i in 0..rows.len() { rows[i].last = rows[i].kind == 1 && rows.get(i + 1).map_or(true, |n| n.kind == 0); }
 }
 
 fn dup_totals(ui: &MainWindow, st: &State) {
@@ -958,6 +1010,8 @@ fn main() {
     let cfg = Config::load();
     let distro = distro::detect();
     let ui = match MainWindow::new() { Ok(u) => u, Err(e) => { eprintln!("Failed to open window: {e}\nTry: SLINT_BACKEND=winit-software docnux, or CLI mode: docnux --scan"); std::process::exit(1); } };
+    // Lets the desktop match the window with docnux.desktop, and with it the icon (Wayland app_id, X11 WM_CLASS).
+    let _ = slint::set_xdg_app_id(std::env::var("FLATPAK_ID").unwrap_or_else(|_| "docnux".into()));
     // Tray is optional: desktops without StatusNotifier support just get no icon.
     let _tray = { use ksni::blocking::TrayMethods; TrayIcon.spawn().ok() };
     // UI language from the environment (e.g. id_ID.UTF-8 -> "id"); unknown languages fall back to English.
@@ -982,14 +1036,25 @@ fn main() {
     ST.with(|s| *s.borrow_mut() = Some(State {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
-        sp: [Sp::default(); 4], ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_sel: None, lens_total: 0,
+        sp: [Sp::default(); 9], party: Tween::default(), zoom: Tween::default(), burst: Tween::default(), ambient: Timer::default(), active: true, ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_next: None, lens_sel: None,
         large: vec![], large_checked: vec![], apps_all: vec![], apps_view: vec![], startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     wire(&ui);
-    ctx(|ui, st| set_disk(ui, st));
+    ctx(|ui, st| { set_disk(ui, st); set_groups(&ui.global::<AppState>(), st); ambient(st); });
+    {
+        use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+        ui.window().on_winit_window_event(|_, e| {
+            match e {
+                WindowEvent::Focused(on) => { let on = *on; ctx(|_, st| { st.active = on; ambient(st); }); }
+                WindowEvent::Occluded(true) => { ctx(|_, st| { st.active = false; ambient(st); }); }
+                _ => {}
+            }
+            EventResult::Propagate
+        });
+    }
     std::thread::spawn(move || { quarantine::purge_old(qd); });
     if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }
     if std::env::var_os("DOCNUX_DOCTOR").is_some() { ui.global::<AppState>().invoke_doctor_run(); }

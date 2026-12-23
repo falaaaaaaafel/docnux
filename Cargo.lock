@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "docnux"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "docnux-core",
  "ksni",
@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "libc",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-helper"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "docnux-core",
  "libc",
@@ -3818,6 +3818,7 @@ dependencies = [
  "const-field-offset",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

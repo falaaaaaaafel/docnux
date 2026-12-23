@@ -1,3 +1,0 @@
-Material Symbols (Rounded, Fill=1) by Google, licensed under the Apache License 2.0.
-https://github.com/google/material-design-icons  -  https://www.apache.org/licenses/LICENSE-2.0
-Distributed via the npm package @material-symbols/svg-400.

@@ -14,6 +14,25 @@ impl Sp {
     pub fn snap(&mut self) { self.x = self.t; self.v = 0.0; }
 }
 
+/// A one-shot timeline, 0..1 over a fixed time. Easing is applied where it is drawn.
+#[derive(Clone, Copy, Default)]
+pub struct Tween { pub p: f32, rate: f32 }
+
+impl Tween {
+    pub fn start(&mut self, seconds: f32) { self.p = 0.0; self.rate = 1.0 / seconds; }
+    pub fn running(&self) -> bool { self.rate > 0.0 }
+    /// Returns true in the step that reaches the end.
+    pub fn step(&mut self, dt: f32) -> bool {
+        if !self.running() { return false; }
+        self.p = (self.p + dt * self.rate).min(1.0);
+        if self.p >= 1.0 { self.rate = 0.0; }
+        !self.running()
+    }
+}
+
+/// Height of the last point of a chart line, in viewbox units from the top.
+pub fn end_y(line: &str) -> f32 { line.split_whitespace().last().and_then(|v| v.parse().ok()).unwrap_or(30.0) }
+
 pub fn spark(vals: &std::collections::VecDeque<f32>) -> (String, String) {
     if vals.len() < 2 { return ("M0 30".into(), "M0 30".into()); }
     let n = vals.len();

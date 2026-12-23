@@ -1,4 +1,4 @@
-//! Space Lens (squarified treemap) + large/old file finder.
+//! Space Lens (packed bubbles) + large/old file finder.
 use crate::walk;
 use rayon::prelude::*;
 use std::cmp::Reverse;
@@ -28,46 +28,51 @@ pub fn children(dir: &Path) -> Vec<Node> {
     v
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+/// A circle on the packed canvas: centre relative to the middle of the canvas, and radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Circle { pub x: f32, pub y: f32, pub r: f32 }
 
-fn worst(row: &[f32], side: f32) -> f32 {
-    let s: f32 = row.iter().sum();
-    let (mx, mn) = (row.iter().cloned().fold(0.0, f32::max), row.iter().cloned().fold(f32::MAX, f32::min));
-    let s2 = s * s; let w2 = side * side;
-    (w2 * mx / s2).max(s2 / (w2 * mn))
-}
-
-/// Squarified treemap (Bruls et al.). `values` must be sorted descending. Returns one Rect per value.
-pub fn squarify(values: &[f32], area: Rect) -> Vec<Rect> {
-    let total: f32 = values.iter().sum();
-    let mut out = Vec::with_capacity(values.len());
-    if total <= 0.0 { return vec![Rect { x: area.x, y: area.y, w: 0.0, h: 0.0 }; values.len()]; }
-    let scale = area.w * area.h / total;
-    let areas: Vec<f32> = values.iter().map(|v| v * scale).collect();
-    let mut r = area;
-    let mut i = 0;
-    while i < areas.len() {
-        let side = r.w.min(r.h);
-        let mut row = vec![areas[i]];
-        let mut j = i + 1;
-        while j < areas.len() {
-            let mut next = row.clone(); next.push(areas[j]);
-            if worst(&next, side) <= worst(&row, side) { row = next; j += 1; } else { break; }
+/// Pack one circle per value without overlaps, around a common centre. Areas follow the values, except that
+/// very small ones keep a clickable minimum. `values` must be sorted descending; `aspect` is the wanted
+/// width / height of the cluster. Returns the circles with the size of the canvas that just holds them.
+pub fn pack(values: &[f32], aspect: f32) -> (Vec<Circle>, f32, f32) {
+    const GAP: f32 = 0.045;
+    const MIN_R: f32 = 0.2;
+    let max = values.first().copied().unwrap_or(0.0).max(f32::MIN_POSITIVE);
+    let mut out: Vec<Circle> = Vec::with_capacity(values.len());
+    let score = |x: f32, y: f32| (x / aspect).powi(2) + y * y;
+    for v in values {
+        let r = (v / max).max(0.0).sqrt().max(MIN_R);
+        let fits = |x: f32, y: f32| out.iter().all(|c| (c.x - x).hypot(c.y - y) >= c.r + r + GAP - 1e-4);
+        let mut best: Option<(f32, f32, f32)> = None;
+        let mut offer = |x: f32, y: f32| { let s = score(x, y); if best.map_or(true, |b| s < b.0) && fits(x, y) { best = Some((s, x, y)); } };
+        match out.len() {
+            0 => offer(0.0, 0.0),
+            1 => offer(out[0].r + r + GAP, 0.0),
+            // touch two placed circles: the two points at the right distance from both centres
+            n => for i in 0..n { for j in i + 1..n {
+                let (a, b) = (out[i], out[j]);
+                let (ra, rb) = (a.r + r + GAP, b.r + r + GAP);
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let d = dx.hypot(dy);
+                if d > ra + rb || d < 1e-6 { continue; }
+                let t = (ra * ra - rb * rb + d * d) / (2.0 * d);
+                let h = (ra * ra - t * t).max(0.0).sqrt();
+                let (mx, my) = (a.x + dx * t / d, a.y + dy * t / d);
+                offer(mx - dy * h / d, my + dx * h / d);
+                offer(mx + dy * h / d, my - dx * h / d);
+            } },
         }
-        let s: f32 = row.iter().sum();
-        if r.w >= r.h {
-            let cw = s / r.h; let mut y = r.y;
-            for a in &row { let h = a / cw; out.push(Rect { x: r.x, y, w: cw, h }); y += h; }
-            r.x += cw; r.w -= cw;
-        } else {
-            let ch = s / r.w; let mut x = r.x;
-            for a in &row { let w = a / ch; out.push(Rect { x, y: r.y, w, h: ch }); x += w; }
-            r.y += ch; r.h -= ch;
-        }
-        i = j;
+        let (_, x, y) = best.unwrap_or((0.0, 0.0, 0.0));
+        out.push(Circle { x, y, r });
     }
-    out
+    let edge = |f: fn(&Circle) -> f32, init: f32, pick: fn(f32, f32) -> f32| out.iter().map(f).fold(init, pick);
+    let (x0, x1) = (edge(|c| c.x - c.r, f32::MAX, f32::min), edge(|c| c.x + c.r, f32::MIN, f32::max));
+    let (y0, y1) = (edge(|c| c.y - c.r, f32::MAX, f32::min), edge(|c| c.y + c.r, f32::MIN, f32::max));
+    if out.is_empty() { return (out, 1.0, 1.0); }
+    let (mx, my) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    for c in &mut out { c.x -= mx; c.y -= my; }
+    (out, x1 - x0, y1 - y0)
 }
 
 #[derive(Clone, Debug)]

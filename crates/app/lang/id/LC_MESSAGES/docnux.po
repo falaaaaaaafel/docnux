@@ -208,11 +208,6 @@ msgid "Developer"
 msgstr "Pengembang"
 
 #: ui/pages.slint
-msgid "{n} category"
-msgid_plural "{n} categories"
-msgstr[0] "{n} kategori"
-
-#: ui/pages.slint
 msgid "Scan again"
 msgstr "Pindai lagi"
 
@@ -282,10 +277,6 @@ msgid "Clean {}"
 msgstr "Bersihkan {}"
 
 #: ui/pages.slint
-msgid "This computer"
-msgstr "Komputer ini"
-
-#: ui/pages.slint
 msgid "{} used"
 msgstr "{} terpakai"
 
@@ -316,10 +307,6 @@ msgstr "Perlu perhatian"
 #: ui/pages.slint
 msgid "Checking…"
 msgstr "Memeriksa…"
-
-#: ui/pages.slint
-msgid "Checked during a scan"
-msgstr "Diperiksa saat memindai"
 
 #: ui/pages.slint
 msgid "Up to date"
@@ -375,26 +362,6 @@ msgid "Space to free"
 msgstr "Ruang yang bisa dibebaskan"
 
 #: ui/pages.slint
-msgid "Category"
-msgstr "Kategori"
-
-#: ui/pages.slint
-msgid "Rating"
-msgstr "Penilaian"
-
-#: ui/pages.slint
-msgid "Risk"
-msgstr "Risiko"
-
-#: ui/pages.slint
-msgid "Items"
-msgstr "Item"
-
-#: ui/pages.slint
-msgid "Size"
-msgstr "Ukuran"
-
-#: ui/pages.slint
 msgid "Nothing selected"
 msgstr "Belum ada yang dipilih"
 
@@ -438,14 +405,6 @@ msgstr "Tidak ada jejak privasi yang perlu dihapus."
 #: ui/pages.slint
 msgid "Nothing found"
 msgstr "Tidak ditemukan"
-
-#: ui/pages.slint
-msgid "File"
-msgstr "File"
-
-#: ui/pages.slint
-msgid "Modified"
-msgstr "Diubah"
 
 #: ui/pages.slint
 msgid "{n} file selected"
@@ -580,10 +539,6 @@ msgid "Home"
 msgstr "Beranda"
 
 #: ui/pages.slint
-msgid "{}  {}"
-msgstr "{}  {}"
-
-#: ui/pages.slint
 msgid "Moves to Quarantine, where you can restore it."
 msgstr "Pindah ke Karantina dan bisa dipulihkan dari sana."
 
@@ -703,10 +658,6 @@ msgstr "Proses teratas"
 #: ui/pages.slint
 msgid "End {}"
 msgstr "Akhiri {}"
-
-#: ui/pages.slint
-msgid "Removed items wait here before they are deleted"
-msgstr "Item yang dibuang menunggu di sini sebelum dihapus"
 
 #: ui/pages.slint
 msgid "{} held. Deleted for good after {n} day."
@@ -904,10 +855,6 @@ msgid "Checking your system…"
 msgstr "Memeriksa sistem Anda…"
 
 #: ui/pages.slint
-msgid "Checks your system and suggests safe fixes"
-msgstr "Memeriksa sistem dan menyarankan perbaikan yang aman"
-
-#: ui/pages.slint
 msgid "{n} problem needs attention"
 msgid_plural "{n} problems need attention"
 msgstr[0] "{n} masalah perlu perhatian"
@@ -924,10 +871,6 @@ msgstr "Sistem Anda sehat"
 #: ui/pages.slint
 msgid "Check again"
 msgstr "Periksa lagi"
-
-#: ui/pages.slint
-msgid "Not checked yet"
-msgstr "Belum diperiksa"
 
 #: ui/pages.slint
 msgid "Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."
@@ -954,8 +897,8 @@ msgid "Passed"
 msgstr "Lolos"
 
 #: ui/pages.slint
-msgid "Disk use over time and past cleanups"
-msgstr "Pemakaian disk dari waktu ke waktu dan pembersihan sebelumnya"
+msgid "Disk use and past cleanups"
+msgstr "Pemakaian disk dan pembersihan sebelumnya"
 
 #: ui/pages.slint
 msgid "7 days"
@@ -1012,10 +955,6 @@ msgid_plural "{n} threats found"
 msgstr[0] "{n} ancaman ditemukan"
 
 #: ui/pages.slint
-msgid "Scans your home folder with ClamAV"
-msgstr "Memindai folder home Anda dengan ClamAV"
-
-#: ui/pages.slint
 msgid "ClamAV is not installed"
 msgstr "ClamAV belum terpasang"
 
@@ -1047,10 +986,6 @@ msgstr "Mencari virus dan file tak diinginkan, termasuk malware Windows yang bis
 msgid "{n} update available. Install it with your package manager."
 msgid_plural "{n} updates available. Install them with your package manager."
 msgstr[0] "{n} pembaruan tersedia. Pasang lewat pengelola paket Anda."
-
-#: ui/pages.slint
-msgid "Packages and Flatpaks waiting for an update"
-msgstr "Paket dan Flatpak yang menunggu pembaruan"
 
 #: ui/pages.slint
 msgid "Everything is up to date"
@@ -1091,3 +1026,28 @@ msgstr "Oranye"
 #: ui/theme.slint
 msgid "Graphite"
 msgstr "Grafit"
+
+msgid "Everything else"
+msgstr "Lainnya"
+
+msgid "Measuring…"
+msgstr "Mengukur…"
+
+msgid "This folder is empty"
+msgstr "Folder ini kosong"
+
+msgid "Largest first"
+msgstr "Terbesar dulu"
+
+msgid "Click a folder to open it"
+msgstr "Klik folder untuk membukanya"
+
+msgid "No apps were found."
+msgstr "Tidak ada aplikasi yang ditemukan."
+
+msgid "{}. The scan only reads, you decide what gets removed."
+msgstr "{}. Pemindaian hanya membaca, Anda yang menentukan apa yang dihapus."
+
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} item"

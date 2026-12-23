@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+**New**
+- A new icon: a penguin with a doctor's cross. The window now identifies itself as `docnux`, so docks and task bars show it.
+- Every page has its own colour and an animated illustration, drawn in code
+- Space Lens shows folders as bubbles sized by the space they take. Click one and it grows, then bursts into its contents. A list beside it gives the exact sizes.
+- Smart Care has a mascot, a ring that fills during the scan, numbers that count up, and confetti after a clean
+- Cards, charts and lists animate in on every page. Movement stops when the window is in the background, and **Settings → Animations** turns all of it off.
+
+**Changed**
+- Lists use separate rounded cards with a bar that compares sizes at a glance
+- Sidebar, header and footer are floating rounded panels
+
 ## 0.2.0
 
 CleanMyLinux is now **Docnux**. Settings, history, quarantine and the scheduled scan are carried over on first start.
