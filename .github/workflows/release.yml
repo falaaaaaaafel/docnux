@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      - run: cargo test --workspace --locked
   build:
     runs-on: ubuntu-latest
     container: ubuntu:22.04 # old glibc, so the programs also run on older distributions
@@ -19,16 +25,35 @@ jobs:
       - run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - run: cargo test --workspace --locked
       - run: packaging/release.sh
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist
           if-no-files-found: error
+  # install the files the way a user would, on old and new systems
+  try:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", get: "apt-get update && apt-get install -y --no-install-recommends ./dist/*.deb" }
+          - { image: "debian:12", get: "apt-get update && apt-get install -y --no-install-recommends ./dist/*.deb" }
+          - { image: "fedora:latest", get: "dnf install -y fontconfig tar gzip && tar xf dist/*.tar.gz && ./docnux-*/install.sh" }
+          - { image: "archlinux:latest", get: "pacman -Sy --noconfirm fontconfig && tar xf dist/*.tar.gz && ./docnux-*/install.sh" }
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: ${{ matrix.get }}
+      - run: docnux --version && docnux --scan
+      - run: test "$(echo '{"op":"ping"}' | "$(ls /usr/libexec/docnux/docnux-helper /usr/local/libexec/docnux/docnux-helper 2>/dev/null)")" = '{"ok":true,"freed":0,"errors":[],"message":"pong"}'
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [test, try]
     runs-on: ubuntu-latest
     permissions:
       contents: write
