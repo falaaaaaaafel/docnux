@@ -161,18 +161,7 @@ The complete list of what is cleaned, with folders and ages, is in **[What Docnu
 
 ## How it stays safe
 
-```mermaid
-flowchart LR
-    A[You press Clean] --> B{Path check}
-    B -- protected, mounted<br>or outside known folders --> X[Refused]
-    B -- your files --> C{Rating}
-    B -- system files --> P[Password prompt]
-    C -- Safe --> D[Deleted]
-    C -- Review or Risky --> Q[(Quarantine<br>7 days)]
-    Q -- Restore --> R[Back where it was]
-    P --> H[Small helper with<br>fixed folders and commands]
-    H --> D
-```
+<p align="center"><img src="docs/diagrams/safety.webp" alt="How a file is cleaned: protected or mounted paths are refused; your files are deleted when Safe and otherwise kept in Quarantine for 7 days, from where they can be restored; system files need your password and go through a small helper" width="720"></p>
 
 - **Checked twice.** Every path must be inside a known cleanup folder and not be protected. The app checks, and for system folders the helper checks again.
 - **Never touched:** `~/.ssh`, `~/.gnupg`, password stores and keyrings.
@@ -270,18 +259,7 @@ Docnux is the new name. On first start it moves your settings, history and quara
 
 ## Under the hood
 
-```mermaid
-flowchart TB
-    subgraph you [Runs as you]
-        APP["<b>app</b><br>window, tray icon, command line"] --> CORE["<b>core</b><br>scan, ratings, path guard,<br>quarantine, doctor"]
-    end
-    subgraph root [Runs as administrator, only when needed]
-        HELPER["<b>helper</b><br>checks everything again"]
-    end
-    CORE -- "one JSON request<br>through polkit" --> HELPER
-    HELPER --> SYS["system folders,<br>package manager, systemd"]
-    CORE --> HOME["your home folder"]
-```
+<p align="center"><img src="docs/diagrams/architecture.webp" alt="The app and the core run as you; a helper runs as administrator only when needed and checks everything again before touching system folders, packages or services" width="720"></p>
 
 Three Rust crates, with the interface in [Slint](https://slint.dev). The illustrations are drawn in code. See **[How Docnux works](docs/how-it-works.md)** for the details.
 
