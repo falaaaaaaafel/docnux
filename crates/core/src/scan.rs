@@ -70,7 +70,7 @@ pub fn running_procs() -> HashSet<String> {
         for e in rd.flatten() {
             let n = e.file_name();
             if n.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
-                if let Ok(c) = std::fs::read_to_string(e.path().join("comm")) { s.insert(c.trim().to_string()); }
+                if let Ok(c) = std::fs::read_to_string(e.path().join("comm")) { s.insert(c.trim().to_lowercase()); }
             }
         }
     }
@@ -88,8 +88,23 @@ fn parse_size(tok: &str) -> u64 {
     (n * m) as u64
 }
 
+/// Paths below /tmp and /var/tmp that a running process has open, works in, or listens on.
+fn open_temp_paths() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = vec![];
+    let temp = |p: &Path| p.starts_with("/tmp") || p.starts_with("/var/tmp");
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        if !e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()) { continue; }
+        let links = std::fs::read_dir(e.path().join("fd")).into_iter().flatten().flatten().map(|f| f.path());
+        v.extend(links.chain([e.path().join("cwd"), e.path().join("exe")]).filter_map(|l| std::fs::read_link(l).ok()).filter(|p| temp(p)));
+    }
+    if let Ok(s) = std::fs::read_to_string("/proc/net/unix") {
+        v.extend(s.lines().filter_map(|l| l.split_whitespace().nth(7)).map(PathBuf::from).filter(|p| temp(p)));
+    }
+    v
+}
+
 fn skip_special(name: &str) -> bool {
-    matches!(name, ".X11-unix" | ".ICE-unix" | ".XIM-unix" | ".font-unix" | ".Test-unix" | "lost+found")
+    (name.starts_with(".X") && name.ends_with("-lock")) || matches!(name, ".X11-unix" | ".ICE-unix" | ".XIM-unix" | ".font-unix" | ".Test-unix" | "lost+found")
         || name.starts_with("systemd-private-") || name.starts_with("snap-private-tmp")
         || name.starts_with("tmux-") || name.starts_with("ssh-") || name.starts_with("runtime-")
 }
@@ -104,6 +119,8 @@ fn collect(dir: &Path, depth: u8, filter: &Filter, own: bool, exclude: &[PathBuf
         if md.file_type().is_socket() || md.file_type().is_fifo() || md.file_type().is_block_device() || md.file_type().is_char_device() { continue; }
         if skip_special(&name) { continue; }
         if own && md.uid() != paths::uid() { continue; }
+        // "mysql-8.0" is a directory, not a rotated log
+        if md.is_dir() && matches!(filter, Filter::Rotated) && depth <= 1 { continue; }
         if depth > 1 {
             if md.is_dir() { if name != "journal" { collect(&p, depth - 1, filter, own, exclude, out); } }
             else if filter.matches(&name) { out.push(p); }
@@ -158,7 +175,9 @@ fn project_age(art: &Path, now: i64) -> f32 {
 }
 
 fn artifact_regen(name: &str) -> f32 {
-    match name { "__pycache__" | ".pytest_cache" | ".mypy_cache" => 1.0, "target" => 0.8, "node_modules" => 0.75, ".venv" | "venv" => 0.6, _ => 0.85 }
+    match name { "__pycache__" | ".pytest_cache" | ".mypy_cache" => 1.0, "target" => 0.8, "node_modules" => 0.75,
+        // nothing guarantees a list of what was installed into it, so it goes to Quarantine first
+        ".venv" | "venv" => 0.3, _ => 0.85 }
 }
 
 fn pkg_items(names: Vec<String>, sizes: HashMap<String, u64>, rule: &Rule) -> Vec<Item> {
@@ -167,6 +186,12 @@ fn pkg_items(names: Vec<String>, sizes: HashMap<String, u64>, rule: &Rule) -> Ve
         Item { risk: risk::risk(&Features { regen: rule.regen, sens: 0.05, in_use: false, age_days: 60.0, bytes: b }),
                target: Target::Pkg(n.clone()), name: n, bytes: b, files: 1, age_days: 60.0 }
     }).collect()
+}
+
+/// Index of the highest version, comparing runs of digits as numbers.
+pub fn newest(names: &[String]) -> Option<usize> {
+    let key = |s: &str| s.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    (0..names.len()).max_by_key(|i| key(&names[*i]))
 }
 
 fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
@@ -183,7 +208,10 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
             single(Target::Journal, "systemd journal", total.saturating_sub(200 * 1024 * 1024))
         }
         Source::Docker => {
-            let Some(o) = run_cmd("docker", &["system", "df", "--format", "{{.Reclaimable}}"]) else { return vec![] };
+            // the same two things the helper prunes
+            let Some(mut o) = run_cmd("docker", &["images", "--filter", "dangling=true", "--format", "{{.Size}}"]) else { return vec![] };
+            let df = run_cmd("docker", &["system", "df", "--format", "{{.Type}}\t{{.Reclaimable}}"]).unwrap_or_default();
+            if let Some(b) = df.lines().find_map(|l| l.strip_prefix("Build Cache\t")) { o += b; }
             let tot: u64 = o.lines().filter_map(|l| l.split_whitespace().next()).map(|t| {
                 let t = t.to_ascii_lowercase();
                 let sp = t.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(t.len());
@@ -191,7 +219,7 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
                 let m = match &t[sp..] { "kb" => 1e3, "mb" => 1e6, "gb" => 1e9, "tb" => 1e12, _ => 1.0 };
                 (n * m) as u64
             }).sum();
-            single(Target::Docker, "Unused Docker resources", tot)
+            single(Target::Docker, "Dangling images and build cache", tot)
         }
         Source::FlatpakUnused => {
             let Some(o) = run_cmd("flatpak", &["uninstall", "--unused", "--assumeno"]) else { return vec![] };
@@ -257,10 +285,14 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
             let mut names = vec![]; let mut sizes = HashMap::new();
             for l in o.lines() {
                 let t: Vec<&str> = l.split('\t').collect();
-                if t.len() == 3 && t[0].ends_with("installed") && !t[0].contains("not-installed") && !cur.is_empty() && !t[1].contains(&cur) {
+                if t.len() == 3 && t[0].ends_with("installed") && !t[0].contains("not-installed") {
                     names.push(t[1].to_string()); sizes.insert(t[1].to_string(), t[2].trim().parse::<u64>().unwrap_or(0) * 1024);
                 }
             }
+            // After an update the newest kernel is installed but not running yet. It must stay too.
+            if let Some(i) = newest(&names) { names.remove(i); }
+            if cur.is_empty() { return vec![]; }
+            names.retain(|n| !n.contains(&cur));
             pkg_items(names, sizes, rule)
         }
         Source::BuildArtifacts => {
@@ -283,11 +315,15 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
 }
 
 fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, now: i64) -> Option<Finding> {
-    let in_use = rule.procs.iter().any(|p| running.contains(*p));
+    let in_use = rule.procs.iter().any(|p| running.contains(&p.to_lowercase()));
     let (mut items, roots, guard) = match &rule.src {
         Source::Children { roots, filter, own_only, depth, exclude } => {
             let mut cands = vec![];
             for r in roots { collect(r, *depth, filter, *own_only, exclude, &mut cands); }
+            if roots.iter().any(|r| r == Path::new("/tmp") || r == Path::new("/var/tmp")) {
+                let open = open_temp_paths();
+                cands.retain(|c| !open.iter().any(|o| o.starts_with(c)));
+            }
             let items: Vec<Item> = cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect();
             (items, roots.clone(), if *depth > 1 { GuardMode::Under } else { GuardMode::Child })
         }
@@ -304,12 +340,14 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, n
         regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use })
 }
 
-pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> {
+pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> { scan_at(rules, d, o, pr, crate::fmt::now()) }
+
+/// `scan`, with the clock as a parameter so tests can age files.
+pub fn scan_at(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress, now: i64) -> Vec<Finding> {
     pr.total.store(rules.len(), Ordering::Relaxed);
     pr.done.store(0, Ordering::Relaxed);
     pr.bytes.store(0, Ordering::Relaxed);
     let running = running_procs();
-    let now = crate::fmt::now();
     let mut v: Vec<Finding> = rules.par_iter().filter_map(|r| {
         if pr.cancel.load(Ordering::Relaxed) { return None; }
         let f = scan_rule(r, d, o, &running, now);

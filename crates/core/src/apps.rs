@@ -69,17 +69,21 @@ pub fn list(d: &Distro) -> Vec<App> {
 
 /// Leftover config/cache/data directories that belong to an app.
 pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
+    // Only exact names count. A near match ("code" and "codex") would throw away another app's data.
+    const SHARED: &[&str] = &["applications", "autostart", "dconf", "docnux", "cleanmylinux", "environment.d", "flatpak", "fonts",
+        "icons", "keyrings", "mime", "sounds", "systemd", "themes", "trash"];
     let norm = |s: &str| s.to_lowercase().replace(['-', '_', ' '], "");
-    let key = norm(a.name.trim_end_matches("-bin").trim_end_matches("-git"));
+    let mut base = a.name.as_str();
+    for suffix in ["-bin", "-git", "-stable"] { base = base.strip_suffix(suffix).unwrap_or(base); }
+    let key = norm(base);
     let mut out = vec![];
     let bases = [paths::config(), paths::cache(), paths::data(), paths::home().join(".local/state"), paths::home().join(".var/app")];
     for b in bases {
         let Ok(rd) = std::fs::read_dir(&b) else { continue };
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
-            let nn = norm(&n);
-            let hit = nn == key || (a.kind == Kind::Flatpak && n == a.id) || (key.len() >= 4 && nn.len() >= 4 && (nn.starts_with(&key) || key.starts_with(&nn)) && nn.len().abs_diff(key.len()) <= 3);
-            if hit && !["docnux", "cleanmylinux"].contains(&n.as_str()) { let p = e.path(); let s = walk::usage(&p).bytes; out.push((p, s)); }
+            let hit = norm(&n) == key || (a.kind == Kind::Flatpak && n == a.id);
+            if hit && !SHARED.contains(&n.to_lowercase().as_str()) { let p = e.path(); let s = walk::usage(&p).bytes; out.push((p, s)); }
         }
     }
     out

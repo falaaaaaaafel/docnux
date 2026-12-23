@@ -1,5 +1,7 @@
 # Packaging
 
+To publish a release, set the version in `Cargo.toml`, the files below and `CHANGELOG.md`, then push a tag such as `v1.0.0`. GitHub Actions runs `packaging/release.sh` and publishes the archive, the `.deb` and their checksums.
+
 Run from this directory's repo root unless noted. Only native packages (deb/rpm/Arch) ship the polkit helper, so only they can clean system areas; AppImage and Flatpak clean user areas only.
 
 - Arch: `cd packaging/arch && makepkg -f`

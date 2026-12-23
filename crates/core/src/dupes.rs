@@ -18,6 +18,9 @@ impl Group { pub fn wasted(&self) -> u64 { self.size * (self.files.len() as u64 
 #[derive(Default)]
 pub struct Progress { pub scanned: AtomicU64, pub phase: AtomicU64, pub cancel: AtomicBool }
 
+/// Still a regular file of the size it had during the scan.
+pub fn intact(p: &Path, size: u64) -> bool { std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file() && m.len() == size) }
+
 fn hash_head(p: &Path, n: usize) -> Option<[u8; 32]> {
     let mut f = File::open(p).ok()?;
     let mut buf = vec![0u8; n];

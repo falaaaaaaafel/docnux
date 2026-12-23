@@ -1,11 +1,16 @@
 use std::path::PathBuf;
 
 pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/root"))
+    match std::env::var_os("HOME").map(PathBuf::from) {
+        Some(h) if h.is_absolute() => h,
+        _ => PathBuf::from("/root"),
+    }
 }
+/// An XDG variable that is relative, or that points at the home directory itself or above it, is ignored:
+/// treating a whole home directory as "the cache" would offer all of it for deletion.
 fn xdg(var: &str, fallback: &str) -> PathBuf {
     match std::env::var_os(var) {
-        Some(v) if !v.is_empty() && PathBuf::from(&v).is_absolute() => PathBuf::from(v),
+        Some(v) if PathBuf::from(&v).is_absolute() && !home().starts_with(&v) => PathBuf::from(v),
         _ => home().join(fallback),
     }
 }
@@ -14,6 +19,14 @@ pub fn data() -> PathBuf { xdg("XDG_DATA_HOME", ".local/share") }
 pub fn config() -> PathBuf { xdg("XDG_CONFIG_HOME", ".config") }
 pub fn app_data() -> PathBuf { data().join("docnux") }
 pub fn app_config() -> PathBuf { config().join("docnux") }
+
+/// Write a file so that a crash or a full disk leaves the previous version intact.
+pub fn write_atomic(p: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    let tmp = p.with_extension("tmp");
+    let r = std::fs::write(&tmp, data).and_then(|_| std::fs::rename(&tmp, p));
+    if r.is_err() { let _ = std::fs::remove_file(&tmp); }
+    r
+}
 
 /// Docnux used to be called CleanMyLinux. Carry settings, history and (most importantly) quarantined
 /// files over to the new location. Never overwrites: if the new directory exists, the old one is left alone.

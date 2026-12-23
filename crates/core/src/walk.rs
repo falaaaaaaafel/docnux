@@ -14,7 +14,10 @@ impl Usage {
         Usage { bytes: a.bytes + b.bytes, files: a.files + b.files, newest: a.newest.max(b.newest), oldest: a.oldest.min(b.oldest) }
     }
     pub fn leaf(md: &Metadata) -> Usage {
-        Usage { bytes: md.blocks() * 512, files: 1, newest: md.mtime(), oldest: md.mtime() }
+        // A file unpacked or downloaded today can carry a modification time from years ago. The change
+        // time cannot be set by hand, so the later of the two tells when the file really arrived.
+        let t = md.mtime().max(md.ctime());
+        Usage { bytes: md.blocks() * 512, files: 1, newest: t, oldest: t }
     }
     /// Days since the newest modification (0 for empty).
     pub fn age_days(&self, now: i64) -> f32 {

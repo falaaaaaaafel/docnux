@@ -82,11 +82,11 @@ export component SmartPage inherits Page {
                         HorizontalLayout { padding-left: 12px; padding-right: 13px; spacing: 7px; cross-axis-alignment: center;
                             Rectangle { width: 8px; height: 8px; border-radius: 4px; background: AppState.scan-state == 1 || AppState.scan-state == 3 ? #ffd166 : root.results ? #5ef0b0 : #ffffff; opacity: AppState.scan-state == 1 || AppState.scan-state == 3 ? 0.4 + 0.6 * Fx.wave(Theme.s, 1, 0.5) : 1; }
                             Text { font-size: 13px; font-weight: 500; color: white;
-                                text: AppState.scan-state == 0 ? @tr("Not scanned yet") : AppState.scan-state == 1 ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.flash != "" ? @tr("Freed {} just now", AppState.flash) : @tr("Can be freed"); }
+                                text: AppState.scan-state == 0 ? @tr("Not scanned yet") : AppState.scan-state == 1 ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.flash != "" ? @tr("Freed {} just now", AppState.flash) : AppState.tidy ? @tr("Scan finished") : @tr("Can be freed"); }
                         } }
                 }
                 Text { font-size: AppState.scan-state == 0 ? (root.wide ? 32px : 25px) : (root.wide ? 54px : 40px); height: AppState.scan-state == 0 ? (root.wide ? 92px : 76px) : (root.wide ? 72px : 60px); font-weight: 600; color: white; vertical-alignment: center; wrap: AppState.scan-state == 0 ? word-wrap : no-wrap; overflow: elide; letter-spacing: -0.8px; line-height-factor: 1.08;
-                    text: AppState.scan-state == 0 ? @tr("See what is taking up space") : root.results && AppState.tidy ? @tr("All clean") : AppState.found-text; }
+                    text: AppState.scan-state == 0 ? @tr("See what is taking up space") : root.results && AppState.tidy ? (AppState.to-review ? @tr("Looking good") : @tr("All clean")) : AppState.found-text; }
                 Text { font-size: 14px; color: Theme.on-hue-2; wrap: word-wrap; line-height-factor: 1.2;
                     text: AppState.scan-state == 0 ? @tr("The scan only reads. You decide what gets removed.") : AppState.scan-state == 1 ? @tr("Reading caches, logs, packages and build folders. Nothing is deleted.")
                         : AppState.selected-count == 0 ? @tr("Nothing is selected. Open a category below to choose.") : @tr("{n} category is selected for you ({}). Risky items stay untouched." | "{n} categories are selected for you ({}). Risky items stay untouched." % AppState.selected-count, AppState.selected-text); }

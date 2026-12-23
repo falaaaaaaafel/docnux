@@ -236,6 +236,12 @@ msgid "See what is taking up space"
 msgstr "Lihat apa yang memenuhi disk"
 
 #: ui/pages.slint
+msgid "Looking good"
+msgstr "Sudah bagus"
+
+msgid "Scan finished"
+msgstr "Pemindaian selesai"
+
 msgid "All clean"
 msgstr "Sudah bersih"
 

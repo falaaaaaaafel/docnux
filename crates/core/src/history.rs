@@ -18,7 +18,7 @@ impl Hist {
     pub fn load() -> Hist { std::fs::read_to_string(file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
     pub fn save(&self) {
         let _ = std::fs::create_dir_all(paths::app_data());
-        if let Ok(s) = serde_json::to_string(self) { let _ = std::fs::write(file(), s); }
+        if let Ok(s) = serde_json::to_string(self) { let _ = paths::write_atomic(&file(), s.as_bytes()); }
     }
     /// Record at most one sample per 30 minutes (unless usage moved >0.5%).
     pub fn record_disk(&mut self, used: u64, total: u64) {

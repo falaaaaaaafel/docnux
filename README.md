@@ -6,6 +6,7 @@
 **See what is filling your Linux disk, and clean it without breaking anything.**
 
 [![CI](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml/badge.svg)](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/falaaaaaaafel/docnux?color=45d6a0)](https://github.com/falaaaaaaafel/docnux/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-45d6a0)](LICENSE)
 
 <picture>
@@ -21,7 +22,7 @@ Docnux is a desktop cleaner written in Rust with a [Slint](https://slint.dev) in
 | | |
 |---|---|
 | **Smart Care** | One scan, one number, one button. Safe items are already selected. |
-| **System Junk** | App, Flatpak, Snap and GPU caches, logs, crash dumps, trash, package caches, orphaned packages, Docker, and stale `node_modules`, `target` and `.venv` folders |
+| **System Junk** | App, Flatpak, Snap and GPU caches, logs, crash dumps, trash, package caches, orphaned packages, unused Docker images, and stale `node_modules`, `target` and `.venv` folders |
 | **Privacy** | Browser caches, recent files, shell history |
 | **Malware** | Scans your home folder with ClamAV |
 | **Space Lens** | Your folders as bubbles, sized by the space they take. Click one to burst it open. |
@@ -46,13 +47,21 @@ Change them under **Settings → Appearance**. You can also turn animations and 
 
 ## Install
 
-You need a [Rust toolchain](https://rustup.rs).
+**Any distribution** (64-bit PC, from about 2022 on):
+
+```sh
+curl -fLO https://github.com/falaaaaaaafel/docnux/releases/download/v1.0.0/docnux-1.0.0-x86_64-linux.tar.gz && tar xf docnux-1.0.0-x86_64-linux.tar.gz && sudo ./docnux-1.0.0-x86_64-linux/install.sh
+```
+
+**Debian and Ubuntu:** download the `.deb` from the [latest release](https://github.com/falaaaaaaafel/docnux/releases/latest) and run `sudo apt install ./docnux_*.deb`.
+
+**From source**, with a [Rust toolchain](https://rustup.rs):
 
 ```sh
 git clone https://github.com/falaaaaaaafel/docnux && cd docnux && cargo build --release && sudo ./install.sh
 ```
 
-This installs to `/usr/local`. For `/usr`, run `sudo ./install.sh /usr`. Recipes for Arch, Debian, RPM, AppImage and Flatpak are in [`packaging/`](packaging/README.md).
+The installer uses `/usr/local`. To remove Docnux, run it again as `sudo ./install.sh --uninstall`. Recipes for Arch, RPM, AppImage and Flatpak are in [`packaging/`](packaging/README.md).
 
 Docnux runs on X11 and Wayland. If it does not open on a machine without a working GPU driver, start it with `SLINT_BACKEND=winit-software docnux`.
 
@@ -75,10 +84,11 @@ Run `docnux --help` for the rest.
 ## How it stays safe
 
 1. **Every path is checked before it is touched.** It must be absolute, resolve inside a known cleanup root, and not be a protected folder. `~/.ssh` and `~/.gnupg` are never touched.
-2. **Anything that might matter goes to Quarantine first**, where you can restore it. It is deleted for good after 7 days by default. Safe caches that rebuild themselves are deleted directly.
-3. **The app runs as your user, not as root.** System folders go through a small helper, authorised by polkit, that accepts only a fixed list of folders and commands and never uses a shell.
-4. **Apps in use raise the risk.** The cache of a running browser is not preselected.
-5. **Dry run** in Settings shows the outcome without deleting anything.
+2. **Anything that might matter goes to Quarantine first**, where you can restore it. It is deleted for good after 7 days by default. Safe caches that rebuild themselves are deleted directly. Restoring never overwrites a newer file.
+3. **The app runs as your user, not as root.** System folders go through a small helper, authorised by polkit, that accepts only a fixed list of folders and commands and never uses a shell. It refuses to uninstall a package when others would go with it.
+4. **Mounted folders are left alone**, so a network share or phone is never emptied.
+5. **Apps in use raise the risk.** The cache of a running browser is not preselected.
+6. **Dry run** in Settings shows the outcome without deleting anything.
 
 Deleting files always carries some risk. Look at the list before you clean, and keep backups.
 

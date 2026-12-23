@@ -3,7 +3,7 @@
 	dh $@
 
 override_dh_auto_build:
-	cargo build --release --locked
+	test -n "$$DOCNUX_PREBUILT" || cargo build --release --locked
 
 override_dh_auto_test:
 

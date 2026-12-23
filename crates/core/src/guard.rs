@@ -12,7 +12,11 @@ fn plain(p: &Path) -> bool {
 
 pub fn protected(p: &Path) -> bool {
     let home = crate::paths::home();
-    if p == home { return true; }
+    // the home directory, anything that contains it, and anything that contains our own data
+    if home.starts_with(p) || crate::paths::app_data().starts_with(p) || crate::paths::app_config().starts_with(p) { return true; }
+    for sub in [".config", ".local", ".local/share", ".local/state", ".cache", ".mozilla", ".thunderbird"] {
+        if p == home.join(sub) { return true; }
+    }
     for sub in [".ssh", ".gnupg", ".password-store", ".local/share/keyrings"] {
         if p.starts_with(home.join(sub)) { return true; }
     }
@@ -60,10 +64,33 @@ pub fn validate_artifact(path: &Path, base: &Path) -> Result<(), String> {
 
 pub fn system_roots() -> Vec<PathBuf> { crate::proto::SYSTEM_ROOTS.iter().map(PathBuf::from).collect() }
 
-/// Remove a path without following symlinks. Returns bytes freed (best effort).
+/// Refuse a path that is a mount point or has one below it: deleting it would empty the mounted
+/// filesystem (an sshfs share, a bind mount, a phone) instead of freeing space here.
+pub fn no_mounts(path: &Path) -> Result<(), String> {
+    let real = match (path.parent().map(fs::canonicalize), path.file_name()) { (Some(Ok(p)), Some(n)) => p.join(n), _ => path.to_path_buf() };
+    let table = fs::read("/proc/self/mountinfo").map_err(|e| format!("mount table: {e}"))?;
+    for m in table.split(|b| *b == b'\n').filter_map(|l| l.split(|b| *b == b' ').nth(4)) {
+        if Path::new(&unescape(m)).starts_with(&real) { return Err("contains a mounted filesystem".into()); }
+    }
+    Ok(())
+}
+
+/// mountinfo writes space, tab, newline and backslash as a backslash and three octal digits.
+fn unescape(b: &[u8]) -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt;
+    let (mut out, mut i) = (vec![], 0);
+    while i < b.len() {
+        let code = if b[i] == b'\\' { b.get(i + 1..i + 4).and_then(|d| std::str::from_utf8(d).ok()).and_then(|d| u8::from_str_radix(d, 8).ok()) } else { None };
+        match code { Some(c) => { out.push(c); i += 4; } None => { out.push(b[i]); i += 1; } }
+    }
+    std::ffi::OsString::from_vec(out)
+}
+
+/// Remove a path without following symlinks.
 pub fn remove(path: &Path) -> std::io::Result<()> {
     let md = fs::symlink_metadata(path)?;
     if md.is_dir() {
+        no_mounts(path).map_err(std::io::Error::other)?;
         // make sure read-only dirs do not block removal
         fn fix(p: &Path) {
             use std::os::unix::fs::PermissionsExt;
@@ -73,7 +100,9 @@ pub fn remove(path: &Path) -> std::io::Result<()> {
                 }
             }
         }
-        if fs::remove_dir_all(path).is_err() {
+        if let Err(e) = fs::remove_dir_all(path) {
+            // permissions never stop root, and chmod follows symlinks, so the helper must not try this
+            if crate::paths::uid() == 0 { return Err(e); }
             use std::os::unix::fs::PermissionsExt;
             let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
             fix(path);

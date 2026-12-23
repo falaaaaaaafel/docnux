@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.0
+
+The first stable release. Everything that deletes was reviewed, and each problem found now has a fix and, where possible, a test.
+
+**Safer**
+- Two cleanups in the same second could overwrite each other's files in Quarantine. Each now has its own folder, and an interrupted cleanup can still be restored.
+- Restoring works for files that came from another disk, keeps permissions and dates, and never overwrites a newer file
+- A folder with something mounted inside it (a network share, a phone) is left alone instead of emptied
+- Uninstalling on Debian, Ubuntu, Fedora and openSUSE stops if other packages would be removed too
+- App leftovers are matched by exact name, so removing `code` no longer takes the data of `codex`
+- Docker cleanup removes only dangling images and build cache, never stopped containers
+- The newest kernel is kept even when an older one is running
+- Files count as old only if they also arrived long ago. Something unpacked today with an old date is not stale.
+- `/tmp` is cleaned after 10 days and `/var/tmp` after 30, and files a program has open are skipped
+- Python environments, the Maven repository and recent-file lists go to Quarantine and are no longer preselected
+- Before duplicates are removed, Docnux checks that the copy you keep is still there
+
+**Fixed**
+- "Other user caches" never found anything. It now lists forgotten folders in `~/.cache`, not preselected.
+- Quarantine is readable only by you
+
+**New**
+- Ready-made downloads: an archive with an installer for any 64-bit PC distribution, and a `.deb`
+- `sudo ./install.sh --uninstall`
+
+**Known limits**
+- Not yet tried on a wide range of graphics cards. If the window does not open, start Docnux with `SLINT_BACKEND=winit-software docnux`.
+- The AppImage and Flatpak recipes cannot clean system folders, so no such files are published
+
 ## 0.3.1
 
 - A simpler icon: the green tile is the penguin, and only its face is drawn on it

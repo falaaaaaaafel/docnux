@@ -42,9 +42,10 @@ pub fn run(args: &[String]) -> bool {
     if do_clean {
         let sel: Vec<&scan::Finding> = f.iter().filter(|x| only.as_ref().map_or(true, |o| o.contains(&x.id))).filter(|x| !x.in_use && x.risk <= cfg.risk_auto && (!user_only || x.scope == catalog::Scope::User)).collect();
         let sum: u64 = sel.iter().map(|x| x.bytes).sum();
-        println!("Cleaning {} safe items ({}){}", sel.len(), fmt::bytes(sum), if cfg.dry_run { " [dry-run]" } else { "" });
-        let rep = clean::clean(&sel, &cfg, &d, "CLI", &|_| {});
-        println!("Freed: {} from {} items", fmt::bytes(rep.freed), rep.removed);
+        println!("Cleaning {} categories ({}){}", sel.len(), fmt::bytes(sum), if cfg.dry_run { " [dry-run]" } else { "" });
+        let rep = clean::clean(&sel, &cfg, &d, "Command line", &|_| {});
+        println!("Removed: {} in {} items", fmt::bytes(rep.freed), rep.removed);
+        if rep.quarantined > 0 { println!("{} of it is in Quarantine. Restore it from the app.", fmt::bytes(rep.quarantined)); }
         for e in rep.errors.iter().take(10) { eprintln!("  ! {e}"); }
     }
     true

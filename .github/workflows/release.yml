@@ -1,0 +1,47 @@
+name: Release
+# Pushing a tag such as v1.0.0 builds the files and publishes the release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # build only, to try the packaging
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04 # old glibc, so the programs also run on older distributions
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates curl debhelper git libfontconfig1-dev pkg-config
+      - uses: actions/checkout@v4
+      - name: Tag matches the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo test --workspace --locked
+      - run: packaging/release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: |
+          cd dist && sha256sum -c SHA256SUMS && cd ..
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Docnux ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*

@@ -10,7 +10,7 @@ Package: docnux
 Architecture: any
 Replaces: cleanmylinux
 Conflicts: cleanmylinux
-Depends: ${shlibs:Depends}, ${misc:Depends}, polkitd | policykit-1
+Depends: ${shlibs:Depends}, ${misc:Depends}, polkitd | policykit-1, libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, libxcursor1, libxi6, libegl1
 Description: Smart Linux cleaner
  Cleans junk, finds duplicates, protects privacy and monitors the system.
  System-area cleanup runs through a polkit-authorised helper.

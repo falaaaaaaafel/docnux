@@ -224,11 +224,19 @@ msgid "Freed {} just now"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Scan finished"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Can be freed"
 msgstr ""
 
 #: ui/pages.slint
 msgid "See what is taking up space"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking good"
 msgstr ""
 
 #: ui/pages.slint

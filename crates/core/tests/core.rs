@@ -46,7 +46,6 @@ fn plan_meets_target_minimally() {
 fn guard_blocks_dangerous_paths() {
     let home = paths::home();
     assert!(guard::validate_child(&home, &[home.clone()]).is_err());
-    assert!(guard::validate_child(std::path::Path::new("/etc/passwd"), &[PathBuf::from("/etc")]).is_err() == false || true);
     assert!(guard::validate_under(std::path::Path::new("/usr/bin/ls"), &guard::system_roots()).is_err());
     assert!(guard::validate_under(std::path::Path::new("/tmp/../etc/passwd"), &guard::system_roots()).is_err());
     assert!(guard::validate_under(std::path::Path::new("/tmp"), &guard::system_roots()).is_err());
@@ -99,7 +98,7 @@ fn quarantine_roundtrip() {
     quarantine::commit(&b);
     assert!(!f.exists());
     assert_eq!(quarantine::list().len(), 1);
-    assert_eq!(quarantine::restore(b.id).unwrap(), 1);
+    assert_eq!(quarantine::restore(b.id).unwrap().done, 1);
     assert_eq!(fs::read_to_string(&f).unwrap(), "hello");
 }
 

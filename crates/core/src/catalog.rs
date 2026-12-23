@@ -106,10 +106,10 @@ pub fn build(d: &Distro) -> Vec<Rule> {
         .roots(vec![h.clone()]).filter(Filter::Names(&[".xsession-errors", ".xsession-errors.old", ".wayland-errors"])));
     r.push(rule("xorglog", "User Xorg logs", "Per-user X server logs.", Logs, User, 0.9, 0.0)
         .roots(vec![dt.join("xorg")]).age(2.0));
-    r.push(rule("tmp", "Temporary files (/tmp)", "Your files untouched for >2 days.", Temp, User, 0.85, 0.10)
-        .roots(vec![p("/tmp")]).own().age(2.0));
-    r.push(rule("vartmp", "Temporary files (/var/tmp)", "System temp files untouched for >10 days.", Temp, System, 0.8, 0.10)
-        .roots(vec![p("/var/tmp")]).age(10.0));
+    r.push(rule("tmp", "Temporary files (/tmp)", "Your files untouched for >10 days and not open anywhere.", Temp, User, 0.85, 0.10)
+        .roots(vec![p("/tmp")]).own().age(10.0));
+    r.push(rule("vartmp", "Temporary files (/var/tmp)", "System temp files untouched for >30 days.", Temp, System, 0.8, 0.10)
+        .roots(vec![p("/var/tmp")]).age(30.0));
     r.push(rule("varlog", "Old system logs", "Rotated logs (.gz, .1, .old) in /var/log.", Logs, System, 0.9, 0.05)
         .roots(vec![p("/var/log")]).filter(Filter::Rotated).depth(3).age(1.0));
     if d.journald {
@@ -136,7 +136,7 @@ pub fn build(d: &Distro) -> Vec<Rule> {
     r.push(rule("orphans", "Orphaned packages", "Dependencies that are no longer needed.", Packages, System, 0.35, 0.05).special(Source::Orphans));
     r.push(rule("oldkernels", "Old kernels", "Old kernel images other than the running one.", Packages, System, 0.3, 0.05).special(Source::OldKernels));
     if d.flatpak {
-        r.push(rule("flatpak-unused", "Unused Flatpak runtimes", "Runtimes no app depends on.", Packages, User, 0.6, 0.0).special(Source::FlatpakUnused));
+        r.push(rule("flatpak-unused", "Unused Flatpak runtimes", "Runtimes no app depends on.", Packages, System, 0.6, 0.0).special(Source::FlatpakUnused));
     }
     if d.snap {
         r.push(rule("snap-old", "Old Snap revisions", "Disabled snap revisions.", Packages, System, 0.6, 0.0).special(Source::SnapOld));
@@ -152,11 +152,12 @@ pub fn build(d: &Distro) -> Vec<Rule> {
         .roots(["Code", "Slack", "discord", "Cursor", "VSCodium", "obsidian", "Signal", "Spotify", "Element"].iter()
             .flat_map(|n| ["Cache", "CachedData", "Code Cache", "GPUCache", "DawnCache"].iter().map(move |k| (n, k)))
             .map(|(n, k)| cf.join(n).join(k)).collect())
-        .procs(&["code", "slack", "discord", "cursor", "spotify", "signal-desktop", "obsidian", "electron"]));
+        .procs(&["code", "codium", "slack", "discord", "cursor", "spotify", "signal-desktop", "element-desktop", "obsidian", "electron"]));
     r.push(rule("ms-cache", "Mesa/GPU shader cache", "Shader caches rebuilt by the driver.", Cache, User, 0.9, 0.0)
         .roots(vec![c.join("mesa_shader_cache"), c.join("nvidia"), c.join("radv_builtin_shaders"), c.join("AMD")])
         .age(7.0));
-    let generic = rule("user-cache", "Other user caches", "Contents of ~/.cache not covered by other rules.", Cache, User, 0.85, 0.02)
+    // unknown apps put unknown things here, so it is never pre-selected and goes through Quarantine
+    let generic = rule("user-cache", "Other user caches", "Contents of ~/.cache not covered by other rules, untouched for >7 days.", Cache, User, 0.6, 0.3)
         .roots(vec![c.clone()]).age(7.0);
     // (exclusion list filled below)
 
@@ -169,8 +170,11 @@ pub fn build(d: &Distro) -> Vec<Rule> {
         .roots(vec![c.join("pip"), c.join("pypoetry"), c.join("uv"), c.join("pre-commit")]).age(14.0));
     r.push(rule("go", "Go cache", "Go build cache & modules.", Dev, User, 0.85, 0.0)
         .roots(vec![c.join("go-build"), h.join("go/pkg/mod/cache")]).age(14.0));
-    r.push(rule("jvm", "Gradle/Maven cache", "JVM build cache.", Dev, User, 0.7, 0.0)
-        .roots(vec![h.join(".gradle/caches"), h.join(".gradle/daemon"), h.join(".m2/repository"), h.join(".ivy2/cache")]).age(30.0));
+    r.push(rule("jvm", "Gradle/Ivy cache", "JVM build cache.", Dev, User, 0.7, 0.0)
+        .roots(vec![h.join(".gradle/caches"), h.join(".gradle/daemon"), h.join(".ivy2/cache")]).age(30.0));
+    // may hold artifacts installed locally with `mvn install`, which no server can give back
+    r.push(rule("maven", "Maven repository", "Downloaded and locally installed artifacts.", Dev, User, 0.5, 0.2)
+        .roots(vec![h.join(".m2/repository")]).age(30.0));
     r.push(rule("jetbrains", "JetBrains cache", "IDE indexes & caches.", Dev, User, 0.85, 0.0)
         .roots(vec![c.join("JetBrains"), c.join("Google")]).age(7.0).procs(&["idea", "pycharm", "clion", "webstorm", "rustrover", "goland"]));
     r.push(rule("ccache", "ccache / sccache", "C/C++/Rust compilation cache.", Dev, User, 0.9, 0.0)
@@ -178,7 +182,7 @@ pub fn build(d: &Distro) -> Vec<Rule> {
     r.push(rule("artifacts", "Stale build artifacts", "node_modules, target, .venv from projects untouched for a long time.", Dev, User, 0.75, 0.0)
         .special(Source::BuildArtifacts));
     if d.docker {
-        r.push(rule("docker", "Docker (dangling)", "Unused images, containers & volumes.", Containers, System, 0.6, 0.1).special(Source::Docker));
+        r.push(rule("docker", "Docker (dangling)", "Dangling images and build cache. Containers and volumes are never touched.", Containers, System, 0.6, 0.1).special(Source::Docker));
     }
     r.push(rule("podman", "Podman/Buildah cache", "Temporary rootless container layers.", Containers, User, 0.8, 0.0)
         .roots(vec![c.join("containers"), c.join("buildah")]).age(14.0));
@@ -198,9 +202,9 @@ pub fn build(d: &Distro) -> Vec<Rule> {
         .roots(subdirs(c.join("mozilla/firefox"), "cache2")).procs(&["firefox", "firefox-bin", "Isolated Web Co"]));
     r.push(rule("b-librewolf", "LibreWolf/Zen cache", "cache2 of Firefox-based browsers.", Browsers, User, 0.92, 0.12)
         .roots([subdirs(c.join("librewolf"), "cache2"), subdirs(c.join("zen"), "cache2")].concat()).procs(&["librewolf", "zen"]));
-    r.push(rule("recent", "Recent files list", "History of recently opened documents.", Privacy, User, 0.9, 0.55)
+    r.push(rule("recent", "Recent files list", "History of recently opened documents.", Privacy, User, 0.6, 0.55)
         .roots(vec![dt.clone()]).filter(Filter::Names(&["recently-used.xbel"])));
-    r.push(rule("recent-kde", "KDE recent documents", "KDE document history.", Privacy, User, 0.9, 0.55)
+    r.push(rule("recent-kde", "KDE recent documents", "KDE document history.", Privacy, User, 0.6, 0.55)
         .roots(vec![dt.join("RecentDocuments")]));
     r.push(rule("shellhist", "Shell & REPL history", "bash/zsh/python/less/psql history. Cannot be regenerated.", Privacy, User, 0.05, 0.90)
         .roots(vec![h.clone()]).filter(Filter::Names(&[".bash_history", ".zsh_history", ".python_history", ".lesshst", ".viminfo",
@@ -210,7 +214,7 @@ pub fn build(d: &Distro) -> Vec<Rule> {
 
     // generic cache last, excluding everything claimed by other rules
     let mut claimed: Vec<PathBuf> = vec![];
-    for x in &r { if let Source::Children { roots, .. } = &x.src { claimed.extend(roots.iter().cloned()); } }
+    for x in &r { if let Source::Children { roots, .. } = &x.src { claimed.extend(roots.iter().filter(|p| p.starts_with(&c) && **p != c).cloned()); } }
     let mut generic = generic;
     if let Source::Children { exclude, .. } = &mut generic.src { *exclude = claimed; }
     r.push(generic);

@@ -252,6 +252,8 @@ fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     st.sp[3].t = rec as f32; st.sp[8].t = score as f32 / 100.0;
     for g in 0..4 { st.sp[4 + g].t = st.findings.iter().filter(|f| f.cat.group() as usize == g).map(|f| f.bytes).sum::<u64>() as f32; }
     a.set_tidy(rec < 50 * 1024 * 1024);
+    // little is safe to remove without looking, but there is more that the user should look at
+    a.set_to_review(st.findings.iter().map(|f| f.bytes).sum::<u64>() >= 50 * 1024 * 1024);
     a.set_flash(ss(st.flash.take().unwrap_or_default()));
     a.set_target(0.0);
     refresh(ui, st);
@@ -576,7 +578,7 @@ fn uninstall(ui: &MainWindow, st: &mut State, ai: usize) {
                 apps::Kind::Pkg => proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names: vec![app.id.clone()] }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) }),
             } };
             let mut extra = 0u64;
-            if res.is_ok() && left { let l = apps::leftovers(&app); extra = l.iter().map(|x| x.1).sum(); let _ = clean::trash_files(&l, &cfg, "App leftovers"); }
+            if res.is_ok() && left { extra = clean::trash_files(&apps::leftovers(&app), &cfg, "App leftovers").quarantined; }
             let d2 = d.clone();
             post(move |ui, st| {
                 let _ = d2;
@@ -682,7 +684,11 @@ fn wire(ui: &MainWindow) {
         dup_totals(ui, st);
     }); });
     a.on_dupes_clean(|| { ctx(|ui, st| {
-        let list: Vec<(PathBuf, u64)> = st.dup_rows.iter().enumerate().filter(|(i, r)| st.dup_checked[*i] && r.1.is_some()).map(|(_, r)| r.1.clone().unwrap()).collect();
+        // files may have changed since the scan: a group is only touched while an unticked copy is still there
+        let safe: std::collections::HashSet<usize> = st.dup_rows.iter().enumerate().filter(|(i, _)| !st.dup_checked[*i])
+            .filter_map(|(_, r)| r.1.as_ref().filter(|(p, size)| dupes::intact(p, *size)).map(|_| r.0)).collect();
+        let list: Vec<(PathBuf, u64)> = st.dup_rows.iter().enumerate().filter(|(i, r)| st.dup_checked[*i] && safe.contains(&r.0)).filter_map(|(_, r)| r.1.clone()).filter(|(p, size)| dupes::intact(p, *size)).collect();
+        if list.is_empty() { toast(ui, st, "These files changed since the scan. Scan again first."); return; }
         let dry = st.cfg.dry_run;
         let _ = ui;
         run_trash(list, "Duplicates", st, move |ui, st, rep| {
@@ -929,7 +935,14 @@ fn wire(ui: &MainWindow) {
         });
     }); });
 
-    a.on_q_restore(|id| { ctx(|ui, st| { let n = quarantine::restore(id.parse().unwrap_or(0)).unwrap_or(0); toast(ui, st, &if n == 1 { "1 item restored".to_string() } else { format!("{n} items restored") }); load_q(ui, st); }); });
+    a.on_q_restore(|id| { ctx(|ui, st| { let msg = match quarantine::restore(id.parse().unwrap_or(0)) {
+            Ok(r) => {
+                let n = if r.done == 1 { "1 item restored".to_string() } else { format!("{} items restored", r.done) };
+                if r.kept == 0 { n } else { format!("{n}. {} stayed in Quarantine because the original place is taken or not writable", r.kept) }
+            }
+            Err(e) => format!("Failed: {e}"),
+        };
+        toast(ui, st, &msg); load_q(ui, st); }); });
     a.on_set_dark(|v| { ctx(|ui, st| { st.cfg.dark = v; st.cfg.save(); retheme(ui, st, |t| t.set_dark(v)); }); });
     a.on_set_accent(|i| { ctx(|ui, st| { let i = i.clamp(0, 5); st.cfg.accent = i as u8; st.cfg.save(); retheme(ui, st, |t| t.set_accent_id(i)); }); });
     a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); ambient(st); kick(ui, st); }); });

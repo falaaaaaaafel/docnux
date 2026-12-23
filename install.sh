@@ -1,11 +1,41 @@
 #!/bin/sh
-# Install Docnux. Usage: ./install.sh [PREFIX]   (default /usr/local; needs root)
+# Install Docnux from a release archive or a source checkout.
+#   sudo ./install.sh [PREFIX]               default /usr/local
+#   sudo ./install.sh --uninstall [PREFIX]
 set -eu
-PREFIX="${1:-/usr/local}"
 cd "$(dirname "$0")"
-[ -x target/release/docnux ] || cargo build --release
-install -Dm755 target/release/docnux "$PREFIX/bin/docnux"
-install -Dm755 target/release/docnux-helper "$PREFIX/libexec/docnux/docnux-helper"
+REMOVE=
+[ "${1:-}" = --uninstall ] && { REMOVE=1; shift; }
+PREFIX="${1:-/usr/local}"
+POLICY_DIR=/usr/share/polkit-1/actions
+case "$PREFIX" in /*) ;; *) echo "PREFIX must be an absolute path" >&2; exit 1 ;; esac
+[ "$(id -u)" = 0 ] || { echo "Please run this with sudo." >&2; exit 1; }
+
+# docnux, and cleanmylinux, its name before 0.2
+forget() {
+  rm -f "$PREFIX/bin/$1" "$PREFIX/libexec/$1/$1-helper" "$PREFIX/share/applications/$1.desktop" "$POLICY_DIR/org.$1.helper.policy" \
+    "$PREFIX/share/icons/hicolor/256x256/apps/$1.png" "$PREFIX/share/icons/hicolor/512x512/apps/$1.png" "$PREFIX/share/icons/hicolor/scalable/apps/$1.svg"
+  rmdir "$PREFIX/libexec/$1" 2>/dev/null || true
+}
+refresh() {
+  if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$PREFIX/share/icons/hicolor" 2>/dev/null || true; fi
+  if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true; fi
+}
+
+if [ -n "$REMOVE" ]; then
+  forget docnux; refresh
+  echo "Docnux was removed from $PREFIX. Your settings and quarantined files are still in ~/.config/docnux and ~/.local/share/docnux."
+  exit 0
+fi
+
+# a release archive has the programs next to this script, a checkout builds them
+BIN=.
+if [ ! -f docnux ]; then
+  BIN=target/release
+  [ -x $BIN/docnux ] && [ -x $BIN/docnux-helper ] || { echo "Run 'cargo build --release' first, as your normal user." >&2; exit 1; }
+fi
+install -Dm755 $BIN/docnux "$PREFIX/bin/docnux"
+install -Dm755 $BIN/docnux-helper "$PREFIX/libexec/docnux/docnux-helper"
 install -Dm644 packaging/docnux.desktop "$PREFIX/share/applications/docnux.desktop"
 install -Dm644 crates/app/assets/icon-256.png "$PREFIX/share/icons/hicolor/256x256/apps/docnux.png"
 install -Dm644 crates/app/assets/icon-512.png "$PREFIX/share/icons/hicolor/512x512/apps/docnux.png"
@@ -13,12 +43,7 @@ install -Dm644 crates/app/assets/icon.svg "$PREFIX/share/icons/hicolor/scalable/
 POLICY="$(mktemp)"
 trap 'rm -f "$POLICY"' EXIT
 sed "s|@HELPER@|$PREFIX/libexec/docnux/docnux-helper|" packaging/org.docnux.helper.policy.in > "$POLICY"
-install -Dm644 "$POLICY" /usr/share/polkit-1/actions/org.docnux.helper.policy
-
-# Docnux was called CleanMyLinux before 0.2. Remove the files its installer put under this prefix.
-rm -f "$PREFIX/bin/cleanmylinux" "$PREFIX/libexec/cleanmylinux/cleanmylinux-helper" \
-  "$PREFIX/share/applications/cleanmylinux.desktop" /usr/share/polkit-1/actions/org.cleanmylinux.helper.policy \
-  "$PREFIX/share/icons/hicolor/256x256/apps/cleanmylinux.png" "$PREFIX/share/icons/hicolor/512x512/apps/cleanmylinux.png" \
-  "$PREFIX/share/icons/hicolor/scalable/apps/cleanmylinux.svg"
-rmdir "$PREFIX/libexec/cleanmylinux" 2>/dev/null || true
+install -Dm644 "$POLICY" "$POLICY_DIR/org.docnux.helper.policy"
+forget cleanmylinux
+refresh
 echo "Installed to $PREFIX. Run: docnux"

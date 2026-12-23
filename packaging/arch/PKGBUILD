@@ -1,12 +1,12 @@
 # Build from a repo checkout: cd packaging/arch && makepkg -f
 pkgname=docnux
-pkgver=0.3.1
+pkgver=1.0.0
 pkgrel=1
 pkgdesc='Smart Linux cleaner: junk, duplicates, privacy, monitor'
 arch=(x86_64 aarch64)
 url='https://github.com/falaaaaaaafel/docnux'
 license=(MIT)
-depends=(polkit fontconfig libxkbcommon)
+depends=(polkit fontconfig libxkbcommon libxkbcommon-x11 libxcursor libxi libglvnd)
 makedepends=(cargo)
 replaces=(cleanmylinux)
 conflicts=(cleanmylinux)

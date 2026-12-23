@@ -39,6 +39,6 @@ impl Config {
     pub fn save(&self) {
         let dir = paths::app_config();
         let _ = std::fs::create_dir_all(&dir);
-        if let Ok(s) = serde_json::to_string_pretty(self) { let _ = std::fs::write(dir.join("config.json"), s); }
+        if let Ok(s) = serde_json::to_string_pretty(self) { let _ = paths::write_atomic(&dir.join("config.json"), s.as_bytes()); }
     }
 }

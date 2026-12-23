@@ -62,16 +62,17 @@ pub fn call(req: &Request) -> Result<Response, String> {
     let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|e| format!("failed to start helper: {e}"))?;
     let body = serde_json::to_vec(req).map_err(|e| e.to_string())?;
-    child.stdin.take().ok_or("stdin")?.write_all(&body).map_err(|e| e.to_string())?;
+    // when the password prompt is cancelled nobody reads this; the exit code below says why
+    let _ = child.stdin.take().ok_or("stdin")?.write_all(&body);
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     if out.stdout.is_empty() {
         return Err(match out.status.code() {
-            Some(126) => "otorisasi dibatalkan".into(),
+            Some(126) => "authorization was cancelled".into(),
             Some(127) => "authorization failed".into(),
             _ => "helper did not respond".into(),
         });
     }
-    serde_json::from_slice(&out.stdout).map_err(|e| format!("respons helper rusak: {e}"))
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("unreadable helper response: {e}"))
 }
 
 /// Human-readable title + the exact command(s) a request runs (shown before the user confirms).
@@ -81,7 +82,7 @@ pub fn describe(r: &Request) -> (String, String) {
         Request::RestartUnit { name } => (format!("Restart {name}"), format!("systemctl restart {name}")),
         Request::RemoveLock { manager } => match manager.as_str() {
             "pacman" => ("Remove the stale pacman lock".into(), "rm /var/lib/pacman/db.lck   (only if no pacman process is running)".into()),
-            _ => ("Fix the stale apt/dpkg lock".into(), "rm /var/lib/dpkg/lock* /var/lib/apt/lists/lock  (only if no apt/dpkg is running)\ndpkg --configure -a".into()),
+            _ => ("Fix the stale apt/dpkg lock".into(), "dpkg --configure -a".into()),
         },
         Request::DpkgRepair => ("Finish pending package configuration".into(), "dpkg --configure -a".into()),
         Request::NtpSync => ("Enable automatic time sync".into(), "timedatectl set-ntp true".into()),

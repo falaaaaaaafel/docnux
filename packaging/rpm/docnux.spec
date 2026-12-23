@@ -1,12 +1,12 @@
 # Build from repo root: rpmbuild -bb --build-in-place --define "_topdir $PWD/rpmbuild" packaging/rpm/docnux.spec
 Name:           docnux
-Version:        0.3.1
+Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Smart Linux cleaner: junk, duplicates, privacy, monitor
 License:        MIT
 URL:            https://github.com/falaaaaaaafel/docnux
 BuildRequires:  cargo
-Requires:       polkit
+Requires:       polkit libxkbcommon libxkbcommon-x11 libXcursor libXi libglvnd-egl
 Obsoletes:      cleanmylinux < 0.2.0
 %global debug_package %{nil}
 
@@ -36,6 +36,9 @@ sed 's|@HELPER@|%{_libexecdir}/docnux/docnux-helper|' packaging/org.docnux.helpe
 %{_datadir}/polkit-1/actions/org.docnux.helper.policy
 
 %changelog
+* Wed Dec 23 2026 Docnux Maintainers <maintainers@docnux.invalid> - 1.0.0-1
+- First stable release: safer deletion, quarantine and uninstalling
+
 * Wed Dec 23 2026 Docnux Maintainers <maintainers@docnux.invalid> - 0.3.1-1
 - Simpler icon and matching mascot
 
