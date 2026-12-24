@@ -34,6 +34,8 @@ jobs:
             brew install --cask "$c" >/dev/null 2>&1 || echo "$c was not installed"
             rm -rf "$(brew --caskroom)/$c"   # so that they count as installed by hand
           done
+          # nobody is here to answer whether to open what was downloaded
+          sudo xattr -dr com.apple.quarantine /Applications/*.app 2>/dev/null || true
           ls -ld /Applications/Karabiner-Elements.app "/Applications/Microsoft Teams.app" /Applications/WhatsApp.app "/Applications/Google Chrome.app"
       - if: ${{ !cancelled() }}
         # say where it hangs, if it does
@@ -41,10 +43,10 @@ jobs:
           cargo test -p docnux-core --locked --test mac_admin real_apps -- --nocapture > out.txt 2>&1 & p=$!
           for i in $(seq 48); do kill -0 $p 2>/dev/null || break; sleep 10; done
           if kill -0 $p 2>/dev/null; then
-            t="$(pgrep -f 'deps/mac_admin' | head -1)"
+            t="$(pgrep -f 'out/mac_admin-' | tail -1)"
             sample "$t" 2 -mayDie 2>&1 | sed -n 1,120p || true
             ps -axo pid,ppid,stat,etime,comm | tail -60
-            sudo pkill -9 -f 'deps/mac_admin' || true
+            sudo pkill -9 -f 'out/mac_admin-' || true; sudo pkill -9 -x open || true
             echo "TIME IS UP"
           fi
           ok=0; wait $p || ok=$?
