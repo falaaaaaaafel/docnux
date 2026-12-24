@@ -167,7 +167,7 @@ component RuleList inherits Page {
             }
             Footer { inset: root.inset; icon: Ic.cleaning-services;
                 title: root.sel-count == 0 ? @tr("Nothing selected") : @tr("{n} category selected" | "{n} categories selected" % root.sel-count);
-                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be deleted.") : @tr("Safe items are deleted. Review and Risky items go to Quarantine.");
+                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be deleted.") : @tr("Safe and system items are deleted. Other items go to Quarantine.");
                 button: root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
                 enabled: root.sel-count > 0 && AppState.scan-state == 2;
                 clicked => { AppState.clean(root.scope); }

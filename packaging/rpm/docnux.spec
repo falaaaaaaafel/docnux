@@ -1,6 +1,6 @@
 # Build from repo root: rpmbuild -bb --build-in-place --define "_topdir $PWD/rpmbuild" packaging/rpm/docnux.spec
 Name:           docnux
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Smart Linux cleaner: junk, duplicates, privacy, monitor
 License:        MIT
@@ -38,6 +38,9 @@ sed 's|@HELPER@|%{_libexecdir}/docnux/docnux-helper|' packaging/org.docnux.helpe
 %{_datadir}/polkit-1/actions/org.docnux.helper.policy
 
 %changelog
+* Thu Dec 24 2026 Docnux Maintainers <maintainers@docnux.invalid> - 1.0.1-1
+- Monochrome tray icon, correct Quarantine wording
+
 * Wed Dec 23 2026 Docnux Maintainers <maintainers@docnux.invalid> - 1.0.0-1
 - First stable release: safer deletion, quarantine and uninstalling
 

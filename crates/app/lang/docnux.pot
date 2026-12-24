@@ -388,7 +388,7 @@ msgid "Dry run is on, so nothing will be deleted."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Safe items are deleted. Review and Risky items go to Quarantine."
+msgid "Safe and system items are deleted. Other items go to Quarantine."
 msgstr ""
 
 #: ui/pages.slint

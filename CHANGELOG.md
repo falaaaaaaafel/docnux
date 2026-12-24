@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
-- A new tray icon: a round, one-colour penguin face in place of the coloured app icon
+- A new tray icon: a round, one-colour penguin face in place of the coloured app icon. It is white unless your desktop recolours symbolic icons.
+- Fixed: the app said all Review and Risky items go to Quarantine. System items, such as unused packages and old kernels, are deleted directly, and it now says so.
 
 ## 1.0.0
 

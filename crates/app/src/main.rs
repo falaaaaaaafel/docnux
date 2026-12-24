@@ -622,6 +622,8 @@ fn wire(ui: &MainWindow) {
         a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
         a.set_sheet_action(ss(if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
             Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
+            // only files in the home folder can be quarantined
+            _ if f.scope == Scope::System => "A system item: it is deleted directly and does not go to Quarantine.".to_string(),
             Tier::Review => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
             Tier::Risky => "Not selected automatically. If you select it anyway, it is quarantined first.".to_string() } }));
         a.set_sheet_reasons(model(reasons(f)));

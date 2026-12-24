@@ -381,8 +381,8 @@ msgid "Dry run is on, so nothing will be deleted."
 msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
 
 #: ui/pages.slint
-msgid "Safe items are deleted. Review and Risky items go to Quarantine."
-msgstr "Item Aman dihapus. Item Tinjau dan Berisiko masuk Karantina."
+msgid "Safe and system items are deleted. Other items go to Quarantine."
+msgstr "Item Aman dan item sistem dihapus. Item lainnya masuk Karantina."
 
 #: ui/pages.slint
 msgid "Caches, logs, packages and build folders"
