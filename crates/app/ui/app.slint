@@ -230,7 +230,7 @@ export component MainWindow inherits Window {
     if AppState.mac : Dialog { width: 100%; height: 100%; w: 500px; open: AppState.grant-open; dismiss => { AppState.grant-no(); }
         Text { text: @tr("Let DocMac read locked folders?"); font-size: 18px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
         Rectangle { height: 8px; }
-        Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap; text: @tr("macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to measure and clean them. Everything else works without it."); }
+        Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap; text: @tr("macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to look inside. It never deletes your mail, messages, passwords or backups. Everything else works without this."); }
         Rectangle { height: 16px; }
         for s[i] in [@tr("System Settings opens at Full Disk Access."), @tr("Turn on DocMac. If it is not in the list, press + and choose it in Applications."), @tr("Choose Quit & Reopen when macOS asks.")] : HorizontalLayout { spacing: 12px; padding-bottom: 8px; cross-axis-alignment: start;
             Rectangle { width: 22px; height: 22px; border-radius: 11px; background: Theme.control; Text { width: 100%; height: 100%; text: i + 1; font-size: 13px; font-weight: 500; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } }

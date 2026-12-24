@@ -94,6 +94,19 @@ Package and service names are checked against a strict pattern. Commands are sta
 4. Nothing is mounted at it or below it.
 5. Folders are removed without following the symbolic links inside them.
 
+## The same on a Mac
+
+[DocMac](docmac/README.md) has no helper and stays in your home folder. Its data is in `~/Library/Application Support/DocMac`. Every file passes these checks right before it moves, in `crates/core/src/mac/vet.rs`:
+
+1. The path is absolute, plain, inside your home folder, and does not lead through a link.
+2. It is not on the list of things that are never touched, whether written in upper or lower case.
+3. No part of it is in the cloud. macOS and sync programs leave marks on such folders, and any one mark is enough. DocMac also tells macOS never to download a file on its behalf.
+4. It is not a part of an app, a photo library or another package.
+5. Everything inside it is yours, on the same disk, not locked, readable, and does not look like a password store.
+6. No disk is mounted below it, no program has a file open in it, and the app it belongs to is closed.
+
+If a check cannot be made, the answer is no. Files only ever move by a rename on the same disk that fails if the target exists, so nothing is copied or overwritten.
+
 ## Linux Doctor checks
 
 Disk space, `/boot`, inodes, read-only root, memory, swap, temperature, zombie processes, failed systemd services, clock sync, boot time, package manager lock or status, waiting updates, SSD TRIM, SMART, and DNS. A check is skipped where it does not apply.
@@ -104,6 +117,7 @@ Disk space, `/boot`, inodes, read-only root, memory, swap, temperature, zombie p
 |---|---|---|
 | [`crates/core`](../crates/core/src) | Everything without a window | `catalog.rs` (rules), `scan.rs`, `risk.rs`, `guard.rs`, `quarantine.rs`, `clean.rs` |
 | [`crates/helper`](../crates/helper/src) | The administrator part | `main.rs` |
-| [`crates/app`](../crates/app) | Window, tray icon, command line | `ui/app.slint`, `ui/pages.slint`, `src/main.rs`, `src/cli.rs` |
+| [`crates/app`](../crates/app) | Window, tray icon, command line | `ui/app.slint`, `ui/pages.slint`, `src/lib.rs`, `src/cli.rs` |
+| [`crates/docmac`](../crates/docmac) | DocMac, the same app for macOS | `crates/core/src/mac`, `crates/app/src/mac.rs` |
 
-Tests are in `crates/core/tests`. `safety.rs` covers everything that must never be deleted. Interface colours are checked by `crates/app/tests/contrast.py`.
+Tests are in `crates/core/tests`. `safety.rs` covers everything that must never be deleted, `mac_safety.rs` does so for DocMac. Interface colours are checked by `crates/app/tests/contrast.py`.

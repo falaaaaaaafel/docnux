@@ -180,7 +180,7 @@ msgid "Let DocMac read locked folders?"
 msgstr ""
 
 #: ui/app.slint
-msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to measure and clean them. Everything else works without it."
+msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to look inside. It never deletes your mail, messages, passwords or backups. Everything else works without this."
 msgstr ""
 
 #: ui/app.slint
