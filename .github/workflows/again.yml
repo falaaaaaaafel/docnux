@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     steps:
@@ -24,4 +24,4 @@ jobs:
           run-id: 51634636561
           github-token: ${{ github.token }}
       - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
-      - run: python3 -u .github/probe.py
+      - run: python3 -u .github/probe.py karabiner-elements microsoft-teams
