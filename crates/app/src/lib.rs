@@ -611,7 +611,7 @@ fn wire(ui: &MainWindow) {
     a.on_nav(|p| { ctx(|ui, st| { if ui.global::<AppState>().get_page() != p { st.snd.play(sound::Sfx::Nav); } nav(ui, st, p) }); });
     a.on_scan(|| { ctx(|ui, st| start_scan(ui, st)); });
     a.on_clean(|s| { ctx(|ui, st| start_clean(ui, st, s)); });
-    a.on_toggle_rule(|id| { ctx(|ui, st| { let id = id.to_string(); if st.findings.iter().any(|f| f.id == id && f.hold != Hold::None) { return; } 
+    a.on_toggle_rule(|id| { ctx(|ui, st| { let id = id.to_string(); if st.findings.iter().any(|f| f.id == id && f.hold != Hold::None) { return; }
         // the rows of this page, in the order they are shown
         let scope = scope_of(ui);
         let rows: Vec<(String, bool)> = st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| (f.id.clone(), f.hold == Hold::None)).collect();

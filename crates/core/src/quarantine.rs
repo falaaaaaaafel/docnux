@@ -62,12 +62,23 @@ fn exists(p: &Path) -> bool { std::fs::symlink_metadata(p).is_ok() }
 /// Keep a batch to yourself while it is filled, restored or deleted, so that none of these ever meet, not even when one of
 /// them runs in a terminal. Fails while someone else has it. The system lets go of it when the program ends.
 fn hold(d: &Path) -> Result<Option<Arc<std::fs::File>>, String> {
-    use std::os::fd::AsRawFd;
+    let Some(f) = lock_file(d) else { return Ok(None) };
+    // someone who only looks lets go of it at once
+    for _ in 0..50 {
+        if lock(&f, libc::LOCK_EX) { return Ok(Some(Arc::new(f))); }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    Err("a cleanup is still using this batch".into())
+}
+
+fn lock_file(d: &Path) -> Option<std::fs::File> {
     // everyone can open the journal of a locked batch, and could keep it that way. Its `items` are the administrator's
-    let what = if d.starts_with(Store::Locked.dir()) { "items" } else { "journal.jsonl" };
-    let Ok(f) = std::fs::File::open(d.join(what)) else { return Ok(None) };
-    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock { return Err("a cleanup is still using this batch".into()); }
-    Ok(Some(Arc::new(f)))
+    std::fs::File::open(d.join(if d.starts_with(Store::Locked.dir()) { "items" } else { "journal.jsonl" })).ok()
+}
+
+fn lock(f: &std::fs::File, how: libc::c_int) -> bool {
+    use std::os::fd::AsRawFd;
+    unsafe { libc::flock(f.as_raw_fd(), how | libc::LOCK_NB) == 0 || io::Error::last_os_error().kind() != io::ErrorKind::WouldBlock }
 }
 
 /// Give the batch a directory of its own. Ids are timestamps, so two batches started in the same second
@@ -187,7 +198,12 @@ fn load(store: Store, d: &Path) -> Option<Batch> {
 /// Every batch that can be restored. One that is still being filled is not listed yet.
 pub fn list() -> Vec<Batch> { list_in(Store::Own) }
 pub fn list_in(store: Store) -> Vec<Batch> {
-    let mut v: Vec<Batch> = std::fs::read_dir(store.dir()).map(|rd| rd.flatten().filter_map(|e| load(store, &e.path()).filter(|_| hold(&e.path()).is_ok())).collect()).unwrap_or_default();
+    let mut v: Vec<Batch> = std::fs::read_dir(store.dir()).into_iter().flatten().flatten().filter_map(|e| {
+        // any number may look at the same time, but not while it is filled, restored or deleted
+        let f = lock_file(&e.path());
+        if !f.as_ref().is_none_or(|f| lock(f, libc::LOCK_SH)) { return None; }
+        load(store, &e.path())
+    }).collect();
     v.sort_by(|a, b| b.id.cmp(&a.id));
     v
 }

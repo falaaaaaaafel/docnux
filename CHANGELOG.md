@@ -29,6 +29,7 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - Fixed: **Select all**, **Select safe** and **Clear** on one page also changed the ticks on the others
 - Fixed: Large & Old Files listed files that were already in Quarantine
 - Fixed: a cleanup in Quarantine was shown as deleted, also when part of it could not be
+- Fixed: Quarantine could leave out an item for a moment, or refuse to restore it, when something else was reading it too
 - Fixed: restoring a batch while its cleanup was still running could lose the files that came in last
 - Fixed: the Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
 
