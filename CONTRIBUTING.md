@@ -28,6 +28,8 @@ System folders such as `/var/cache` are still the real ones, so leave system cat
 | `LANG=id_ID.UTF-8` | Shows the Indonesian translation |
 | `SLINT_BACKEND=winit-software` | Draws without a graphics card |
 
+**On a Mac**, start DocMac with `cargo run -p docmac`. [`packaging/docmac/demo.sh`](packaging/docmac/demo.sh) opens an installed DocMac on made-up files. What only macOS needs is in `crates/core/src/mac` and `crates/app/src/mac.rs`, and its safety tests are in `crates/core/tests/mac_safety.rs`.
+
 ## Before you open a pull request
 
 ```sh
@@ -36,7 +38,7 @@ cargo test --workspace && python3 crates/app/tests/contrast.py
 
 ## Rules of the code
 
-**Cleanup rules** live in `crates/core/src/catalog.rs`. A new rule needs a root folder, how well the data comes back by itself, how personal it is, and a guard mode. Never bypass `guard`. Mark data that cannot be recreated as sensitive. Add the rule to [docs/what-it-cleans.md](docs/what-it-cleans.md).
+**Cleanup rules** live in `crates/core/src/catalog.rs`. A new rule needs a root folder, how well the data comes back by itself, how personal it is, and a guard mode. Never bypass `guard`. Mark data that cannot be recreated as sensitive. Add the rule to [docs/what-it-cleans.md](docs/what-it-cleans.md). The rules of DocMac are in `crates/core/src/mac/rules.rs` and [docs/docmac/what-it-cleans.md](docs/docmac/what-it-cleans.md). A rule there goes to Quarantine unless it is marked `.known()`.
 
 **The helper** runs as administrator. It accepts only folders and commands from fixed lists. Do not add anything that takes free-form input.
 

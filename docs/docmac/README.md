@@ -1,0 +1,167 @@
+<div align="center">
+
+<img src="icon.webp" width="112" alt="The DocMac icon, a penguin on a green tile">
+
+# DocMac
+
+**The [Docnux](../../README.md) for macOS.** See what is filling your disk, and clean it without breaking anything.
+
+**[Install](#install)** · **[First launch](#the-first-launch)** · **[Tour](#tour)** · **[Safety](#how-it-stays-safe)** · **[Limits](#what-it-cannot-do)** · **[FAQ](#questions)**
+
+</div>
+
+One scan shows what takes up space, rates every item by how likely you are to miss it, and picks only what is safe. Your own files go to a quarantine first, so you can put them back for 30 days.
+
+Free, open source, no account, no ads, no telemetry. It never asks for your administrator password.
+
+<img src="screens/smart.webp" alt="Smart Care: every finding in one list, and a receipt with the total">
+
+## Install
+
+DocMac needs **macOS 15 or newer**, on Apple silicon or Intel.
+
+**With the disk image.** Download [DocMac-1.0.0.dmg](https://github.com/falaaaaaaafel/docnux/releases/download/docmac-v1.0.0/DocMac-1.0.0.dmg), open it, and drag DocMac to Applications. The [first launch](#the-first-launch) takes a few more clicks.
+
+**With the terminal.** This also adds the `docmac` command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/falaaaaaaafel/docnux/docmac-v1.0.0/packaging/docmac/install.sh | sh
+```
+
+> [!NOTE]
+> macOS checks what a browser downloads, but not what `curl` downloads. The app then opens without a warning. That is not because Apple has checked it, but because macOS never looked. The script checks the checksum and the signature itself. If you want macOS to have its say, use the disk image.
+
+### The first launch
+
+Apple checks apps only for developers who pay for a yearly membership. DocMac is free and does without, so macOS stops it once:
+
+<img src="open-anyway.webp" alt="1: Open DocMac once, macOS says it cannot check it, choose Done. 2: Open Privacy and Security in System Settings and scroll down. 3: Choose Open Anyway.">
+
+1. Open DocMac. macOS says it was not opened. Choose **Done**.
+2. Go to **System Settings → Privacy & Security** and scroll down.
+3. Next to “DocMac was blocked”, choose **Open Anyway** and confirm.
+
+You can check first that you have the right file: the release has a `SHA256SUMS` file, and `shasum -a 256 DocMac-1.0.0.dmg` must print the same number.
+
+### Folders that macOS keeps locked
+
+macOS does not let apps look into the Trash, Safari, Mail and device backups. DocMac works without them. Such a category shows a lock and an **Allow…** button. If you press it, DocMac opens the right page in System Settings, where you turn on **Full Disk Access**. You can turn it off again at any time.
+
+macOS asks separately about Desktop, Documents and Downloads, when you open a page that looks there.
+
+## Your first clean
+
+1. Press **Start scan**. The scan only reads.
+2. Look at the selection. Click a category to see why it got its rating, and which files are in it.
+3. Not sure yet? Turn on **Settings → Dry run** to see the result without deleting anything.
+4. Press **Clean**.
+5. Miss something? Open **Quarantine** and press **Restore**.
+
+## Tour
+
+The pictures use a made-up home folder.
+
+<table>
+<tr>
+<td width="50%"><img src="screens/junk.webp" alt="System Junk: caches, logs, Xcode data and simulators with their rating and size"><br><b>System Junk</b><br>Caches, logs, Xcode data, Homebrew downloads and forgotten build folders. <b>Pick by size</b> selects just enough to free what you need.</td>
+<td width="50%"><img src="screens/privacy.webp" alt="Privacy: browser caches and shell history"><br><b>Privacy</b><br>Browser caches, saved windows and shell history. History is never picked for you.</td>
+</tr>
+<tr>
+<td><img src="screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside.</td>
+<td><img src="screens/large.webp" alt="Large and Old Files, largest first"><br><b>Large & Old Files</b><br>Everything over 100 MB in your home folder, with its age.</td>
+</tr>
+<tr>
+<td><img src="screens/media.webp" alt="Media and Downloads: old installers, archives and screenshots"><br><b>Media & Downloads</b><br>Old screenshots, disk images, archives and downloads you forgot about.</td>
+<td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept.</td>
+</tr>
+<tr>
+<td><img src="screens/apps.webp" alt="Uninstaller: apps by size, with the files one of them leaves behind"><br><b>Uninstaller</b><br>The app and the files it leaves in your Library, together to Quarantine.</td>
+<td><img src="screens/doctor.webp" alt="Mac Doctor: a score, and a list of checks"><br><b>Mac Doctor</b><br>Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing.</td>
+</tr>
+<tr>
+<td><img src="screens/monitor.webp" alt="Monitor: CPU, memory, disk, network and top processes"><br><b>Monitor</b><br>Processor, memory, network and heat every second, with the busiest programs.</td>
+<td><img src="screens/quarantine.webp" alt="Quarantine: a past cleanup with a Restore button"><br><b>Quarantine</b><br>Everything you moved here can be restored to where it was.</td>
+</tr>
+</table>
+
+There is also **Malware** (with ClamAV, if you install it), **Startup** (your launch agents), **Updates** (macOS and Homebrew, only listed) and **History**.
+
+Closing the window hides DocMac. It stays in the menu bar and in the Dock until you quit it with ⌘Q.
+
+## How it stays safe
+
+The first rule: **when DocMac cannot tell, it leaves the file alone.**
+
+- **Only a short list is deleted at once.** These are caches that a known app makes again, such as Chrome's or Xcode's build data, and only while that app is closed. Everything else goes to Quarantine for 30 days. The list is in **[What DocMac cleans](what-it-cleans.md)**.
+- **Never touched:** passwords and keys (Keychain, `~/.ssh`, `~/.gnupg`, password managers, wallets), your photo library, mail, Messages, contacts, calendars and Safari data.
+- **Only shown:** iPhone and iPad backups, and attachments in Messages. DocMac tells you their size and opens Finder or Messages, where you can delete them.
+- **Nothing in the cloud.** iCloud Drive, Dropbox, Google Drive, OneDrive and similar folders are skipped, because a file deleted there disappears from all your devices. That includes Desktop and Documents, if iCloud keeps them.
+- **Nothing that is in use.** Before each file goes, DocMac looks which apps run and which files are open.
+- **Whole or not at all.** Apps, photo libraries and other packages are never taken apart. If one file in a folder is locked, someone else's, or possibly a password, the whole folder stays.
+- **Only your home folder.** The one exception is an app you uninstall yourself. System folders are out of reach, because DocMac never has an administrator's rights.
+- **Restoring never overwrites** a newer file.
+
+> [!IMPORTANT]
+> A cleaner can have bugs. Look at the list before you clean, and keep a backup, for example with Time Machine.
+
+## What it cannot do
+
+- **Apps that need an administrator** (for example from the App Store or a `.pkg`) are listed, but you have to move them to the Trash in Finder.
+- **Apps from Homebrew** are removed by Homebrew, so they cannot be restored from Quarantine. Their leftover files can.
+- **Google Drive and OneDrive can copy your Desktop or Documents** without leaving a mark that other apps can see. If you use that, a file you pick there yourself is also removed online. DocMac still puts it in Quarantine first.
+- **Free space can lag behind.** Time Machine keeps snapshots of deleted files for up to a day. Quarantined files take up space until they expire or you empty Quarantine.
+- **Heat is a level, not degrees.** macOS does not tell apps the temperature.
+- Docker, virtual machines and system caches are left alone.
+
+## Command line
+
+```sh
+docmac --scan               # list what can be cleaned, delete nothing
+docmac --clean --dry-run    # show what a clean would remove
+docmac --clean              # clean safe items
+```
+
+`--only id1,id2` limits a clean to some categories and `--risk 0.5` includes items rated up to 50%. In a terminal, Full Disk Access is that of the terminal app. If you installed the disk image, add the command yourself:
+
+```sh
+mkdir -p ~/.local/bin && ln -s /Applications/DocMac.app/Contents/MacOS/docmac ~/.local/bin/docmac
+```
+
+**Settings → Schedule** adds a daily or weekly scan. It notifies you when there is enough to clean, and never deletes anything.
+
+## Questions
+
+<details>
+<summary><b>“DocMac is damaged and can't be opened”</b></summary>
+
+The download is incomplete or was changed. Compare its checksum with `SHA256SUMS`, and download it again.
+</details>
+
+<details>
+<summary><b>I turned on Full Disk Access, but the lock is still there</b></summary>
+
+Quit DocMac with ⌘Q and open it again. If DocMac is in the list twice, or came from another version, remove it from the list with **−**, add it again with **+**, and turn it on. Make sure you open the one in Applications, not the one in the disk image.
+</details>
+
+<details>
+<summary><b>How do I remove DocMac?</b></summary>
+
+1. Turn off **Settings → Schedule**, if you turned it on.
+2. Restore what you still need from **Quarantine**.
+3. Quit DocMac and move it to the Trash.
+4. Settings and quarantined files are in `~/Library/Application Support/DocMac`. Delete that folder too, and `~/.local/bin/docmac` if you installed with the terminal.
+</details>
+
+<details>
+<summary><b>Does it send anything over the network?</b></summary>
+
+No usage data, ever. It looks up one domain name to test DNS in Mac Doctor. Listing updates runs `softwareupdate` and Homebrew, which contact their own servers.
+</details>
+
+<details>
+<summary><b>How do I build it?</b></summary>
+
+On a Mac with [Rust](https://rustup.rs): `cargo run --release -p docmac`. For the app and the disk image, see [Packaging](../../packaging/README.md#docmac).
+</details>
+
+[Report a bug](https://github.com/falaaaaaaafel/docnux/issues/new?template=bug.yml) · [Report a security problem](../../SECURITY.md) · [How the rating works](../how-it-works.md) · [Changelog](../../CHANGELOG.md)

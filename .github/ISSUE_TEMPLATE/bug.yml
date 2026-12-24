@@ -11,20 +11,20 @@ body:
   - type: dropdown
     id: page
     attributes:
-      label: Where in Docnux?
-      options: [The window does not open, Smart Care, System Junk, Privacy, Malware, Space Lens, Large & Old Files, Duplicates, Media & Downloads, Linux Doctor, Monitor, Startup, Uninstaller, Updates, History, Quarantine, Settings, Command line, Installation]
+      label: Where in Docnux or DocMac?
+      options: [The window does not open, Smart Care, System Junk, Privacy, Malware, Space Lens, Large & Old Files, Duplicates, Media & Downloads, Linux Doctor or Mac Doctor, Monitor, Startup, Uninstaller, Updates, History, Quarantine, Settings, Command line, Installation]
   - type: input
     id: version
     attributes:
       label: Version
-      description: The output of `docnux --version`
+      description: The output of `docnux --version`, or `docmac --version` on a Mac. It is also at the bottom of Settings.
       placeholder: docnux 1.1.0
     validations: { required: true }
   - type: input
     id: system
     attributes:
-      label: Distribution and desktop
-      placeholder: CachyOS, KDE Plasma 6 on Wayland
+      label: Distribution and desktop, or Mac
+      placeholder: CachyOS, KDE Plasma 6 on Wayland. Or macOS 15.7, Apple silicon
     validations: { required: true }
   - type: input
     id: gpu
@@ -35,5 +35,5 @@ body:
     id: output
     attributes:
       label: Messages in the terminal
-      description: Start `docnux` from a terminal and paste what it prints. Remove private paths first.
+      description: Start `docnux` or `docmac` from a terminal and paste what it prints. Remove private paths first.
       render: text

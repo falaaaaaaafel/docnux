@@ -16,6 +16,8 @@ Docnux is a desktop cleaner for Linux. One scan shows what is taking up space, r
 
 It is free, open source, and has no account, no ads and no telemetry.
 
+**On a Mac?** Get **[DocMac](docs/docmac/README.md)**, the Docnux for macOS 15 and newer.
+
 <img src="docs/motion.webp" alt="A scan running in Smart Care. When it ends, the receipt comes out with everything that is safe to clean.">
 
 ## Install
