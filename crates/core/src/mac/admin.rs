@@ -272,7 +272,10 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         for p in &first { let _ = quarantine::unstash(&mut b, p); }
         quarantine::commit(&b);
         let off = stopped.restart();
-        return no(&if off.is_empty() { e } else { format!("{e}. {} starts again after a restart", off.join(", ")) });
+        let mut e = e;
+        if !off.is_empty() { e += &format!(". {} starts again after a restart", off.join(", ")); }
+        if !b.entries.is_empty() { e += ". Its background service is in the locked Quarantine, restore it there"; }
+        return no(&e);
     }
     for p in &rest {
         if let Some(s) = kept.iter().find(|s| s.uses(p)) { m.stayed.push(format!("{}: the background service {} needs it", p.display(), s.label)); continue; }

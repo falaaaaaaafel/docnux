@@ -96,7 +96,7 @@ Pick one app or several. DocMac shows every file that belongs to them, and you c
 
 | Found through | Examples | Ticked |
 |---|---|---|
-| The identifier of the app, and of extensions inside it | Settings, caches, containers, shared containers | Yes |
+| The identifier of the app, and of extensions inside it | Settings, caches, containers, shared containers | Yes, unless another app uses it too |
 | The installer (`.pkg`) that brought it | Commands in `/usr/local/bin`, plug-ins, folders in `/Library` | Yes, unless another installer or Homebrew uses the file too |
 | Background services that start something from the app | Launch agents and daemons, helper tools | Yes |
 | Only the name | A folder called like the app | **No**, look first |
