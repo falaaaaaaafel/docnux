@@ -5,6 +5,7 @@
 //! any one of them is enough.
 use super::sys;
 use crate::paths::home;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -12,14 +13,30 @@ use std::time::{Duration, Instant};
 /// Attributes that iCloud and File Provider leave on the folders they look after.
 const MARKS: &[&str] = &["com.apple.file-provider", "com.apple.fileprovider", "com.apple.icloud", "com.apple.clouddocs", "com.dropbox", "com.google.drivefs", "com.microsoft.onedrive"];
 
-/// Folders directly below the home folder that sync programs make, in lower case. The name may go on after it, as in
+/// Folders that sync programs make, in lower case. The name may go on after it, as in
 /// "OneDrive - Contoso" or "Dropbox (Personal)".
 const PROVIDERS: &[&str] = &["dropbox", "google drive", "googledrive", "my drive", "onedrive", "icloud", "box sync", "box-box", "pcloud", "mega", "megasync", "nextcloud", "owncloud", "proton drive",
     "protondrive", "creative cloud files", "kdrive", "seafile", "tresorit", "synologydrive", "synology drive", "yandex.disk", "koofr", "sync.com", "filen", "resilio sync", "idrive", "sugarsync", "mountain duck"];
 
-fn provider_name(n: &str) -> bool {
-    let n = n.to_lowercase();
-    n == "box" || n == "sync" || PROVIDERS.iter().any(|p| n.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric())))
+/// Files and folders that sync programs leave in what they look after, wherever that is. Lower case.
+const SIGNS: &[&str] = &[".dropbox", ".stfolder", ".megaignore", ".sync", ".tmp.drivedownload", ".tmp.driveupload", ".synologyworkingdirectory", ".seafile-data", ".owncloudsync.log", ".nextcloudsync.log"];
+
+/// Is this the name of something only a sync program makes?
+pub fn sign(name: &OsStr) -> bool {
+    let n = name.to_string_lossy().to_lowercase();
+    SIGNS.contains(&n.as_str()) || n.starts_with(".stfolder") || ((n.starts_with(".sync_") || n.starts_with("._sync_")) && n.contains(".db"))
+}
+
+/// Does the folder hold such a sign? Dropbox keeps its settings in ~/.dropbox, so the home folder itself does not count.
+fn signed(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) { Ok(rd) => rd.into_iter().any(|e| e.map_or(true, |e| sign(&e.file_name()))), Err(_) => true }
+}
+
+/// Is this the name of a sync folder? Some are also plain words, and those only count directly below the home folder.
+pub fn named(dir: &Path) -> bool { dir.file_name().is_some_and(|n| provider(&n.to_string_lossy().to_lowercase())) }
+fn provider_name(n: &str) -> bool { let n = n.to_lowercase(); n == "box" || n == "sync" || provider(&n) }
+fn provider(n: &str) -> bool {
+    PROVIDERS.iter().any(|p| n.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric())))
 }
 
 /// Is this folder marked by a sync program? A folder that does not answer counts as marked.
@@ -56,6 +73,10 @@ pub fn roots() -> Vec<PathBuf> {
         if md.is_file() { continue; }
         if provider_name(&e.file_name().to_string_lossy()) || (md.is_dir() && (sys::dataless(&md) || marked(&e.path()))) { v.push(e.path()); }
     }
+    // Dropbox writes down where its folder is
+    if let Some(serde_json::Value::Object(all)) = std::fs::read_to_string(h.join(".dropbox/info.json")).ok().and_then(|s| serde_json::from_str(&s).ok()) {
+        v.extend(all.values().filter_map(|a| a["path"].as_str()).map(PathBuf::from).filter(|p| *p != h));
+    }
     // a folder can be a link into a cloud folder, and the other way round
     let real: Vec<PathBuf> = v.iter().filter_map(|p| std::fs::canonicalize(p).ok()).collect();
     v.extend(real);
@@ -88,8 +109,10 @@ pub fn holds(p: &Path, roots: &[PathBuf]) -> bool {
     let (Ok(rh), Ok(rp)) = (std::fs::canonicalize(home()), std::fs::canonicalize(parent)) else { return true };
     let real = match p.file_name() { Some(n) => rp.join(n), None => return true };
     if roots.iter().any(|r| p.starts_with(r) || real.starts_with(r)) { return true; }
+    // names and signs mean nothing in Library, where every sync program also keeps its settings and caches
+    let own = real.strip_prefix(&rh).ok().and_then(|r| r.components().next()).is_some_and(|c| { let c = c.as_os_str().to_string_lossy().to_lowercase(); c != "library" && !c.starts_with('.') });
     real.ancestors().take_while(|a| a.starts_with(&rh) && *a != rh).any(|a| match std::fs::symlink_metadata(a) {
-        Ok(md) => sys::dataless(&md) || (!md.file_type().is_symlink() && marked(a)),
+        Ok(md) => sys::dataless(&md) || (!md.file_type().is_symlink() && marked(a)) || (own && md.is_dir() && (named(a) || signed(a))),
         Err(_) => true,
     })
 }

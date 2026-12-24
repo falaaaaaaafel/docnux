@@ -30,7 +30,11 @@ const APPLE_OPEN: &[&str] = &["library/containers/com.apple.mail/data/library/ma
 /// Password managers and wallets, wherever their name shows up in ~/Library or in a hidden folder.
 const SECRET: &[&str] = &["1password", "agilebits", "bitwarden", "dashlane", "enpass", "keepass", "keeper security", "lastpass", "nordpass", "protonpass", "proton pass", "strongbox", "authy", "yubico",
     "electrum", "exodus", "ledger live", "trezor", "metamask", "bitcoin", "monero", "wasabi wallet"];
-const SECRET_EXT: &[&str] = &["photoslibrary", "photolibrary", "migratedphotolibrary", "keychain", "keychain-db", "kdbx", "kdb", "agilekeychain", "opvault", "1pif", "1pux"];
+const SECRET_EXT: &[&str] = &["photoslibrary", "photolibrary", "migratedphotolibrary", "aplibrary", "migratedaplibrary", "lrlibrary", "lrcat", "lrcat-data", "cocatalog", "cocatalogdb", "cosessiondb",
+    "enpassdb", "psafe3", "keychain", "keychain-db", "kdbx", "kdb", "agilekeychain", "opvault", "1pif", "1pux"];
+
+/// Does the name alone say that it holds photos or passwords?
+pub fn secret_name(p: &Path) -> bool { p.extension().is_some_and(|e| SECRET_EXT.contains(&e.to_string_lossy().to_lowercase().as_str())) }
 
 /// The one list that no rule, page or setting can overrule. `rel` is relative to the home folder.
 pub fn never(rel: &Path) -> bool {
@@ -64,8 +68,16 @@ fn show(e: std::io::Error) -> String {
     }
 }
 
+/// When the files of an item last changed: `write` is their contents, `change` also counts a move or a new owner.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Newest { pub write: i64, pub change: i64 }
+
+/// The last time someone wrote to the file, or put a new one in its place.
+pub fn written(md: &fs::Metadata) -> i64 { md.mtime().max(std::os::macos::fs::MetadataExt::st_birthtime(md)) }
+
 /// Look at everything below `p`. One file that is locked, foreign, in the cloud or cannot be read keeps the whole item.
-fn inside(p: &Path, md: &fs::Metadata, dev: u64, depth: u32) -> Result<(), String> {
+/// `own` is true for something from the user's own folders, where the name of a folder tells that it is synced.
+fn inside(p: &Path, md: &fs::Metadata, dev: u64, own: bool, depth: u32, new: &mut Newest) -> Result<(), String> {
     let at = |why: &str| format!("{} {why}", p.file_name().unwrap_or_default().to_string_lossy());
     if md.dev() != dev { return Err(at("is on another disk")); }
     if md.uid() != paths::uid() { return Err(at("belongs to someone else")); }
@@ -73,35 +85,41 @@ fn inside(p: &Path, md: &fs::Metadata, dev: u64, depth: u32) -> Result<(), Strin
     if sys::locked(md) { return Err(at("is locked")); }
     let t = md.file_type();
     if t.is_socket() || t.is_fifo() || t.is_block_device() || t.is_char_device() { return Err(at("is in use by a program")); }
-    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if SECRET_EXT.contains(&ext.as_str()) { return Err(at("may hold photos or passwords")); }
-    if !t.is_dir() { return Ok(()); }
+    if secret_name(p) { return Err(at("may hold photos or passwords")); }
+    if !t.is_dir() {
+        // the same time that the scan goes by, see `Usage::leaf`
+        new.change = new.change.max(md.mtime()).max(md.ctime());
+        new.write = new.write.max(written(md));
+        return Ok(());
+    }
     if depth > 200 { return Err(at("has too many folders inside each other")); }
-    if cloud::marked(p) { return Err(at("belongs to a cloud drive")); }
+    if cloud::marked(p) || (own && cloud::named(p)) { return Err(at("belongs to a cloud drive")); }
     for e in fs::read_dir(p).map_err(show)? {
         let e = e.map_err(show)?;
-        inside(&e.path(), &e.metadata().map_err(show)?, dev, depth + 1)?;
+        if cloud::sign(&e.file_name()) { return Err(at("belongs to a cloud drive")); }
+        inside(&e.path(), &e.metadata().map_err(show)?, dev, own, depth + 1, new)?;
     }
     Ok(())
 }
 
 /// May `p` move or go? `live` says what runs and what is open.
-pub fn vet(p: &Path, cloud_roots: &[PathBuf], live: &Live) -> Result<(), String> {
+pub fn vet(p: &Path, own: bool, cloud_roots: &[PathBuf], live: &Live) -> Result<Newest, String> {
     let real = place(p)?;
     if protected(p) { return Err("protected".into()); }
     if cloud::holds(p, cloud_roots) { return Err("is kept in the cloud".into()); }
     if package::inside_one(p, &home()) { return Err("is part of an app or a library".into()); }
-    contents(p, &real, live)
+    contents(p, &real, own, live)
 }
 
 /// The second half of `vet`, also used for an app the user asked to remove, which is not in the home folder.
-pub fn contents(p: &Path, real: &Path, live: &Live) -> Result<(), String> {
+pub fn contents(p: &Path, real: &Path, own: bool, live: &Live) -> Result<Newest, String> {
     let md = fs::symlink_metadata(p).map_err(show)?;
     if md.file_type().is_symlink() { return Err("is a link".into()); }
     let dev = p.parent().and_then(|d| fs::symlink_metadata(d).ok()).ok_or("no parent folder")?.dev();
-    inside(p, &md, dev, 0)?;
+    let mut new = Newest::default();
+    inside(p, &md, dev, own, 0, &mut new)?;
     // last, because a large folder takes a while to walk through
-    live.with(|now| quiet(real, now))
+    live.with(|now| quiet(real, now)).map(|_| new)
 }
 
 /// No disk is mounted below `real`, and no program works there.

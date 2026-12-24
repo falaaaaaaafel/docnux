@@ -16,6 +16,10 @@ case "${1:-}" in
     exit;;
   remove)
     [ -f "$D/.docmac-demo" ] || { echo "$D is not a demo folder"; exit 1; }
+    # a real app that was uninstalled during the demo waits in the demo's Quarantine
+    if grep -qs '"orig":"/Applications/' "$D/Library/Application Support/DocMac/quarantine"/*/journal.jsonl; then
+      echo "You uninstalled a real app during the demo, and it is in the demo's Quarantine. Restore it in DocMac first."; exit 1
+    fi
     pkill -x docmac || true
     chflags -R nouchg "$D"; rm -rf "$D"; echo "Removed $D"; exit;;
   "") ;;

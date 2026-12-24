@@ -14,7 +14,7 @@ fn u(name: &str, from: &str, to: &str, source: &'static str) -> Update {
 // Own runner: `dnf check-update` exits 100 when updates exist, so exit code can't gate output.
 fn out(cmd: &str, args: &[&str]) -> String {
     let Some(bin) = which(cmd) else { return String::new() };
-    Command::new(bin).args(args).env("LC_ALL", "C").stderr(std::process::Stdio::null()).output()
+    Command::new(bin).args(args).env("LC_ALL", "C").env("HOMEBREW_NO_AUTO_UPDATE", "1").stderr(std::process::Stdio::null()).output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 
@@ -74,7 +74,7 @@ pub fn parse_brew(s: &str) -> Vec<Update> {
     }).collect()
 }
 
-/// Asks macOS and Homebrew. Neither installs anything.
+/// Asks macOS and Homebrew. Neither installs anything, and Homebrew does not update itself first either.
 #[cfg(target_os = "macos")]
 pub fn list() -> Vec<Update> {
     let mac = std::thread::spawn(|| parse_softwareupdate(&out("softwareupdate", &["--list"])));

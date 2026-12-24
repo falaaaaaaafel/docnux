@@ -17,6 +17,8 @@ impl Usage {
         // A file unpacked or downloaded today can carry a modification time from years ago. The change
         // time cannot be set by hand, so the later of the two tells when the file really arrived.
         let t = md.mtime().max(md.ctime());
+        #[cfg(target_os = "macos")]
+        let t = if demo() { md.mtime() } else { t };
         Usage { bytes: md.blocks() * 512, files: 1, newest: t, oldest: t }
     }
     /// Days since the newest modification (0 for empty).
@@ -24,6 +26,13 @@ impl Usage {
         if self.files == 0 || self.newest == 0 { return 0.0; }
         ((now - self.newest).max(0) as f32) / 86400.0
     }
+}
+
+/// Is this the made-up home folder of `packaging/docmac/demo.sh`? Its files only look old, because nobody can set a change time.
+#[cfg(target_os = "macos")]
+fn demo() -> bool {
+    static DEMO: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DEMO.get_or_init(|| crate::paths::home().join(".docmac-demo").exists())
 }
 
 /// Disk usage (allocated blocks) of a path; never follows symlinks, never crosses devices.
@@ -75,6 +84,8 @@ where
     if !md.is_dir() { return; }
     let rd = match fs::read_dir(path) { Ok(r) => r, Err(_) => return };
     let entries: Vec<_> = rd.flatten().collect();
+    #[cfg(target_os = "macos")]
+    if path != crate::paths::home() && entries.iter().any(|e| crate::mac::cloud::sign(&e.file_name())) { return; }
     entries.par_iter().for_each(|e| {
         let Ok(m) = e.metadata() else { return };
         if m.is_dir() {

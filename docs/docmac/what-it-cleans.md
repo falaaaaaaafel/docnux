@@ -9,6 +9,8 @@ Every category DocMac knows, with the exact folders. A category appears only whe
 - ✋ is **never picked for you**. You have to tick it yourself.
 - 🔒 needs Full Disk Access.
 
+Something that changed after the scan stays, unless it is on the ⚡ list. Quarantine keeps a batch for 30 days (adjustable), then DocMac deletes it when it opens, a day after it first noticed. A batch with files that could not be restored is kept until you delete it.
+
 ## System
 
 | Id | What | Where | Age | |
@@ -48,7 +50,7 @@ Every category DocMac knows, with the exact folders. A category appears only whe
 | `jvm` | Gradle and Ivy | `~/.gradle/caches`, `~/.gradle/daemon`, `~/.ivy2/cache` | 30 days | ⚡ |
 | `maven` | Maven repository. May hold files you installed locally. | `~/.m2/repository` | 30 days | |
 | `pods` | CocoaPods and Carthage | `~/Library/Caches/CocoaPods` and similar | 14 days | ⚡ |
-| `ccache` | ccache and sccache | `~/Library/Caches/ccache`, `Mozilla.sccache`, `~/.ccache` | 14 days | ⚡ |
+| `ccache` | ccache and sccache. Your `ccache.conf` stays. | `~/Library/Caches/ccache`, `Mozilla.sccache`, `~/.ccache` | 14 days | ⚡ |
 | `jetbrains` | JetBrains IDEs and Android Studio. The local history of your files stays. | `~/Library/Caches/JetBrains`, `~/Library/Caches/Google/AndroidStudio*` | 7 days | |
 | `artifacts` | `node_modules`, `target`, `.venv` and similar in projects you left alone | your home folder | 45 days, adjustable | |
 

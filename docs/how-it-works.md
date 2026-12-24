@@ -100,10 +100,11 @@ Package and service names are checked against a strict pattern. Commands are sta
 
 1. The path is absolute, plain, inside your home folder, and does not lead through a link.
 2. It is not on the list of things that are never touched, whether written in upper or lower case.
-3. No part of it is in the cloud. macOS and sync programs leave marks on such folders, and any one mark is enough. DocMac also tells macOS never to download a file on its behalf.
-4. It is not a part of an app, a photo library or another package.
+3. No part of it is in the cloud. macOS and sync programs leave marks on such folders and files in them, and any one mark is enough. DocMac also tells macOS never to download a file on its behalf.
+4. It is not a part of an app, a photo library or another package. DocMac asks macOS which folders are packages, and has a list of its own.
 5. Everything inside it is yours, on the same disk, not locked, readable, and does not look like a password store.
 6. No disk is mounted below it, no program has a file open in it, and the app it belongs to is closed.
+7. Nobody changed it since the scan, unless it is a cache on the fixed list.
 
 If a check cannot be made, the answer is no. Files only ever move by a rename on the same disk that fails if the target exists, so nothing is copied or overwritten.
 

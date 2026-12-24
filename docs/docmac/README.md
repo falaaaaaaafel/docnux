@@ -92,14 +92,14 @@ Closing the window hides DocMac. It stays in the menu bar and in the Dock until 
 
 The first rule: **when DocMac cannot tell, it leaves the file alone.**
 
-- **Only a short list is deleted at once.** These are caches that a known app makes again, such as Chrome's or Xcode's build data, and only while that app is closed. Everything else goes to Quarantine for 30 days. The list is in **[What DocMac cleans](what-it-cleans.md)**.
-- **Never touched:** passwords and keys (Keychain, `~/.ssh`, `~/.gnupg`, password managers, wallets), your photo library, mail, Messages, contacts, calendars and Safari data.
+- **Only a short list is deleted at once.** These are caches that a known app makes again, such as Chrome's or Xcode's build data, and only while that app is closed. Everything else goes to Quarantine for at least 30 days. The list is in **[What DocMac cleans](what-it-cleans.md)**.
+- **Never touched:** passwords and keys (Keychain, `~/.ssh`, `~/.gnupg`, password managers, wallets), photo libraries (Photos, Aperture, Lightroom, Capture One), mail, Messages, contacts, calendars and Safari data.
 - **Only shown:** iPhone and iPad backups, and attachments in Messages. DocMac tells you their size and opens Finder or Messages, where you can delete them.
-- **Nothing in the cloud.** iCloud Drive, Dropbox, Google Drive, OneDrive and similar folders are skipped, because a file deleted there disappears from all your devices. That includes Desktop and Documents, if iCloud keeps them.
-- **Nothing that is in use.** Before each file goes, DocMac looks which apps run and which files are open.
+- **Nothing in the cloud.** iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing and similar folders are skipped wherever they are, because a file deleted there disappears from all your devices. That includes Desktop and Documents, if iCloud keeps them.
+- **Nothing that is in use, and nothing that changed.** Before each file goes, DocMac looks which apps run, which files are open, and whether anyone wrote to it since the scan.
 - **Whole or not at all.** Apps, photo libraries and other packages are never taken apart. If one file in a folder is locked, someone else's, or possibly a password, the whole folder stays.
 - **Only your home folder.** The one exception is an app you uninstall yourself. System folders are out of reach, because DocMac never has an administrator's rights.
-- **Restoring never overwrites** a newer file.
+- **Restoring never overwrites** a newer file. What cannot go back stays in Quarantine until you delete it yourself.
 
 > [!IMPORTANT]
 > A cleaner can have bugs. Look at the list before you clean, and keep a backup, for example with Time Machine.
@@ -109,6 +109,8 @@ The first rule: **when DocMac cannot tell, it leaves the file alone.**
 - **Apps that need an administrator** (for example from the App Store or a `.pkg`) are listed, but you have to move them to the Trash in Finder.
 - **Apps from Homebrew** are removed by Homebrew, so they cannot be restored from Quarantine. Their leftover files can.
 - **Google Drive and OneDrive can copy your Desktop or Documents** without leaving a mark that other apps can see. If you use that, a file you pick there yourself is also removed online. DocMac still puts it in Quarantine first.
+- **A sync program DocMac does not know** looks like any other folder. If yours is not skipped, please [report it](https://github.com/falaaaaaaafel/docnux/issues).
+- **Updates from Homebrew** are the ones Homebrew already knew about. DocMac does not run `brew update` for you.
 - **Free space can lag behind.** Time Machine keeps snapshots of deleted files for up to a day. Quarantined files take up space until they expire or you empty Quarantine.
 - **Heat is a level, not degrees.** macOS does not tell apps the temperature.
 - Docker, virtual machines and system caches are left alone.
@@ -155,7 +157,7 @@ Quit DocMac with ⌘Q and open it again. If DocMac is in the list twice, or came
 <details>
 <summary><b>Does it send anything over the network?</b></summary>
 
-No usage data, ever. It looks up one domain name to test DNS in Mac Doctor. Listing updates runs `softwareupdate` and Homebrew, which contact their own servers.
+No usage data, ever. It looks up one domain name to test DNS in Mac Doctor. Listing updates runs `softwareupdate`, which contacts Apple, and `brew outdated`.
 </details>
 
 <details>

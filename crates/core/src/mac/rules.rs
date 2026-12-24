@@ -83,15 +83,16 @@ pub fn build() -> Vec<Rule> {
     // pypoetry/virtualenvs next to these holds real environments, not a cache
     r.push(rule("pip", "pip & Python cache", "pip, poetry and uv wheel caches.", Dev, User, 0.9, 0.0)
         .roots(vec![c.join("pip"), c.join("pypoetry/cache"), c.join("pypoetry/artifacts"), h.join(".cache/uv")]).age(14.0).procs(&["python*", "pip*", "poetry", "uv", "uvx"]).known());
+    // go keeps the inputs that fuzzing found, and ccache keeps your settings next to its cache
     r.push(rule("go", "Go cache", "Go build cache & modules.", Dev, User, 0.85, 0.0)
-        .roots(vec![c.join("go-build"), h.join("go/pkg/mod/cache")]).age(14.0).procs(&["go", "gopls", "compile", "link"]).known());
+        .roots(vec![c.join("go-build"), h.join("go/pkg/mod/cache")]).age(14.0).exclude(vec![c.join("go-build/fuzz")]).procs(&["go", "gopls", "compile", "link"]).known());
     r.push(rule("jvm", "Gradle/Ivy cache", "JVM build cache.", Dev, User, 0.7, 0.0)
         .roots(vec![h.join(".gradle/caches"), h.join(".gradle/daemon"), h.join(".ivy2/cache")]).age(30.0).procs(&["java", "gradle", "com.google.android.studio"]).known());
     r.push(rule("maven", "Maven repository", "Downloaded and locally installed artifacts.", Dev, User, 0.5, 0.2).roots(vec![h.join(".m2/repository")]).age(30.0).procs(&["java", "mvn"]));
     r.push(rule("pods", "CocoaPods and Carthage cache", "Libraries that are downloaded again when needed.", Dev, User, 0.85, 0.0)
         .roots(vec![c.join("CocoaPods"), c.join("org.carthage.CarthageKit")]).age(14.0).procs(&["pod", "ruby", "carthage"]).known());
     r.push(rule("ccache", "ccache / sccache", "C/C++/Rust compilation cache.", Dev, User, 0.9, 0.0)
-        .roots(vec![c.join("ccache"), c.join("Mozilla.sccache"), h.join(".ccache")]).age(14.0).procs(&["ccache", "sccache", "clang", "clang++", "rustc"]).known());
+        .roots(vec![c.join("ccache"), c.join("Mozilla.sccache"), h.join(".ccache")]).exclude(vec![c.join("ccache/ccache.conf"), h.join(".ccache/ccache.conf")]).age(14.0).procs(&["ccache", "sccache", "clang", "clang++", "rustc"]).known());
     // LocalHistory next to the caches is a history of your own edits
     let ide = [subdirs(c.join("JetBrains"), ""), subdirs(c.join("Google"), "").into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("AndroidStudio"))).collect()].concat();
     r.push(rule("jetbrains", "JetBrains and Android Studio cache", "IDE indexes & caches. The local history of your files stays.", Dev, User, 0.8, 0.05)

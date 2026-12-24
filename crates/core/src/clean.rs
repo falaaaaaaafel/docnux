@@ -110,7 +110,18 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
 }
 
 /// Move arbitrary user files (duplicates, large files) to quarantine.
-pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Report {
+pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Report { trash_seen(paths, i64::MAX, cfg, label) }
+
+/// Did the file change after `seen`, when the list was made? Docnux goes by the size alone.
+pub fn changed(_p: &std::path::Path, _seen: i64) -> bool {
+    #[cfg(target_os = "macos")]
+    return std::fs::symlink_metadata(_p).map_or(true, |m| crate::mac::vet::written(&m) > _seen);
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+/// `trash_files`, for a list that was made at `_seen`. DocMac leaves a file that changed since.
+pub fn trash_seen(paths: &[(PathBuf, u64)], _seen: i64, cfg: &Config, label: &str) -> Report {
     let mut rep = Report { dry_run: cfg.dry_run, ..Default::default() };
     let mut b = quarantine::new_batch(label);
     #[cfg(target_os = "macos")]
@@ -118,7 +129,7 @@ pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Repor
     for (p, bytes) in paths {
         let ok = guard::validate_under(p, &[crate::paths::home()]);
         #[cfg(target_os = "macos")]
-        let ok = ok.and_then(|_| gate.own_file(p));
+        let ok = ok.and_then(|_| gate.own_file(p, _seen));
         if let Err(e) = ok { rep.errors.push(format!("{}: {}", p.display(), e)); continue; }
         if cfg.dry_run { rep.freed += bytes; rep.removed += 1; continue; }
         let keep = cfg.quarantine_days > 0 || cfg!(target_os = "macos");

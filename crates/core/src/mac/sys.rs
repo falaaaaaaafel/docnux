@@ -69,6 +69,33 @@ pub fn bundle_bit(p: &Path) -> bool {
     n >= 10 && u16::from_be_bytes([b[8], b[9]]) & 0x2000 != 0
 }
 
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    static kCFURLIsPackageKey: *const c_void;
+    fn CFURLCreateFromFileSystemRepresentation(alloc: *const c_void, path: *const u8, len: isize, is_dir: u8) -> *const c_void;
+    fn CFURLCopyResourcePropertyForKey(url: *const c_void, key: *const c_void, value: *mut *const c_void, error: *mut *const c_void) -> u8;
+    fn CFGetTypeID(v: *const c_void) -> usize;
+    fn CFBooleanGetTypeID() -> usize;
+    fn CFBooleanGetValue(v: *const c_void) -> u8;
+    fn CFRelease(v: *const c_void);
+}
+
+/// Would Finder show this folder as one document?
+pub fn is_package(dir: &Path) -> Option<bool> {
+    let b = dir.as_os_str().as_bytes();
+    unsafe {
+        let url = CFURLCreateFromFileSystemRepresentation(std::ptr::null(), b.as_ptr(), b.len() as isize, 1);
+        if url.is_null() { return None; }
+        let mut v: *const c_void = std::ptr::null();
+        let ok = CFURLCopyResourcePropertyForKey(url, kCFURLIsPackageKey, &mut v, std::ptr::null_mut());
+        CFRelease(url);
+        if v.is_null() { return None; }
+        let r = (ok != 0 && CFGetTypeID(v) == CFBooleanGetTypeID()).then(|| CFBooleanGetValue(v) != 0);
+        CFRelease(v);
+        r
+    }
+}
+
 /// Every mounted volume.
 pub fn mounts() -> Option<Vec<PathBuf>> {
     let n = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };

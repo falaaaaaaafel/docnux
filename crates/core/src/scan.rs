@@ -62,6 +62,8 @@ pub struct Finding {
     pub manual: bool,
     /// Programs that must not run while this is cleaned.
     pub procs: Vec<String>,
+    /// When the scan looked.
+    pub seen: i64,
 }
 
 #[derive(Default)]
@@ -198,13 +200,19 @@ fn find_artifacts(dir: &Path, depth: u32, out: &Mutex<Vec<PathBuf>>) {
 }
 
 fn project_age(art: &Path, now: i64) -> f32 {
-    let Some(parent) = art.parent() else { return 0.0 };
+    if art.parent().is_none() { return 0.0; }
+    ((now - project_time(art)).max(0) as f32) / 86400.0
+}
+
+/// When someone last worked on the project that the build folder `art` belongs to.
+pub(crate) fn project_time(art: &Path) -> i64 {
+    let Some(parent) = art.parent() else { return i64::MAX };
     let mut newest = 0i64;
     for f in ["package.json", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "pyproject.toml", "requirements.txt", "tox.ini", ".git/index", ".git/HEAD"] {
         if let Ok(m) = std::fs::metadata(parent.join(f)) { newest = newest.max(m.mtime()); }
     }
     if newest == 0 { if let Ok(m) = std::fs::metadata(parent) { newest = m.mtime(); } }
-    ((now - newest).max(0) as f32) / 86400.0
+    newest
 }
 
 fn artifact_regen(name: &str) -> f32 {
@@ -353,7 +361,7 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<Str
     #[cfg(target_os = "macos")]
     if rule.locked && !crate::mac::access::full_disk() {
         return Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope, regen: rule.regen, sens: rule.sens, roots: vec![], guard: GuardMode::None,
-            items: vec![], bytes: 0, files: 0, risk: 1.0, in_use: false, hold: Hold::Locked, direct: false, manual: true, procs });
+            items: vec![], bytes: 0, files: 0, risk: 1.0, in_use: false, hold: Hold::Locked, direct: false, manual: true, procs, seen: now });
     }
     let (mut items, roots, guard) = match &rule.src {
         Source::Children { roots, filter, own_only, depth, exclude } => {
@@ -379,7 +387,7 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<Str
              else { items.iter().map(|i| i.risk * i.bytes as f32).sum::<f32>() / bytes as f32 };
     Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope,
         regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use,
-        hold: if rule.view { Hold::ViewOnly } else { Hold::None }, direct: rule.direct, manual: rule.manual, procs })
+        hold: if rule.view { Hold::ViewOnly } else { Hold::None }, direct: rule.direct, manual: rule.manual, procs, seen: now })
 }
 
 pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> { scan_at(rules, d, o, pr, crate::fmt::now()) }

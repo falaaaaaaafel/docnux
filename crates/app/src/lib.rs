@@ -57,6 +57,10 @@ struct State {
     snd: sound::Sound,
     dup_rows: Vec<(usize, Option<(PathBuf, u64)>)>,
     dup_checked: Vec<bool>,
+    dup_at: i64,                              // when each list was made
+    lens_at: i64,
+    large_at: i64,
+    media_at: i64,
     lens_path: PathBuf,
     lens_nodes: Vec<Option<lens::Node>>,
     lens_sel: Option<usize>,
@@ -489,7 +493,7 @@ fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf) {
     a.set_lens_busy(true); a.set_lens_has_sel(false); a.set_lens_hover(-1); st.lens_sel = None;
     // a lone "~" says little, so the home folder is spelled out
     a.set_lens_path(ss(if path == paths::home() { path.display().to_string() } else { tilde(&path) }));
-    st.lens_path = path.clone();
+    st.lens_path = path.clone(); st.lens_at = fmt::now();
     std::thread::spawn(move || {
         let nodes = lens::children(&path);
         post(move |ui, st| if st.lens_path == path { lens_show(ui, st, nodes) });
@@ -565,9 +569,10 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     }
 }
 
-fn run_trash(list: Vec<(PathBuf, u64)>, label: &'static str, st: &State, done: impl FnOnce(&MainWindow, &mut State, clean::Report) + Send + 'static) {
+/// `seen` is when the list was made.
+fn run_trash(list: Vec<(PathBuf, u64)>, seen: i64, label: &'static str, st: &State, done: impl FnOnce(&MainWindow, &mut State, clean::Report) + Send + 'static) {
     let cfg = st.cfg.clone();
-    std::thread::spawn(move || { let rep = clean::trash_files(&list, &cfg, label); post(move |ui, st| done(ui, st, rep)); });
+    std::thread::spawn(move || { let rep = clean::trash_seen(&list, seen, &cfg, label); post(move |ui, st| done(ui, st, rep)); });
 }
 
 fn report_msg(rep: &clean::Report, dry: bool) -> String {
@@ -647,7 +652,7 @@ fn wire(ui: &MainWindow) {
     a.on_dupes_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
         if a.get_dupe_busy() { return; }
-        a.set_dupe_busy(true); a.set_dupes(model(vec![])); a.set_dupe_sel_count(0);
+        a.set_dupe_busy(true); a.set_dupes(model(vec![])); a.set_dupe_sel_count(0); st.dup_at = fmt::now();
         let pr = Arc::new(dupes::Progress::default()); st.dup_prog = pr.clone();
         let p2 = pr.clone();
         st.dup_timer.start(TimerMode::Repeated, Duration::from_millis(150), move || { ctx(|ui, _| {
@@ -697,13 +702,15 @@ fn wire(ui: &MainWindow) {
     }); });
     a.on_dupes_clean(|| { ctx(|ui, st| {
         // files may have changed since the scan: a group is only touched while an unticked copy is still there
+        let seen = st.dup_at;
+        let intact = |p: &std::path::Path, size: u64| dupes::intact(p, size) && !clean::changed(p, seen);
         let safe: std::collections::HashSet<usize> = st.dup_rows.iter().enumerate().filter(|(i, _)| !st.dup_checked[*i])
-            .filter_map(|(_, r)| r.1.as_ref().filter(|(p, size)| dupes::intact(p, *size)).map(|_| r.0)).collect();
-        let list: Vec<(PathBuf, u64)> = st.dup_rows.iter().enumerate().filter(|(i, r)| st.dup_checked[*i] && safe.contains(&r.0)).filter_map(|(_, r)| r.1.clone()).filter(|(p, size)| dupes::intact(p, *size)).collect();
+            .filter_map(|(_, r)| r.1.as_ref().filter(|(p, size)| intact(p, *size)).map(|_| r.0)).collect();
+        let list: Vec<(PathBuf, u64)> = st.dup_rows.iter().enumerate().filter(|(i, r)| st.dup_checked[*i] && safe.contains(&r.0)).filter_map(|(_, r)| r.1.clone()).filter(|(p, size)| intact(p, *size)).collect();
         if list.is_empty() { toast(ui, st, "These files changed since the scan. Scan again first."); return; }
         let dry = st.cfg.dry_run;
         let _ = ui;
-        run_trash(list, "Duplicates", st, move |ui, st, rep| {
+        run_trash(list, seen, "Duplicates", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
             if !dry { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
                 let a = ui.global::<AppState>();
@@ -741,7 +748,7 @@ fn wire(ui: &MainWindow) {
     a.on_lens_trash(|| { ctx(|_ui, st| {
         let Some(Some(n)) = st.lens_sel.and_then(|i| st.lens_nodes.get(i).cloned()) else { return };
         let dry = st.cfg.dry_run;
-        run_trash(vec![(n.path.clone(), n.bytes)], "Space Lens", st, move |ui, st, rep| {
+        run_trash(vec![(n.path.clone(), n.bytes)], st.lens_at, "Space Lens", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
             if !dry { let p = st.lens_path.clone(); load_lens(ui, st, p); }
         });
@@ -751,7 +758,7 @@ fn wire(ui: &MainWindow) {
     a.on_large_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
         if a.get_large_busy() { return; }
-        a.set_large_busy(true); a.set_large(model(vec![])); a.set_large_sel_count(0);
+        a.set_large_busy(true); a.set_large(model(vec![])); a.set_large_sel_count(0); st.large_at = fmt::now();
         let min = st.cfg.large_min_mb * 1024 * 1024;
         let home = paths::home();
         std::thread::spawn(move || {
@@ -778,7 +785,7 @@ fn wire(ui: &MainWindow) {
     a.on_large_clean(|| { ctx(|_ui, st| {
         let list: Vec<(PathBuf, u64)> = st.large.iter().enumerate().filter(|(i, _)| st.large_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
         let dry = st.cfg.dry_run;
-        run_trash(list, "Large files", st, move |ui, st, rep| {
+        run_trash(list, st.large_at, "Large files", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
             if !dry {
                 st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
@@ -795,7 +802,7 @@ fn wire(ui: &MainWindow) {
     a.on_media_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
         if a.get_media_busy() { return; }
-        a.set_media_busy(true); a.set_media(model(vec![])); a.set_media_sel_count(0);
+        a.set_media_busy(true); a.set_media(model(vec![])); a.set_media_sel_count(0); st.media_at = fmt::now();
         let (ad, ld) = (st.cfg.artifact_days as f32 / 3.0, st.cfg.artifact_days as f32);
         std::thread::spawn(move || {
             let v = media::scan(30.0f32.min(ad.max(14.0)), 14.0, ld.max(30.0));
@@ -822,7 +829,7 @@ fn wire(ui: &MainWindow) {
     a.on_media_clean(|| { ctx(|_ui, st| {
         let list: Vec<(PathBuf, u64)> = st.media.iter().enumerate().filter(|(i, _)| st.media_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
         let dry = st.cfg.dry_run;
-        run_trash(list, "Media & downloads", st, move |ui, st, rep| {
+        run_trash(list, st.media_at, "Media & downloads", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
             if !dry {
                 st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
@@ -1056,7 +1063,7 @@ pub fn run(version: &'static str) {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(),
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_sel: None,
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], dup_at: 0, lens_at: 0, large_at: 0, media_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_sel: None,
         large: vec![], large_checked: vec![], apps_all: vec![], apps_view: vec![], app_left: vec![], startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));

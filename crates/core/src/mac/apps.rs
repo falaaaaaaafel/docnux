@@ -99,7 +99,7 @@ pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
 }
 
 /// Does another copy of this app stay behind? Then its files stay too.
-fn other_copy(a: &App, dirs: &[PathBuf]) -> bool { find(dirs).iter().any(|p| *p != a.path && mac::bundle_id(p).as_deref() == Some(a.bundle.as_str())) }
+fn other_copy(a: &App, dirs: &[PathBuf]) -> bool { find(dirs).iter().any(|p| *p != a.path && mac::bundle_id(p).is_some_and(|b| b.eq_ignore_ascii_case(&a.bundle))) }
 
 pub fn uninstall(a: &App, left: bool, cfg: &Config) -> Result<Report, String> { uninstall_in(a, left, cfg, &dirs()) }
 
@@ -115,7 +115,11 @@ pub fn uninstall_in(a: &App, left: bool, cfg: &Config, dirs: &[PathBuf]) -> Resu
     let keep = !left || other_copy(a, dirs);
     let rest = if keep { vec![] } else { leftovers(a) };
     let mut rep = Report { dry_run: cfg.dry_run, ..Default::default() };
-    if a.kind == Kind::App { gate.app(&a.path)?; }
+    gate.app(&a.path)?;
+    // Homebrew removes everything the cask brought, and the question named one app
+    if a.kind == Kind::Cask && casks().iter().filter(|(p, t)| **t == a.id && p.extension().is_some_and(|e| e == "app")).count() > 1 {
+        return Err(format!("Homebrew would remove other apps with it. Remove them in Terminal: brew uninstall --cask {}", a.id));
+    }
     if cfg.dry_run {
         rep.freed = a.bytes + rest.iter().map(|x| x.1).sum::<u64>();
         rep.removed = 1 + rest.len();

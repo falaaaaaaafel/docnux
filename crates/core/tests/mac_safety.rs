@@ -45,7 +45,7 @@ fn trash(p: &Path) -> clean::Report { clean::trash_files(&[(p.to_path_buf(), 1)]
 /// A finding that points straight at `p`, as a broken rule would make it.
 fn forged(p: &Path) -> Finding {
     Finding { id: "x".into(), name: "x".into(), desc: "".into(), cat: catalog::Cat::Cache, scope: catalog::Scope::User, regen: 1.0, sens: 0.0, roots: vec![p.parent().unwrap().into()], guard: GuardMode::Child,
-        items: vec![Item { target: Target::Path(p.into()), name: "x".into(), bytes: 1, files: 1, age_days: 99.0, risk: 0.0 }], bytes: 1, files: 1, risk: 0.0, in_use: false, hold: Hold::None, direct: true, manual: false, procs: vec![] }
+        items: vec![Item { target: Target::Path(p.into()), name: "x".into(), bytes: 1, files: 1, age_days: 99.0, risk: 0.0 }], bytes: 1, files: 1, risk: 0.0, in_use: false, hold: Hold::None, direct: true, manual: false, procs: vec![], seen: i64::MAX }
 }
 #[track_caller]
 fn refused(r: clean::Report, p: &Path) {
@@ -73,6 +73,9 @@ fn macos_answers() {
     assert!(sys::processes().unwrap().iter().any(|p| p.exe == std::env::current_exe().unwrap()));
     assert!(sys::open_paths().is_some());
     assert!(live::running().is_some());
+    // what Finder shows as one document
+    let ask = |p: &str| { let p = _h.h.join(p); fs::create_dir_all(&p).unwrap(); sys::is_package(&p) };
+    assert_eq!((ask("a.app"), ask("a.rtfd"), ask("plain"), ask("tool.unknown-kind")), (Some(true), Some(true), Some(false), Some(false)));
     assert!(distro::detect().name.starts_with("macOS 1"), "{}", distro::detect().name);
 }
 
@@ -176,7 +179,7 @@ fn some_things_are_never_touched() {
     for p in ["Library/Keychains/login.keychain-db", "LIBRARY/KeyChains/other", "Library/Mail/V10/a", "Library/Messages/chat.db", "Library/Photos/x", "Library/Calendars/x", "Library/Safari/Bookmarks.plist", "Library/Accounts/x",
         "Library/Application Support/AddressBook/x", "Library/Application Support/MobileSync/Backup/x", "Library/Application Support/com.apple.TCC/TCC.db", "Library/Application Support/1Password/x", "Library/Caches/com.bitwarden.desktop/x",
         "Library/Group Containers/group.com.apple.notes/NoteStore.sqlite", "Library/Containers/com.apple.Notes/Data/x", "Library/Containers/com.apple.mail/Data/Library/Mail/x", "Library/Mobile Documents/x", "Library/CloudStorage/GoogleDrive/x",
-        "Pictures/Photos Library.photoslibrary/originals/a.heic", ".ssh/config", ".gnupg/x", ".aws/credentials", ".config/gh/hosts.yml", "Documents/passwords.kdbx", "Library/Application Support/Ledger Live/x"] {
+        "Pictures/Photos Library.photoslibrary/originals/a.heic", ".ssh/config", ".gnupg/x", ".aws/credentials", ".config/gh/hosts.yml", "Documents/passwords.kdbx", "Documents/wallet.psafe3", "Pictures/Aperture.aplibrary/x", "Pictures/Lightroom/Catalog.lrcat", "Pictures/Session.cocatalog/x", "Library/Application Support/Ledger Live/x"] {
         let f = h.put(p, "x");
         assert!(guard::protected(&f), "{p}");
         refused(clean_all(&[forged(&f)]), &f);
@@ -442,8 +445,97 @@ fn vet_reports_a_reason() {
     let h = home();
     let f = h.put("Downloads/x", "x");
     let gate = Gate::new();
-    assert_eq!(gate.own_file(&f), Ok(()));
+    assert_eq!(gate.own_file(&f, i64::MAX), Ok(()));
     assert!(vet::never(Path::new("Library/Keychains")) && !vet::never(Path::new("Downloads/x")));
     fs::remove_file(&f).unwrap();
-    assert!(gate.own_file(&f).is_err());
+    assert!(gate.own_file(&f, i64::MAX).is_err());
+}
+
+#[test]
+fn sync_folders_are_found_anywhere() {
+    let h = home();
+    let big = "x".repeat(300_000);
+    // by the name of the folder, by what the sync program leaves in it, and by Dropbox's own notes
+    let files = [h.put("Documents/Nextcloud/a.bin", &big), h.put("Documents/shared/a.bin", &big), h.put("Movies/team/deep/a.bin", &big), h.put("Work files/a.bin", &big)];
+    h.put("Documents/shared/.sync_0a1b2c.db", "x");
+    fs::create_dir_all(h.h.join("Movies/team/.stfolder")).unwrap();
+    h.put(".dropbox/info.json", &format!(r#"{{"personal": {{"path": "{}", "host": 1}}}}"#, h.h.join("Work files").display()));
+    let here = [h.put("Documents/plain/a.bin", &big), h.put("Documents/plain/b.bin", &big)];
+    let r = cloud::roots();
+    for p in &files { assert!(cloud::holds(p, &r), "{}", p.display()); refused(trash(p), p); refused(clean_all(&[forged(p)]), p); }
+    for p in &here { assert!(!cloud::holds(p, &r), "{}", p.display()); }
+    let g = dupes::find(&[h.h.join("Documents"), h.h.join("Movies")], 1024, &dupes::Progress::default());
+    assert!(g.len() == 1 && g[0].files.len() == 2 && g[0].files.iter().all(|f| here.contains(&f.path)), "{g:?}");
+    let l = lens::largest(&[h.h.clone()], 1024, 50, docnux_core::fmt::now());
+    assert!(l.len() == 2 && l.iter().all(|f| here.contains(&f.path)), "{:?}", l.iter().map(|f| &f.path).collect::<Vec<_>>());
+    // nor does a folder go that holds one
+    for (dir, f) in [("Downloads/moved", "Downloads/moved/Nextcloud/x"), ("Downloads/also moved", "Downloads/also moved/in/.stfolder/x")] { let f = h.put(f, "x"); refused(trash(&h.h.join(dir)), &f); }
+}
+
+#[test]
+fn archives_of_apps_are_one_thing() {
+    let h = home();
+    let big = "x".repeat(300_000);
+    for p in ["Documents/People.abbu/Images/1", "Documents/People.abbu/Images/2", "Documents/Letters.mbox/mbox", "Documents/Dates.icbu/x", "Documents/Notes.rtfd/a.png"] { h.put(p, &big); }
+    assert!(dupes::find(&[h.h.join("Documents")], 1024, &dupes::Progress::default()).is_empty());
+    for p in ["Documents/People.abbu/Images/1", "Documents/Letters.mbox/mbox"] { let p = h.h.join(p); refused(trash(&p), &p); }
+}
+
+#[test]
+fn what_changed_since_the_scan_stays() {
+    let h = home();
+    let now = docnux_core::fmt::now();
+    // a list that was made before the file was there
+    let f = h.put("Downloads/a", "x");
+    refused(clean::trash_seen(&[(f.clone(), 1)], now - 60, &Config::default(), "t"), &f);
+    assert!(clean::changed(&f, now - 60) && !clean::changed(&f, now + 60));
+    let cache = h.put("Library/Caches/com.example.tool/x", "x");
+    let before = Finding { direct: false, seen: now - 60, ..forged(cache.parent().unwrap()) };
+    refused(clean_all(&[before.clone()]), &cache);
+    assert_eq!(clean_all(&[Finding { seen: now + 60, ..before }]).removed, 1);
+    // someone works on the project again
+    let m = h.put("code/site/node_modules/x/index.js", "x");
+    let p = h.put("code/site/package.json", "{}");
+    let a = scan_later(100).into_iter().find(|x| x.id == "artifacts").unwrap();
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(200 * 86400);
+    fs::File::options().write(true).open(&p).unwrap().set_modified(later).unwrap();
+    refused(clean_all(&[a]), &m);
+}
+
+#[test]
+fn settings_next_to_a_cache_stay() {
+    let h = home();
+    let conf = [h.put(".ccache/ccache.conf", "max_size = 5G"), h.put("Library/Caches/ccache/ccache.conf", "x"), h.put("Library/Caches/go-build/fuzz/x", "x")];
+    let old = [h.put(".ccache/0/a", "x"), h.put("Library/Caches/ccache/1/a", "x"), h.put("Library/Caches/go-build/00/a", "x")];
+    let rep = clean_all(&scan_later(100));
+    assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+    assert!(conf.iter().all(|p| p.exists()) && old.iter().all(|p| !p.exists()));
+}
+
+#[test]
+fn quarantine_does_not_expire_by_surprise() {
+    let h = home();
+    let day = 86400;
+    let now = docnux_core::fmt::now();
+    let f = h.put("Downloads/a", "x");
+    trash(&f);
+    let there = |n: usize| assert_eq!(quarantine::list().len(), n);
+    // a clock that is years ahead, and right again later
+    quarantine::purge_old_at(30, now + 3000 * day); there(1);
+    quarantine::purge_old_at(30, now); there(1);
+    quarantine::purge_old_at(30, now + 31 * day); there(1);
+    quarantine::purge_old_at(30, now + 31 * day + 60); there(1);
+    quarantine::purge_old_at(30, now + 32 * day); there(0);
+    // what could not go back stays until the user deletes it
+    fs::create_dir_all(&f.parent().unwrap()).unwrap();
+    let f = h.put("Downloads/b", "old");
+    trash(&f);
+    fs::write(&f, "new").unwrap();
+    assert_eq!(quarantine::restore(quarantine::list()[0].id).unwrap().kept, 1);
+    for d in [31, 33, 400] { quarantine::purge_old_at(30, now + d * day); }
+    there(1);
+    fs::remove_file(&f).unwrap();
+    assert_eq!(quarantine::restore(quarantine::list()[0].id).unwrap().done, 1);
+    there(0);
+    assert_eq!(fs::read_to_string(&f).unwrap(), "old");
 }

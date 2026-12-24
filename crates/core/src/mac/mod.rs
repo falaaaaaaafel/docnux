@@ -3,7 +3,7 @@
 //!
 //! One principle runs through all of it: when DocMac cannot tell, it leaves the file alone.
 use crate::catalog::Rule;
-use crate::scan::{Finding, Hold};
+use crate::scan::{Finding, GuardMode, Hold};
 use std::collections::HashSet;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
@@ -27,8 +27,8 @@ pub enum Step { Into, /// An app or a library: one thing, never taken apart
 
 pub fn step(p: &Path, md: &Metadata) -> Step {
     if sys::dataless(md) { return Step::Skip; }
-    if !md.is_dir() { return Step::Into; }
-    if !access::may_enter(p) || cloud::known().iter().any(|r| r == p) || cloud::marked(p) { return Step::Skip; }
+    if !md.is_dir() { return if vet::secret_name(p) { Step::Skip } else { Step::Into }; }
+    if !access::may_enter(p) || cloud::known().iter().any(|r| r == p) || cloud::marked(p) || cloud::named(p) { return Step::Skip; }
     if package::is(p) { return if vet::protected(p) { Step::Skip } else { Step::Whole }; }
     Step::Into
 }
@@ -41,6 +41,8 @@ pub fn keep_offers(v: &mut Vec<PathBuf>, rule: &Rule, running: &Option<HashSet<S
     v.retain(|p| !vet::protected(p) && !cloud::holds(p, &clouds) && !(rule.procs.is_empty() && live::owner_runs(p, running)));
 }
 
+const CHANGED: &str = "changed since the scan, so scan again";
+
 /// Everything a cleanup must pass before a file moves or goes. Made anew for each cleanup.
 pub struct Gate { clouds: Vec<PathBuf>, live: live::Live }
 impl Gate {
@@ -49,21 +51,24 @@ impl Gate {
     /// Something a rule found. The app it belongs to must be closed.
     pub fn rule(&self, f: &Finding, p: &Path) -> Result<(), String> {
         if f.hold != Hold::None { return Err("is only shown".into()); }
-        vet::vet(p, &self.clouds, &self.live)?;
+        let new = vet::vet(p, false, &self.clouds, &self.live)?;
+        // the scan judged it by its age. What is on the known list can be made again, however new it is
+        if !f.direct && (new.change > f.seen || (f.guard == GuardMode::Artifact && crate::scan::project_time(p) > f.seen)) { return Err(CHANGED.into()); }
         self.closed(f, p)
     }
 
-    /// Something the user picked from their own folders.
-    pub fn own_file(&self, p: &Path) -> Result<(), String> {
+    /// Something the user picked from their own folders, in a list that was made at `seen`.
+    pub fn own_file(&self, p: &Path, seen: i64) -> Result<(), String> {
         let rel = p.strip_prefix(crate::paths::home()).map_err(|_| "outside your home folder")?;
         let top = rel.components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).unwrap_or_default();
         if top == "library" || top.starts_with('.') { return Err("belongs to your apps".into()); }
-        vet::vet(p, &self.clouds, &self.live)
+        if vet::vet(p, true, &self.clouds, &self.live)?.write > seen { return Err(CHANGED.into()); }
+        Ok(())
     }
 
     /// An app, or something it left behind.
-    pub fn app(&self, app: &Path) -> Result<(), String> { vet::contents(app, &std::fs::canonicalize(app).map_err(|e| e.to_string())?, &self.live) }
-    pub fn leftover(&self, p: &Path) -> Result<(), String> { vet::vet(p, &self.clouds, &self.live) }
+    pub fn app(&self, app: &Path) -> Result<(), String> { vet::contents(app, &std::fs::canonicalize(app).map_err(|e| e.to_string())?, false, &self.live).map(|_| ()) }
+    pub fn leftover(&self, p: &Path) -> Result<(), String> { vet::vet(p, false, &self.clouds, &self.live).map(|_| ()) }
 
     fn closed(&self, f: &Finding, p: &Path) -> Result<(), String> {
         self.live.with(|now| {
