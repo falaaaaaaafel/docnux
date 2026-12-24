@@ -26,7 +26,15 @@ const PROC_PIDFDVNODEPATHINFO: c_int = 2;
 #[repr(C)]
 struct FdPath { file: [u64; 3], node: libc::vnode_info_path }
 
-extern "C" { fn setiopolicy_np(kind: c_int, scope: c_int, policy: c_int) -> c_int; }
+// sys/codesign.h
+const CS_OPS_CDHASH: u32 = 5;
+// sys/stdio.h: a link anywhere on the way is an error
+const RENAME_NOFOLLOW_ANY: u32 = 0x10;
+
+extern "C" {
+    fn setiopolicy_np(kind: c_int, scope: c_int, policy: c_int) -> c_int;
+    fn csops(pid: libc::pid_t, op: u32, to: *mut c_void, size: usize) -> c_int;
+}
 
 fn cstr(p: &Path) -> Option<CString> { CString::new(p.as_os_str().as_bytes()).ok() }
 
@@ -169,8 +177,17 @@ pub fn open_paths() -> Option<Vec<PathBuf>> {
     Some(v)
 }
 
-/// Rename that fails when something already stands at `to`.
+/// What identifies the program that runs now, from its signature: 40 hexadecimal digits. macOS keeps it for as long as
+/// the program runs, whatever happens to the file.
+pub fn code_hash() -> Option<String> {
+    let mut h = [0u8; 20];
+    let ok = unsafe { csops(libc::getpid(), CS_OPS_CDHASH, h.as_mut_ptr() as *mut c_void, h.len()) } == 0;
+    (ok && h != [0; 20]).then(|| h.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Rename that fails when something already stands at `to`. For an administrator it also fails when a link is on the
+/// way, because someone else could have put it there.
 pub fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     let (Some(a), Some(b)) = (cstr(from), cstr(to)) else { return Err(std::io::ErrorKind::InvalidInput.into()) };
-    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL | if libc::geteuid() == 0 { RENAME_NOFOLLOW_ANY } else { 0 }) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }

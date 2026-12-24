@@ -1,15 +1,20 @@
 //! Uninstaller: installed apps per package manager + leftover detection.
+use crate::config::Config;
 use crate::distro::{Distro, Pkg};
-use crate::paths;
+use crate::uninstall::{By, Done, Job, Part};
+use crate::{clean, paths, proto, walk};
 use crate::scan::run_cmd;
-use crate::walk;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind { Pkg, Flatpak }
 
 #[derive(Clone, Debug)]
 pub struct App { pub name: String, pub id: String, pub kind: Kind, pub bytes: u64, pub desc: String }
+impl App {
+    /// Tells it apart from every other app in the list.
+    pub fn key(&self) -> String { format!("{:?}:{}", self.kind, self.id) }
+}
 
 fn libish(n: &str) -> bool {
     n.starts_with("lib") || n.starts_with("linux-") || n.starts_with("python3-") || n.starts_with("python-") || n.starts_with("perl-")
@@ -89,7 +94,96 @@ pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
     out
 }
 
+/// `leftovers`, each of them ticked.
+pub fn parts(a: &App) -> Vec<Part> { leftovers(a).into_iter().map(|(path, bytes)| Part { path, bytes, by: By::Id, admin: false, on: true }).collect() }
+
+/// The programs that you run right now, as the paths they were started from.
+fn running() -> Vec<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let mut v = vec![];
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        if !e.metadata().is_ok_and(|m| m.uid() == paths::uid()) { continue; }
+        v.extend(std::fs::read_link(e.path().join("exe")));
+        // a script runs inside its interpreter, and shows up only here
+        if let Ok(c) = std::fs::read(e.path().join("cmdline")) {
+            v.extend(c.split(|b| *b == 0).take(2).map(|a| PathBuf::from(String::from_utf8_lossy(a).into_owned())).filter(|p| p.is_absolute()));
+        }
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Files of a package, as its package manager lists them.
+fn files_of(d: &Distro, name: &str) -> Vec<PathBuf> {
+    let o = match d.pkg {
+        Pkg::Pacman => run_cmd("pacman", &["-Qlq", "--", name]),
+        Pkg::Apt => run_cmd("dpkg", &["-L", "--", name]),
+        Pkg::Dnf | Pkg::Zypper => run_cmd("rpm", &["-ql", "--", name]),
+        _ => None,
+    };
+    o.unwrap_or_default().lines().filter(|l| l.starts_with('/') && !l.ends_with('/')).map(PathBuf::from).collect()
+}
+
+/// Does a file of the package run? /bin and /usr/bin are often the same folder, so the real path counts as well.
+fn runs(files: &[PathBuf], running: &[PathBuf]) -> bool {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let is_file = |p: &PathBuf| p.is_file();
+    files.iter().filter(|p| is_file(p)).any(|f| running.contains(f) || running.contains(&real(f)))
+}
+
+/// Remove the apps and move their leftovers to Quarantine. One transaction for each package manager, so there is one
+/// question for a password at most.
+pub fn remove(jobs: Vec<Job>, cfg: &Config, d: &Distro) -> Vec<Done> {
+    if cfg.dry_run { return jobs.iter().map(|j| Done { name: j.app.name.clone(), ok: true, note: "Would be removed".into(), freed: j.bytes(), quarantined: 0 }).collect(); }
+    let running = running();
+    let boxes: Vec<String> = if d.flatpak { run_cmd("flatpak", &["ps", "--columns=application"]).unwrap_or_default().lines().map(|l| l.trim().to_string()).collect() } else { vec![] };
+    let mut out: Vec<Option<Done>> = jobs.iter().map(|j| {
+        let open = match j.app.kind { Kind::Flatpak => boxes.contains(&j.app.id), Kind::Pkg => runs(&files_of(d, &j.app.id), &running) };
+        open.then(|| Done::no(j, "Skipped because it is open. Quit it first"))
+    }).collect();
+    let names: Vec<String> = jobs.iter().zip(&out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg).map(|(j, _)| j.app.id.clone()).collect();
+    if !names.is_empty() {
+        let r = proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) });
+        if let Err(e) = r { for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg) { *o = Some(Done::no(j, e.clone())); } }
+    }
+    for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Flatpak) {
+        if let Err(e) = uninstall_flatpak(&j.app.id) { *o = Some(Done::no(j, e)); }
+    }
+    jobs.iter().zip(out).map(|(j, o)| o.unwrap_or_else(|| {
+        let left: Vec<(PathBuf, u64)> = j.parts.iter().map(|p| (p.path.clone(), p.bytes)).collect();
+        let rep = clean::trash_files(&left, cfg, &format!("Leftovers of {}", j.app.name));
+        let mut note = if rep.quarantined > 0 { format!("Removed, {} of leftovers moved to Quarantine", crate::fmt::bytes(rep.quarantined)) } else { "Removed".into() };
+        if !rep.errors.is_empty() { note += &format!(". {} leftover files stayed: {}", rep.errors.len(), rep.errors[0]); }
+        Done { name: j.app.name.clone(), ok: true, note, freed: j.app.bytes + rep.freed, quarantined: rep.quarantined }
+    })).collect()
+}
+
 pub fn uninstall_flatpak(id: &str) -> Result<(), String> {
     let ok = std::process::Command::new("flatpak").args(["uninstall", "-y", "--noninteractive", id]).status().map_err(|e| e.to_string())?.success();
     if ok { Ok(()) } else { Err("flatpak failed".into()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn open_programs_are_recognised() {
+        let me = std::env::current_exe().unwrap();
+        let r = running();
+        assert!(runs(&["/etc/hostname".into(), me.clone()], &r) && !runs(&["/etc/hostname".into(), me.with_extension("other")], &r));
+        // the same program through a link, as /bin and /usr/bin are
+        let l = std::env::temp_dir().join(format!("docnux-link-{}", std::process::id()));
+        let _ = std::fs::remove_file(&l);
+        std::os::unix::fs::symlink(&me, &l).unwrap();
+        assert!(runs(&[l.clone()], &r));
+        std::fs::remove_file(&l).unwrap();
+    }
+    #[test]
+    fn dry_run_removes_nothing() {
+        let a = App { name: "x".into(), id: "x".into(), kind: Kind::Pkg, bytes: 5, desc: String::new() };
+        let j = Job { app: a, parts: vec![Part { path: "/nowhere".into(), bytes: 7, by: By::Id, admin: false, on: true }], reset: false };
+        let r = remove(vec![j], &Config { dry_run: true, ..Default::default() }, &crate::distro::detect());
+        assert!(r[0].ok && r[0].freed == 12);
+    }
 }

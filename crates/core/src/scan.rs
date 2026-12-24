@@ -117,9 +117,12 @@ fn parse_size(tok: &str) -> u64 {
 }
 
 /// Paths below /tmp and /var/tmp that a running process has open, works in, or listens on.
-fn open_temp_paths() -> Vec<PathBuf> {
+fn open_temp_paths() -> Vec<PathBuf> { open_paths(|p| p.starts_with("/tmp") || p.starts_with("/var/tmp")) }
+
+/// The same for any place. Programs of other users do not show theirs.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn open_paths(temp: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = vec![];
-    let temp = |p: &Path| p.starts_with("/tmp") || p.starts_with("/var/tmp");
     for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
         if !e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()) { continue; }
         let links = std::fs::read_dir(e.path().join("fd")).into_iter().flatten().flatten().map(|f| f.path());

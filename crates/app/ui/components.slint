@@ -30,16 +30,19 @@ export component Press inherits Rectangle {
     out property <bool> pressed: ta.pressed && enabled;
     out property <bool> hovered: ta.has-hover && enabled;
     callback clicked();
-    function go() { if root.enabled { if !root.silent { AppState.tap(); } root.clicked(); } }
+    function go(shift: bool) { if root.enabled { AppState.shift = shift; if !root.silent { AppState.tap(); } root.clicked(); } }
     accessible-role: button;
     accessible-label: label;
     accessible-enabled: enabled;
-    accessible-action-default => { root.go(); }
-    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.go(); } }
+    accessible-action-default => { root.go(false); }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default;
+        property <bool> shift;
+        pointer-event(e) => { if e.kind == PointerEventKind.down { self.shift = e.modifiers.shift; } }
+        clicked => { root.go(self.shift); } }
     fs := FocusScope {
         enabled: root.enabled; focus-on-click: false;
         key-pressed(e) => {
-            if e.text == Key.Return || e.text == " " { root.go(); return accept; }
+            if e.text == Key.Return || e.text == " " { root.go(e.modifiers.shift); return accept; }
             return reject;
         }
     }
@@ -178,6 +181,18 @@ export component Row inherits Rectangle {
     Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 
+// What a list of rows with ticks offers above it.
+export component PickBar inherits HorizontalLayout {
+    in property <int> n;                 // ticked
+    in property <bool> hint: true;
+    callback all(bool);
+    height: 48px; padding-left: 4px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
+    Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { root.all(true); } }
+    Btn { text: @tr("Clear"); height: 32px; pad: 12px; enabled: root.n > 0; clicked => { root.all(false); } }
+    Text { height: 32px; horizontal-stretch: 1; min-width: 0px; text: root.hint ? @tr("Shift-click ticks every row in between") : ""; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+    @children
+}
+
 // Line chart. The value stands next to it, so the drawing stays quiet: a baseline, a line and a soft fill.
 export component Chart inherits Rectangle {
     in property <string> line;
@@ -229,7 +244,10 @@ component Ink inherits Text { font-family: Theme.mono; font-size: 13px; color: T
 
 component Entry inherits HorizontalLayout {
     in property <string> name; in property <string> value; in property <color> tint: Theme.ink;
+    in property <bool> boxed; in property <bool> on;    // a tick in front
     height: 24px; spacing: 12px;
+    if root.boxed : VerticalLayout { alignment: center; horizontal-stretch: 0; Rectangle { width: 13px; height: 13px; border-width: 1.5px; border-color: Theme.ink; background: root.on ? Theme.ink : transparent;
+        if root.on : Icon { kind: Ic.check; size: 11px; tint: Theme.paper; x: 1px; y: 1px; } } }
     Ink { text: root.name; color: root.tint; horizontal-stretch: 1; min-width: 0px; }
     Ink { text: root.value; color: root.tint; horizontal-stretch: 0; min-width: min(self.preferred-width, 160px); max-width: 160px; horizontal-alignment: right; }
 }
@@ -273,6 +291,7 @@ export component Receipt inherits Rectangle {
     in property <bool> option-on;
     in property <int> hot: -1;
     in property <bool> pickable;                // lines can be clicked
+    in property <bool> boxed;                   // lines show whether they are ticked
     callback act(); callback toggled(); callback picked(int); callback hover(int);
     property <length> pad: 28px;
     property <length> feed: root.strip ? 0px : -(root.height + 8px) * (1 - AppState.feed) * (1 - AppState.feed) * (1 - AppState.feed);
@@ -299,7 +318,7 @@ export component Receipt inherits Rectangle {
                         background: root.hot == i ? Theme.ink.with-alpha(0.08) : transparent;
                         clicked => { root.picked(i); }
                         changed hovered => { root.hover(self.hovered ? i : -1); } }
-                    Entry { width: 100%; name: l.name != "" ? l.name : @tr("Everything else"); value: l.value; }
+                    Entry { width: 100%; name: l.name != "" ? l.name : @tr("Everything else"); value: l.value; boxed: root.boxed && l.name != ""; on: l.on; }
                 }
                 if root.on && root.count > area.fit : Entry { y: (area.fit - 1) * 24px; width: 100%; name: @tr("{n} more" | "{n} more" % (root.count - area.fit + 1)); value: "…"; tint: Theme.ink-2; }
             }

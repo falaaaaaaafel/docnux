@@ -32,6 +32,53 @@ pub fn children(dir: &Path) -> Vec<Node> {
     v
 }
 
+/// May this be moved away from here? A quick look at the name and the place; moving it checks everything inside.
+/// A whole folder is held to more than a single file, because nobody sees all that is in it.
+pub fn may_move(n: &Node) -> Result<(), String> {
+    let home = crate::paths::home();
+    let rel = n.path.strip_prefix(&home).map_err(|_| "Only things in your home folder can be moved")?;
+    let top = rel.components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).unwrap_or_default();
+    let whole = fs::symlink_metadata(&n.path).map_err(|e| e.to_string())?.is_dir();
+    if whole || cfg!(target_os = "macos") {
+        let apps = if cfg!(target_os = "macos") { "library" } else { "snap" };
+        if top == apps || top.starts_with('.') { return Err("This belongs to your apps. Use System Junk or the Uninstaller".into()); }
+    }
+    if whole && standard().iter().any(|d| d.starts_with(&n.path)) { return Err("This is one of the standard folders. Open it and pick what is inside".into()); }
+    if crate::guard::protected(&n.path) { return Err("This is protected".into()); }
+    Ok(())
+}
+
+/// Documents, Downloads and the like, under the names this computer uses.
+fn standard() -> Vec<PathBuf> {
+    let home = crate::paths::home();
+    let mut v: Vec<PathBuf> = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Public", "Templates", "Videos", "Movies", "Applications", "Library", "Sites"].iter().map(|d| home.join(d)).collect();
+    v.extend([("DESKTOP", "Desktop"), ("DOCUMENTS", "Documents"), ("DOWNLOAD", "Downloads"), ("MUSIC", "Music"), ("PICTURES", "Pictures"), ("PUBLICSHARE", "Public"), ("TEMPLATES", "Templates"), ("VIDEOS", "Videos")]
+        .iter().map(|(k, f)| crate::paths::user_dir(k, f)));
+    v
+}
+
+/// The full look at a folder before it moves: nothing in it may be open, and none of it may be kept in a cloud, where
+/// moving it here removes it everywhere. DocMac has its own, see `mac::vet`.
+#[cfg(not(target_os = "macos"))]
+pub fn idle(dir: &Path) -> Result<(), String> {
+    const SIGNS: &[&str] = &[".dropbox", ".dropbox.cache", ".stfolder", ".megaignore", ".sync", ".tmp.drivedownload", ".seafile-data", ".owncloudsync.log", ".nextcloudsync.log"];
+    let sign = |n: &str| { let n = n.to_lowercase(); SIGNS.contains(&n.as_str()) || (n.starts_with(".sync_") && n.contains(".db")) };
+    fn any(d: &Path, f: &dyn Fn(&str) -> bool) -> Result<bool, String> {
+        for e in fs::read_dir(d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let e = e.map_err(|e| e.to_string())?;
+            if f(&e.file_name().to_string_lossy()) || (e.file_type().is_ok_and(|t| t.is_dir()) && any(&e.path(), f)?) { return Ok(true); }
+        }
+        Ok(false)
+    }
+    // the folder that a sync program looks after can also be one of those above
+    let above = dir.ancestors().skip(1).take_while(|a| *a != crate::paths::home() && a.starts_with(crate::paths::home()));
+    for a in above { if fs::read_dir(a).is_ok_and(|rd| rd.flatten().any(|e| sign(&e.file_name().to_string_lossy()))) { return Err("belongs to a cloud drive".into()); } }
+    if any(dir, &sign)? { return Err("belongs to a cloud drive".into()); }
+    let real = fs::canonicalize(dir).map_err(|e| e.to_string())?;
+    if !crate::scan::open_paths(|p| p.starts_with(&real)).is_empty() { return Err("is in use".into()); }
+    Ok(())
+}
+
 /// A circle on the packed canvas: centre relative to the middle of the canvas, and radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Circle { pub x: f32, pub y: f32, pub r: f32 }

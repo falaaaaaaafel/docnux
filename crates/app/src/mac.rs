@@ -67,15 +67,23 @@ pub fn frame(ui: &MainWindow) {
 }
 
 pub fn heat(s: &monitor::Snapshot) -> String { s.heat.map_or(String::new(), |h| h.label().into()) }
-pub fn app_kind(a: &apps::App) -> &'static str { match a.kind { apps::Kind::App => "App", apps::Kind::Cask => "Homebrew", apps::Kind::Admin => "Admin" } }
+pub fn app_kind(a: &apps::App) -> &'static str { match a.kind { apps::Kind::App => "App", apps::Kind::Cask => "Homebrew", apps::Kind::Admin => "Admin", apps::Kind::Gone => "Leftovers" } }
 /// 0 DocMac moves it to Quarantine, 1 Homebrew removes it, 2 only an administrator can.
-pub fn app_way(a: &apps::App) -> i32 { match a.kind { apps::Kind::App => 0, apps::Kind::Cask => 1, apps::Kind::Admin => 2 } }
-pub fn startup_kind(_: &startup::Entry) -> &'static str { "Launch agent" }
+pub fn app_way(a: &apps::App) -> i32 { match a.kind { apps::Kind::App | apps::Kind::Gone => 0, apps::Kind::Cask => 1, apps::Kind::Admin => 2 } }
+pub fn app_desc(a: &apps::App) -> String { a.desc.clone() }
+pub fn last_used(a: &apps::App) -> i64 { a.used }
+pub fn rarely_used(a: &apps::App) -> bool { a.idle }
+pub fn gone(all: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { apps::gone(all) }
+pub fn needs_admin(j: &Job) -> bool { apps::needs_admin(j) }
+/// Restore batches of the locked Quarantine, or delete them for good. macOS asks for the password.
+pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> {
+    use docnux_core::mac::admin::{self, Answer, Request};
+    let ids = ids.to_vec();
+    let (req, why) = if restore { (Request::Restore { ids }, "DocMac wants to put files back from its locked Quarantine.") } else { (Request::Purge { ids }, "DocMac wants to delete files in its locked Quarantine for good.") };
+    match admin::call(&req, why)? { Answer::Batches(v) => Ok(v), _ => Err("no answer".into()) }
+}
+pub fn startup_kind(e: &startup::Entry) -> &'static str { match e.kind { startup::Kind::Agent => "Launch agent", startup::Kind::Everyone => "Launch agent, all users", startup::Kind::Daemon => "Background service, admin" } }
 pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled", 2 => "Weekly scan enabled", _ => "Scheduled scan disabled" } }
-
-/// Returns how much went to Quarantine.
-pub fn uninstall(app: &apps::App, left: bool, cfg: &Config, _: &Distro) -> Result<u64, String> { apps::uninstall(app, left, cfg).map(|r| r.quarantined) }
-pub fn uninstalled(app: &apps::App, extra: u64) -> String { format!("{} uninstalled, {} moved to Quarantine", app.name, fmt::bytes(extra)) }
 
 fn show(ui: &MainWindow) {
     let _ = ui.show();

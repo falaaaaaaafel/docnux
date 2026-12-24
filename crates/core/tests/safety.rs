@@ -233,3 +233,27 @@ fn restore_leaves_a_file_that_is_on_no_list() {
     assert_eq!(quarantine::restore(q.id).unwrap().done, 1);
     assert!(a.exists() && stray.exists());
 }
+
+#[test]
+fn folders_picked_in_space_lens() {
+    use docnux_core::lens::{may_move, Node};
+    let (h, _g) = home();
+    for p in ["Projects/site/a", "Documents/Work/a", "Dokumente/a", "Videos/Trip/clip", ".config/app/a", "snap/x/a", "Shared/deep/.stfolder/x", "Synced/.dropbox", "Synced/Team/a", "Busy/a"] { put(h.join(p), "x"); }
+    put(h.join(".config/user-dirs.dirs"), "XDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n");
+    let node = |p: &str| Node { name: p.into(), path: h.join(p), bytes: 1, is_dir: h.join(p).is_dir() };
+    // what the system and the apps count on, under the names of this language too
+    for p in ["Documents", "Dokumente", "Videos", ".config", ".config/app", "snap", "snap/x", ""] { assert!(may_move(&node(p)).is_err(), "{p}"); }
+    assert!(may_move(&Node { name: "x".into(), path: "/etc".into(), bytes: 1, is_dir: true }).is_err());
+    for p in ["Projects", "Documents/Work", "Videos/Trip", "Projects/site/a", ".config/app/a"] { assert!(may_move(&node(p)).is_ok(), "{p}"); }
+    let busy = fs::File::open(h.join("Busy/a")).unwrap();
+    let cfg = Config { quarantine_days: 0, ..Default::default() };
+    let r = clean::trash_picked(&["Projects", "Documents/Work", "Videos", "Shared", "Synced/Team", "Busy"].map(node), docnux_core::fmt::now() + 60, &cfg, "Space Lens");
+    assert!(r.removed == 2 && r.errors.len() == 4, "{r:?}");
+    drop(busy);
+    for p in ["Videos/Trip/clip", "Shared/deep/.stfolder/x", "Synced/Team/a", "Busy/a"] { assert!(h.join(p).exists(), "{p}"); }
+    // whole folders always stop in Quarantine first, whatever the settings say
+    let q = &quarantine::list()[0];
+    assert_eq!(q.entries.len(), 2);
+    assert_eq!(quarantine::restore(q.id).unwrap().done, 2);
+    assert!(h.join("Projects/site/a").exists() && h.join("Documents/Work/a").exists());
+}

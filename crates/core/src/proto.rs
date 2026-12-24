@@ -38,7 +38,7 @@ pub const SYSTEM_ROOTS: &[&str] = &[
     "/var/log", "/var/tmp", "/tmp", "/var/lib/systemd/coredump", "/var/crash", "/var/lib/snapd/cache",
 ];
 
-/// DocMac has no helper: it never asks for an administrator password, and so it cannot touch system folders.
+/// DocMac has no helper. What it does as administrator is in `mac::admin`.
 #[cfg(target_os = "macos")]
 pub fn helper_path() -> Option<PathBuf> { None }
 
@@ -56,7 +56,7 @@ pub fn helper_path() -> Option<PathBuf> {
 
 /// Send a request to the privileged helper (through pkexec unless already root).
 pub fn call(req: &Request) -> Result<Response, String> {
-    if cfg!(target_os = "macos") { return Err("DocMac never works as administrator".into()); }
+    if cfg!(target_os = "macos") { return Err("DocMac does not do this".into()); }
     let helper = helper_path().ok_or("docnux-helper not found")?;
     let mut cmd = if crate::paths::uid() == 0 {
         Command::new(&helper)

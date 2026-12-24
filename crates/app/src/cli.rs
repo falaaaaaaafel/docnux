@@ -27,6 +27,14 @@ Usage:
 pub fn run(args: &[String], version: &str) -> bool {
     if args.iter().any(|a| a == "--help" || a == "-h") { print!("{HELP}"); return true; }
     if args.iter().any(|a| a == "--version") { println!("{} {version}", docnux_core::BIN); return true; }
+    #[cfg(target_os = "macos")]
+    if let [what, json] = args {
+        use docnux_core::mac::admin;
+        // started by `admin::call`, after macOS asked for the password
+        if what == "--admin" { println!("{}", admin::serve(json)); return true; }
+        // what would be started, for a test on a Mac without anyone to type the password
+        if what == "--admin-command" { match admin::script_for(json) { Ok(s) => print!("{s}"), Err(e) => { eprintln!("{e}"); std::process::exit(1) } } return true; }
+    }
     docnux_core::paths::migrate_legacy();
     if args.iter().any(|a| a == "--scheduled") { scheduled(); return true; }
     let scan_only = args.iter().any(|a| a == "--scan");

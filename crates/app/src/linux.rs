@@ -17,17 +17,14 @@ pub fn startup_kind(e: &startup::Entry) -> &'static str {
 }
 pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled (systemd user timer)", 2 => "Weekly scan enabled (systemd user timer)", _ => "Scheduled scan disabled" } }
 
-/// Returns how much went to Quarantine.
-pub fn uninstall(app: &apps::App, left: bool, cfg: &Config, d: &Distro) -> Result<u64, String> {
-    if !cfg.dry_run {
-        match app.kind {
-            apps::Kind::Flatpak => apps::uninstall_flatpak(&app.id),
-            apps::Kind::Pkg => proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names: vec![app.id.clone()] }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) }),
-        }?;
-    }
-    Ok(if left { clean::trash_files(&apps::leftovers(app), cfg, "App leftovers").quarantined } else { 0 })
-}
-pub fn uninstalled(app: &apps::App, extra: u64) -> String { format!("{} uninstalled, {} of leftovers moved to Quarantine", app.name, fmt::bytes(extra)) }
+pub fn app_desc(a: &apps::App) -> String { a.desc.clone() }
+// what macOS knows about an app, and Linux does not
+pub fn last_used(_: &apps::App) -> i64 { 0 }
+pub fn rarely_used(_: &apps::App) -> bool { false }
+pub fn gone(_: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { vec![] }
+/// The package manager asks for the password itself, as it always did.
+pub fn needs_admin(_: &Job) -> bool { false }
+pub fn locked(_: &[i64], _: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> { Ok(vec![]) }
 
 /// Name, tray icon and language of the window. The result has to live as long as the window.
 pub fn window(_ui: &MainWindow) -> impl Sized {

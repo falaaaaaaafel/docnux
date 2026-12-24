@@ -22,7 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --no-self-update
+      # these Macs are thrown away afterwards, so the administrator part is tried on the real /Applications and /Library
       - run: cargo test -p docnux-core --locked
+        env:
+          DOCMAC_ROOT_TEST: 1
   build:
     # makes the app for both kinds of Mac, and waits less often for a free runner than Apple silicon
     runs-on: macos-15-intel
@@ -79,6 +82,19 @@ jobs:
           path: dist
       - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
       - run: ~/.local/bin/docmac --version && ~/.local/bin/docmac --scan
+      - name: The administrator part runs only from an unchanged DocMac
+        run: |
+          json='{"op":"service","label":"org.example.none","on":true}'
+          ~/.local/bin/docmac --admin-command "$json" > "$RUNNER_TEMP/admin.sh"
+          sudo -n sh "$RUNNER_TEMP/admin.sh" | tee /dev/stderr | grep -q 'not a service that DocMac may switch'
+          # the same without rights, and with a program that is not the one that asked
+          ~/.local/bin/docmac --admin "$json" | tee /dev/stderr | grep -q 'not an administrator'
+          sed -E 's/cdhash H"[0-9a-f]{40}"/cdhash H"0123456789012345678901234567890123456789"/' "$RUNNER_TEMP/admin.sh" > "$RUNNER_TEMP/other.sh"
+          if sudo -n sh "$RUNNER_TEMP/other.sh"; then exit 1; fi
+          test -z "$(sudo -n find /private/var/root -maxdepth 1 -name 'docmac.*')"
+          # the way macOS does it, with a password that only this machine has for a minute
+          pw="$(uuidgen)"; sudo -n dscl . -passwd "/Users/$USER" "$pw"
+          osascript -e 'on run argv' -e 'with timeout of 60 seconds' -e 'return do shell script (item 1 of argv) user name (item 3 of argv) password (item 2 of argv) with administrator privileges without altering line endings' -e 'end timeout' -e 'end run' -- "$(cat "$RUNNER_TEMP/admin.sh")" "$pw" "$USER" | tee /dev/stderr | grep -q 'not a service that DocMac may switch'
       - name: It opens and stays open
         run: |
           open /Applications/DocMac.app

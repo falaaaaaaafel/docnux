@@ -9,10 +9,15 @@ use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 
 pub mod access;
+pub mod admin;
+pub mod brew;
 pub mod cloud;
+pub mod family;
 pub mod live;
 pub mod package;
+pub mod pkg;
 pub mod rules;
+pub mod service;
 pub mod sys;
 pub mod vet;
 

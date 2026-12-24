@@ -14,8 +14,26 @@ use std::sync::Arc;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Entry { pub orig: PathBuf, pub stored: String, pub bytes: u64 }
 
+/// Where a batch waits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Store {
+    /// In your home folder.
+    #[default]
+    Own,
+    /// DocMac: what only an administrator may move, in a folder that only an administrator can change or open.
+    Locked,
+}
+impl Store {
+    pub fn dir(self) -> PathBuf {
+        match self { Store::Own => paths::app_data().join("quarantine"), Store::Locked => PathBuf::from("/Library/DocMac/Quarantine") }
+    }
+    fn batch(self, id: i64) -> PathBuf { self.dir().join(id.to_string()) }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Batch {
+    #[serde(skip)]
+    pub store: Store,
     pub id: i64,
     pub label: String,
     pub entries: Vec<Entry>,
@@ -28,13 +46,16 @@ pub struct Batch {
 }
 
 /// What a restore did. `kept` items stay in quarantine, usually because a newer file took their place.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Restored { pub done: usize, pub kept: usize }
 
-pub fn dir() -> PathBuf { paths::app_data().join("quarantine") }
-fn batch_dir(id: i64) -> PathBuf { dir().join(id.to_string()) }
+pub fn dir() -> PathBuf { Store::Own.dir() }
 
-pub fn new_batch(label: &str) -> Batch { Batch { id: fmt::now(), label: label.into(), entries: vec![], next: 0, held: None } }
+pub fn new_batch(label: &str) -> Batch { new_batch_in(Store::Own, label) }
+pub fn new_batch_in(store: Store, label: &str) -> Batch { Batch { store, id: fmt::now(), label: label.into(), entries: vec![], next: 0, held: None } }
+impl Batch {
+    fn dir(&self) -> PathBuf { self.store.batch(self.id) }
+}
 
 fn exists(p: &Path) -> bool { std::fs::symlink_metadata(p).is_ok() }
 
@@ -50,16 +71,19 @@ fn hold(d: &Path) -> Result<Option<Arc<std::fs::File>>, String> {
 /// Give the batch a directory of its own. Ids are timestamps, so two batches started in the same second
 /// would otherwise share one and overwrite each other's files.
 fn claim(b: &mut Batch) -> Result<(), String> {
+    // everyone may read the list of a locked batch, so that DocMac can show it, but nobody can reach the files
+    let mode = if b.store == Store::Locked { 0o755 } else { 0o700 };
     let mut private = std::fs::DirBuilder::new();
-    private.recursive(true).mode(0o700);
-    private.create(dir()).map_err(|e| e.to_string())?;
-    let _ = std::fs::set_permissions(dir(), std::fs::Permissions::from_mode(0o700));
+    private.recursive(true).mode(mode);
+    private.create(b.store.dir()).map_err(|e| e.to_string())?;
+    let _ = std::fs::set_permissions(b.store.dir(), std::fs::Permissions::from_mode(mode));
     private.recursive(false);
     for _ in 0..1000 {
-        match private.create(batch_dir(b.id)) {
+        match private.create(b.dir()) {
             Ok(()) => {
+                if b.store == Store::Locked { private.mode(0o700).create(b.dir().join("items")).map_err(|e| e.to_string())?; }
                 journal(b, &serde_json::json!({ "label": b.label })).map_err(|e| e.to_string())?;
-                b.held = hold(&batch_dir(b.id))?;
+                b.held = hold(&b.dir())?;
                 return Ok(());
             }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => b.id += 1,
@@ -70,7 +94,7 @@ fn claim(b: &mut Batch) -> Result<(), String> {
 }
 
 fn journal(b: &Batch, line: &impl Serialize) -> io::Result<()> {
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(batch_dir(b.id).join("journal.jsonl"))?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(b.dir().join("journal.jsonl"))?;
     let mut s = serde_json::to_string(line)?;
     s.push('\n');
     f.write_all(s.as_bytes())?;
@@ -86,9 +110,9 @@ pub fn stash(b: &mut Batch, path: &Path, bytes: u64) -> Result<(), String> {
     guard::no_mounts(path)?;
     if !exists(path) { return Err("no longer exists".into()); }
     if b.next == 0 { claim(b)?; }
-    let e = Entry { orig: path.to_path_buf(), stored: b.next.to_string(), bytes };
+    let e = Entry { orig: path.to_path_buf(), stored: if b.store == Store::Locked { format!("items/{}", b.next) } else { b.next.to_string() }, bytes };
     b.next += 1;
-    let dest = batch_dir(b.id).join(&e.stored);
+    let dest = b.dir().join(&e.stored);
     journal(b, &e).map_err(|e| e.to_string())?;
     match rename(path, &dest) {
         Ok(()) => { b.entries.push(e); Ok(()) }
@@ -115,7 +139,7 @@ use std::fs::rename;
 
 pub fn commit(b: &Batch) {
     if b.next == 0 { return; }
-    let d = batch_dir(b.id);
+    let d = b.dir();
     if b.entries.is_empty() {
         if cfg!(target_os = "macos") { tidy(&d); } else { let _ = std::fs::remove_dir_all(&d); }
         return;
@@ -128,36 +152,41 @@ pub fn commit(b: &Batch) {
 /// Remove the folder of a batch that has no files left, and never more than that: a file that no list mentions stays.
 fn tidy(d: &Path) -> bool {
     const OURS: &[&str] = &["manifest.json", "manifest.tmp", "journal.jsonl", "expires", "keep"];
+    let _ = std::fs::remove_dir(d.join("items")); // fails while something is in it
     if !std::fs::read_dir(d).is_ok_and(|rd| rd.into_iter().all(|e| e.is_ok_and(|e| OURS.iter().any(|o| e.file_name() == *o)))) { return false; }
     for n in OURS { let _ = std::fs::remove_file(d.join(n)); }
     std::fs::remove_dir(d).is_ok()
 }
 
-fn load(d: &Path) -> Option<Batch> {
+fn load(store: Store, d: &Path) -> Option<Batch> {
     let id = d.file_name()?.to_str()?.parse::<i64>().ok()?;
     if let Some(b) = std::fs::read_to_string(d.join("manifest.json")).ok().and_then(|s| serde_json::from_str::<Batch>(&s).ok()) {
-        return Some(Batch { id, ..b });
+        return Some(Batch { store, id, ..b });
     }
     // interrupted before the manifest was written: rebuild it from the journal
     let s = std::fs::read_to_string(d.join("journal.jsonl")).ok()?;
     let label = s.lines().next().and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok())
         .and_then(|v| v["label"].as_str().map(String::from)).unwrap_or_else(|| "Interrupted cleanup".into());
-    let entries: Vec<Entry> = s.lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|e: &Entry| exists(&d.join(&e.stored))).collect();
-    (!entries.is_empty()).then_some(Batch { id, label, entries, next: 0, held: None })
+    let entries: Vec<Entry> = s.lines().filter_map(|l| serde_json::from_str(l).ok())
+        // without the password nobody can look whether it is there
+        .filter(|e: &Entry| (store == Store::Locked && paths::uid() != 0) || exists(&d.join(&e.stored))).collect();
+    (!entries.is_empty()).then_some(Batch { store, id, label, entries, next: 0, held: None })
 }
 
 /// Every batch that can be restored. One that is still being filled is not listed yet.
-pub fn list() -> Vec<Batch> {
-    let mut v: Vec<Batch> = std::fs::read_dir(dir()).map(|rd| rd.flatten().filter_map(|e| load(&e.path()).filter(|_| hold(&e.path()).is_ok())).collect()).unwrap_or_default();
+pub fn list() -> Vec<Batch> { list_in(Store::Own) }
+pub fn list_in(store: Store) -> Vec<Batch> {
+    let mut v: Vec<Batch> = std::fs::read_dir(store.dir()).map(|rd| rd.flatten().filter_map(|e| load(store, &e.path()).filter(|_| hold(&e.path()).is_ok())).collect()).unwrap_or_default();
     v.sort_by(|a, b| b.id.cmp(&a.id));
     v
 }
 
 /// Put everything back where it was. Never overwrites: items whose place is taken stay in quarantine.
-pub fn restore(id: i64) -> Result<Restored, String> {
-    let d = batch_dir(id);
+pub fn restore(id: i64) -> Result<Restored, String> { restore_in(Store::Own, id) }
+pub fn restore_in(store: Store, id: i64) -> Result<Restored, String> {
+    let d = store.batch(id);
     let _held = hold(&d)?;
-    let mut b = load(&d).ok_or("this quarantine batch cannot be read")?;
+    let mut b = load(store, &d).ok_or("this quarantine batch cannot be read")?;
     let mut r = Restored::default();
     let mut left = vec![];
     for e in std::mem::take(&mut b.entries) {
@@ -175,7 +204,12 @@ pub fn restore(id: i64) -> Result<Restored, String> {
 
 fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
     if exists(orig) { return Err(io::ErrorKind::AlreadyExists.into()); }
-    if let Some(p) = orig.parent() { std::fs::create_dir_all(p)?; }
+    if let Some(p) = orig.parent() {
+        // an administrator makes no folders behind a link that someone else may have put there
+        #[cfg(target_os = "macos")]
+        if paths::uid() == 0 && !p.ancestors().find(|a| exists(a)).is_some_and(|a| std::fs::canonicalize(a).is_ok_and(|c| c == a)) { return Err(io::ErrorKind::InvalidInput.into()); }
+        std::fs::create_dir_all(p)?;
+    }
     match rename(src, orig) {
         #[cfg(not(target_os = "macos"))]
         Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
@@ -188,8 +222,9 @@ fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
 }
 
 /// Delete a batch for good. False while a cleanup still uses it.
-pub fn purge(id: i64) -> bool {
-    let d = batch_dir(id);
+pub fn purge(id: i64) -> bool { purge_in(Store::Own, id) }
+pub fn purge_in(store: Store, id: i64) -> bool {
+    let d = store.batch(id);
     let Ok(_held) = hold(&d) else { return false };
     let _ = guard::remove(&d);
     true
@@ -202,8 +237,8 @@ pub fn purge_old_at(days: u32, now: i64) -> u64 {
     let cutoff = now - days as i64 * 86400;
     let mut freed = 0;
     for b in list() {
-        if b.id >= cutoff { if cfg!(target_os = "macos") { let _ = std::fs::remove_file(batch_dir(b.id).join("expires")); } continue; }
-        if cfg!(target_os = "macos") && !due(&batch_dir(b.id), now) { continue; }
+        if b.id >= cutoff { if cfg!(target_os = "macos") { let _ = std::fs::remove_file(b.dir().join("expires")); } continue; }
+        if cfg!(target_os = "macos") && !due(&b.dir(), now) { continue; }
         freed += b.entries.iter().map(|e| e.bytes).sum::<u64>();
         purge(b.id);
     }

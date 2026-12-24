@@ -1,15 +1,17 @@
 export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool, hold: int }   // hold: 1 only shown, 2 needs Full Disk Access
-export struct RLine { name: string, value: string }           // one line of the receipt; an empty name reads "Everything else"
+export struct RLine { name: string, value: string, on: bool }  // one line of the receipt; an empty name reads "Everything else". `on` is its tick, where lines have one
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
 export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool }
 // Space Lens entry: a circle, centre and radius on the packed canvas. `rest` stands for everything too small to show.
 export struct Bubble { x: float, y: float, r: float, name: string, size: string, is-dir: bool, rest: bool, selected: bool, pct: string }
 export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
-export struct AppRow { name: string, desc: string, size: string, kind: string }
+export struct AppRow { name: string, desc: string, size: string, kind: string, checked: bool }
+export struct PartRow { name: string, place: string, size: string, tag: int, admin: bool, checked: bool }   // what an app leaves behind. tag: 0 its own, 1 only the name matches, 2 came with its installer, 3 runs in the background, 4 shared with other apps
+export struct ResultRow { name: string, note: string, ok: bool }
 export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
 export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
-export struct QRow { id: string, when: string, label: string, count: int, size: string }
+export struct QRow { id: string, when: string, label: string, count: int, size: string, checked: bool, locked: bool, due: bool }   // locked: only an administrator can open it. due: past its time
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
 export struct InfoRow { title: string, sub: string, tag: string }
@@ -39,6 +41,7 @@ export global AppState {
     in-out property <bool> mac: false;       // DocMac, the Docnux for macOS
     in-out property <bool> full-disk: true;  // Full Disk Access, a permission of macOS
     in-out property <bool> grant-open: false;
+    in-out property <bool> shift: false;     // was Shift held during the last click? Then it takes every row since the one before
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
     in-out property <string> distro: "Linux";
@@ -70,7 +73,7 @@ export global AppState {
     in-out property <string> stamped: "";      // date and time printed on it
     in-out property <float> feed: 1;           // 0..1 the paper comes out
     // something is running, so the reader on the receipt may move
-    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || lens-busy || apps-busy || scan-state == 3;
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || lens-busy || apps-busy || app-working || q-busy || scan-state == 3;
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -113,9 +116,9 @@ export global AppState {
     in-out property <bool> lens-busy: false;
     in-out property <string> lens-path: "";
     in-out property <string> lens-total: "";
-    in-out property <string> lens-sel-name: "";
+    in-out property <bool> lens-picking: false;  // a click ticks a folder instead of opening it
     in-out property <string> lens-sel-size: "";
-    in-out property <bool> lens-has-sel: false;
+    in-out property <int> lens-sel-count: 0;
 
     // large files
     in-out property <[FileRow]> large: [];
@@ -137,13 +140,25 @@ export global AppState {
     in-out property <[AppRow]> apps: [];
     in-out property <bool> apps-busy: false;
     in-out property <string> app-query: "";
-    in-out property <int> app-sel: -1;
-    in-out property <string> app-name: "";
+    in-out property <int> app-count: 0;        // ticked, also those the search hides
+    in-out property <string> app-name: "";     // the ticked app, when it is only one
     in-out property <int> app-left-count: 0;
-    in-out property <string> app-left-size: "";
-    in-out property <string> app-sum: "";      // the app, plus its leftovers when they go too
+    in-out property <string> app-sum: "";      // the apps, plus their leftovers when they go too
     in-out property <bool> app-left: true;
-    in-out property <int> app-way: 0;          // macOS: 0 to Quarantine, 1 Homebrew removes it, 2 only an administrator can
+    in-out property <bool> app-working: false; // removing right now
+    in-out property <bool> app-looking: false; // still looking for leftovers of what was ticked
+    in-out property <int> app-brew: 0;         // of the ticked: Homebrew removes them
+    in-out property <int> app-admin: 0;        // of the ticked: need the password of an administrator
+    in-out property <int> app-view: 0;         // macOS: 0 all apps, 1 not opened for months, 2 files of apps that are gone
+    in-out property <int> app-sort: 0;         // macOS: 0 size, 1 name, 2 last opened
+
+    // what belongs to one app
+    in-out property <bool> parts-open: false;
+    in-out property <string> parts-title: "";
+    in-out property <string> parts-sub: "";
+    in-out property <string> parts-size: "";
+    in-out property <bool> parts-reset: false; // there is data to reset
+    in-out property <[PartRow]> parts: [];
 
     in-out property <[StartRow]> startup: [];
 
@@ -169,6 +184,9 @@ export global AppState {
 
     in-out property <[QRow]> qrows: [];
     in-out property <string> q-total: "0 B";
+    in-out property <int> q-count: 0;          // ticked
+    in-out property <string> q-sel-text: "0 B";
+    in-out property <bool> q-busy: false;
 
     // settings
     in-out property <bool> dry-run: false;
@@ -197,8 +215,15 @@ export global AppState {
 
     // confirmation for anything that cannot be undone
     in-out property <bool> ask-open: false;
-    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete one batch, 2 uninstall app, 3 end process
+    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete batches, 2 uninstall apps, 3 end process, 4 reset an app, 5 files of apps that are gone
     in-out property <string> ask-name: "";
+    in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one
+    in-out property <bool> ask-admin: false;   // macOS will ask for the password of an administrator
+
+    // what was done and what was not, with the reason
+    in-out property <bool> result-open: false;
+    in-out property <string> result-title: "";
+    in-out property <[ResultRow]> results: [];
 
     // history
     in-out property <string> hist-line: "M0 15 L100 15";
@@ -232,20 +257,33 @@ export global AppState {
     callback close-sheet();
     callback dupes-scan();
     callback dupe-toggle(int);
+    callback dupes-all(bool);
     callback dupes-clean();
     callback lens-click(int);
     callback lens-up();
     callback lens-goto(int);
+    callback lens-pick();                 // start or stop ticking
+    callback lens-all(bool);
     callback lens-trash();
     callback large-scan();
     callback large-toggle(int);
+    callback large-all(bool);
     callback large-clean();
     callback media-scan();
     callback media-toggle(int);
+    callback media-all(bool);
     callback media-clean();
     callback app-query-edited(string);
-    callback app-select(int);
+    callback app-toggle(int);
+    callback app-all(bool);
+    callback app-show(int);
+    callback app-order(int);
+    callback app-reload();
     callback app-left-toggle();
+    callback app-parts(int);               // open the list of what belongs to it
+    callback parts-close();
+    callback part-toggle(int);
+    callback parts-ask-reset();
     callback startup-toggle(int);
     callback boost-memory();
     callback grant();
@@ -253,6 +291,10 @@ export global AppState {
     callback grant-no();
     callback open-place(string);
     callback q-restore(string);
+    callback q-toggle(int);
+    callback q-all(bool);
+    callback q-restore-picked();
+    callback result-close();
     callback ask(int, string, string);   // kind, id, display name
     callback ask-yes();
     callback ask-no();

@@ -100,7 +100,7 @@ fn unescape(b: &[u8]) -> std::ffi::OsString {
 pub fn remove(path: &Path) -> std::io::Result<()> {
     // DocMac's own data is protected too, except what is waiting in Quarantine
     #[cfg(target_os = "macos")]
-    if protected(path) && !path.parent().is_some_and(|p| p.starts_with(crate::quarantine::dir())) { return Err(std::io::Error::other("protected")); }
+    if protected(path) && !path.parent().is_some_and(|p| p.starts_with(crate::quarantine::dir()) || (crate::paths::uid() == 0 && p.starts_with(crate::quarantine::Store::Locked.dir()))) { return Err(std::io::Error::other("protected")); }
     let md = fs::symlink_metadata(path)?;
     if md.is_dir() {
         no_mounts(path).map_err(std::io::Error::other)?;

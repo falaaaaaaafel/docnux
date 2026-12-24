@@ -137,11 +137,13 @@ msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
 
 #: ui/app.slint
 msgid "The app is removed and its leftover files move to Quarantine."
-msgstr "Aplikasi dihapus dan file sisanya pindah ke Karantina."
+msgid_plural "The apps are removed and their leftover files move to Quarantine."
+msgstr[0] "Aplikasi dihapus dan file sisanya pindah ke Karantina."
 
 #: ui/app.slint
 msgid "The app is removed. Its settings stay where they are."
-msgstr "Aplikasi dihapus. Pengaturannya tetap di tempatnya."
+msgid_plural "The apps are removed. Their settings stay where they are."
+msgstr[0] "Aplikasi dihapus. Pengaturannya tetap di tempatnya."
 
 #: ui/app.slint
 msgid "Unsaved work in this program may be lost."
@@ -623,10 +625,6 @@ msgstr "Pengelola paket Anda tidak mencatat aplikasi berjendela."
 #: ui/pages.slint
 msgid "No app picked"
 msgstr "Belum memilih aplikasi"
-
-#: ui/pages.slint
-msgid "Pick an app to see what goes with it."
-msgstr "Pilih aplikasi untuk melihat apa saja yang ikut terhapus."
 
 #: ui/pages.slint
 msgid "Remove leftovers too"
@@ -1175,11 +1173,13 @@ msgstr "Homebrew yang menghapus aplikasinya, jadi tidak bisa dipulihkan dari Kar
 
 #: ui/app.slint
 msgid "The app and its leftover files move to Quarantine."
-msgstr "Aplikasi dan file sisanya dipindahkan ke Karantina."
+msgid_plural "The apps and their leftover files move to Quarantine."
+msgstr[0] "Aplikasi dan file sisanya dipindahkan ke Karantina."
 
 #: ui/app.slint
 msgid "The app moves to Quarantine. Its settings stay where they are."
-msgstr "Aplikasi dipindahkan ke Karantina. Pengaturannya tetap di tempatnya."
+msgid_plural "The apps move to Quarantine. Their settings stay where they are."
+msgstr[0] "Aplikasi dipindahkan ke Karantina. Pengaturannya tetap di tempatnya."
 
 #: ui/app.slint
 msgid "Let DocMac read locked folders?"
@@ -1252,10 +1252,6 @@ msgstr "Membaca folder Aplikasi Anda."
 #: ui/pages.slint
 msgid "There is nothing in your Applications folders that DocMac may remove."
 msgstr "Tidak ada yang boleh dihapus DocMac di folder Aplikasi Anda."
-
-#: ui/pages.slint
-msgid "Removing this app needs an administrator password, which DocMac never asks for. Move it to the Trash in Finder."
-msgstr "Menghapus aplikasi ini perlu kata sandi administrator, dan DocMac tidak pernah memintanya. Pindahkan ke Tong Sampah lewat Finder."
 
 #: ui/pages.slint
 msgid "Homebrew removes the app. Leftovers move to Quarantine."
@@ -1332,3 +1328,221 @@ msgstr "Pasang di Pengaturan Sistem, atau dengan “brew upgrade”."
 #: ui/pages.slint
 msgid "Needs Full Disk Access. {}"
 msgstr "Perlu Akses Disk Penuh. {}"
+
+#: ui/app.slint
+msgid "Files it leaves behind"
+msgstr "File yang ditinggalkannya"
+
+#: ui/app.slint
+msgid "macOS keeps some folders locked, so there can be more files."
+msgstr "macOS mengunci beberapa folder, jadi mungkin masih ada file lain."
+
+#: ui/app.slint
+msgid "Looking for leftovers…"
+msgstr "Mencari file sisa…"
+
+#: ui/app.slint
+msgid "Only the name matches, so look first"
+msgstr "Hanya namanya yang cocok, periksa dulu"
+
+#: ui/app.slint
+msgid "Came with its installer"
+msgstr "Dipasang oleh installernya"
+
+#: ui/app.slint
+msgid "Runs in the background"
+msgstr "Berjalan di latar belakang"
+
+#: ui/app.slint
+msgid "Another app uses it too"
+msgstr "Dipakai aplikasi lain juga"
+
+#: ui/app.slint
+msgid "Needs an administrator password"
+msgstr "Perlu kata sandi administrator"
+
+#: ui/app.slint
+msgid "Does the app misbehave? A reset moves the ticked data to Quarantine and keeps the app, so it starts like new."
+msgstr "Aplikasinya bermasalah? Reset memindahkan data yang dicentang ke Karantina. Aplikasinya tetap ada dan mulai seperti baru."
+
+#: ui/app.slint
+msgid "Reset this app…"
+msgstr "Reset aplikasi ini…"
+
+#: ui/app.slint
+msgid "Delete {n} cleanup for good?"
+msgid_plural "Delete {n} cleanups for good?"
+msgstr[0] "Hapus permanen {n} pembersihan?"
+
+#: ui/app.slint
+msgid "Uninstall {n} app?"
+msgid_plural "Uninstall {n} apps?"
+msgstr[0] "Copot {n} aplikasi?"
+
+#: ui/app.slint
+msgid "Reset {}?"
+msgstr "Reset {}?"
+
+#: ui/app.slint
+msgid "Remove the leftovers of {n} app?"
+msgid_plural "Remove the leftovers of {n} apps?"
+msgstr[0] "Hapus file sisa dari {n} aplikasi?"
+
+#: ui/app.slint
+msgid "Remove the leftovers of {}?"
+msgstr "Hapus file sisa dari {}?"
+
+#: ui/app.slint
+msgid "Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new."
+msgstr "Pengaturan, data login, dan cache pindah ke Karantina. Aplikasinya tetap ada dan mulai seperti baru."
+
+#: ui/app.slint
+msgid "The files move to Quarantine, where you can restore them."
+msgstr "Filenya pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/app.slint
+msgid "Homebrew removes {n} of them, which cannot be restored."
+msgid_plural "Homebrew removes {n} of them, which cannot be restored."
+msgstr[0] "{n} di antaranya dihapus oleh Homebrew dan tidak bisa dipulihkan."
+
+#: ui/app.slint
+msgid "macOS asks for an administrator password. DocMac never sees it."
+msgstr "macOS meminta kata sandi administrator. DocMac tidak pernah melihatnya."
+
+#: ui/app.slint
+msgid "Reset"
+msgstr "Reset"
+
+#: ui/app.slint
+msgid "Remove"
+msgstr "Hapus"
+
+#: ui/app.slint
+msgid "Done"
+msgstr "Selesai"
+
+#: ui/app.slint
+msgid "Not done"
+msgstr "Tidak selesai"
+
+#: ui/components.slint
+msgid "Shift-click ticks every row in between"
+msgstr "Shift-klik mencentang semua baris di antaranya"
+
+#: ui/pages.slint
+msgid "Tick files and folders to move them"
+msgstr "Centang file dan folder untuk memindahkannya"
+
+#: ui/pages.slint
+msgid "Select…"
+msgstr "Pilih…"
+
+#: ui/pages.slint
+msgid "Click a line to tick it"
+msgstr "Klik baris untuk mencentangnya"
+
+#: ui/pages.slint
+msgid "Files of apps that are no longer on this Mac"
+msgstr "File dari aplikasi yang sudah tidak ada di Mac ini"
+
+#: ui/pages.slint
+msgid "Reload"
+msgstr "Muat ulang"
+
+#: ui/pages.slint
+msgid "Size"
+msgstr "Ukuran"
+
+#: ui/pages.slint
+msgid "Name"
+msgstr "Nama"
+
+#: ui/pages.slint
+msgid "Last used"
+msgstr "Terakhir dipakai"
+
+#: ui/pages.slint
+msgid "All apps"
+msgstr "Semua aplikasi"
+
+#: ui/pages.slint
+msgid "Rarely used"
+msgstr "Jarang dipakai"
+
+#: ui/pages.slint
+msgid "Leftovers"
+msgstr "File sisa"
+
+#: ui/pages.slint
+msgid "Files of {}"
+msgstr "File milik {}"
+
+#: ui/pages.slint
+msgid "No leftovers found"
+msgstr "Tidak ada file sisa"
+
+#: ui/pages.slint
+msgid "You use all your apps"
+msgstr "Semua aplikasimu terpakai"
+
+#: ui/pages.slint
+msgid "Apps that you removed earlier left nothing behind that DocMac can tell for sure."
+msgstr "Aplikasi yang sudah kamu hapus tidak meninggalkan file yang bisa dikenali DocMac dengan pasti."
+
+#: ui/pages.slint
+msgid "macOS says you opened each of them in the last six months."
+msgstr "Menurut macOS, semuanya kamu buka dalam enam bulan terakhir."
+
+#: ui/pages.slint
+msgid "Dry run, nothing is removed"
+msgstr "Simulasi, tidak ada yang dihapus"
+
+#: ui/pages.slint
+msgid "Nothing picked"
+msgstr "Belum ada yang dipilih"
+
+#: ui/pages.slint
+msgid "{n} app"
+msgid_plural "{n} apps"
+msgstr[0] "{n} aplikasi"
+
+#: ui/pages.slint
+msgid "Pick what you no longer need."
+msgstr "Pilih yang sudah tidak kamu perlukan."
+
+#: ui/pages.slint
+msgid "Pick apps to see what goes with them."
+msgstr "Pilih aplikasi untuk melihat apa saja yang ikut terhapus."
+
+#: ui/pages.slint
+msgid "Removing…"
+msgstr "Menghapus…"
+
+#: ui/pages.slint
+msgid "Moves to Quarantine. macOS asks for an administrator password."
+msgstr "Pindah ke Karantina. macOS meminta kata sandi administrator."
+
+#: ui/pages.slint
+msgid "Remove…"
+msgstr "Hapus…"
+
+#: ui/pages.slint
+msgid "Uninstall {}…"
+msgstr "Copot {}…"
+
+#: ui/pages.slint
+msgid "Restore {}"
+msgstr "Pulihkan {}"
+
+#: ui/pages.slint
+msgid "{n} item, {}. Past its time, delete it when you are sure"
+msgid_plural "{n} items, {}. Past their time, delete them when you are sure"
+msgstr[0] "{n} item, {}. Sudah lewat waktunya, hapus kalau kamu yakin"
+
+#: ui/pages.slint
+msgid "Waiting for macOS…"
+msgstr "Menunggu macOS…"
+
+#: ui/pages.slint
+msgid "Delete {}…"
+msgstr "Hapus {}…"

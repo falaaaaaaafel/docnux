@@ -47,8 +47,11 @@ pub fn never(rel: &Path) -> bool {
     if NEVER.iter().any(|n| under(n)) { return true; }
     if APPLE_BOXES.iter().any(|b| s.starts_with(b)) && !APPLE_OPEN.iter().any(|o| s.starts_with(o) && s.len() > o.len()) { return true; }
     if parts.iter().any(|p| Path::new(p).extension().and_then(|e| e.to_str()).is_some_and(|e| SECRET_EXT.contains(&e))) { return true; }
-    (parts[0] == "library" || parts[0].starts_with('.')) && parts.iter().any(|p| SECRET.iter().any(|x| p.contains(x)))
+    (parts[0] == "library" || parts[0].starts_with('.')) && secret(&parts)
 }
+
+/// Is one of these folders, in lower case, named after a password manager or a wallet?
+pub fn secret(parts: &[&str]) -> bool { parts.iter().any(|p| SECRET.iter().any(|x| p.contains(x))) }
 
 /// `never`, for an absolute path. Anything outside the home folder is out of bounds, and so is DocMac's own data and
 /// everything that holds it.
@@ -77,10 +80,11 @@ pub fn written(md: &fs::Metadata) -> i64 { md.mtime().max(std::os::macos::fs::Me
 
 /// Look at everything below `p`. One file that is locked, foreign, in the cloud or cannot be read keeps the whole item.
 /// `own` is true for something from the user's own folders, where the name of a folder tells that it is synced.
-fn inside(p: &Path, md: &fs::Metadata, dev: u64, own: bool, depth: u32, new: &mut Newest) -> Result<(), String> {
+/// `owner` is who everything must belong to, or `None` when an administrator looks.
+fn inside(p: &Path, md: &fs::Metadata, dev: u64, own: bool, owner: Option<u32>, depth: u32, new: &mut Newest) -> Result<(), String> {
     let at = |why: &str| format!("{} {why}", p.file_name().unwrap_or_default().to_string_lossy());
     if md.dev() != dev { return Err(at("is on another disk")); }
-    if md.uid() != paths::uid() { return Err(at("belongs to someone else")); }
+    if owner.is_some_and(|o| md.uid() != o) { return Err(at("belongs to someone else")); }
     if sys::dataless(md) { return Err(at("is only in the cloud")); }
     if sys::locked(md) { return Err(at("is locked")); }
     let t = md.file_type();
@@ -97,7 +101,7 @@ fn inside(p: &Path, md: &fs::Metadata, dev: u64, own: bool, depth: u32, new: &mu
     for e in fs::read_dir(p).map_err(show)? {
         let e = e.map_err(show)?;
         if cloud::sign(&e.file_name()) { return Err(at("belongs to a cloud drive")); }
-        inside(&e.path(), &e.metadata().map_err(show)?, dev, own, depth + 1, new)?;
+        inside(&e.path(), &e.metadata().map_err(show)?, dev, own, owner, depth + 1, new)?;
     }
     Ok(())
 }
@@ -112,15 +116,22 @@ pub fn vet(p: &Path, own: bool, cloud_roots: &[PathBuf], live: &Live) -> Result<
 }
 
 /// The second half of `vet`, also used for an app the user asked to remove, which is not in the home folder.
-pub fn contents(p: &Path, real: &Path, own: bool, live: &Live) -> Result<Newest, String> {
+pub fn contents(p: &Path, real: &Path, own: bool, live: &Live) -> Result<Newest, String> { look(p, real, own, Some(paths::uid()), live) }
+
+/// The same for an administrator, who may move what belongs to someone else. `p` must not lead through a link.
+pub fn foreign(p: &Path, live: &Live) -> Result<(), String> { look(p, p, false, None, live).map(|_| ()) }
+
+fn look(p: &Path, real: &Path, own: bool, owner: Option<u32>, live: &Live) -> Result<Newest, String> {
     let md = fs::symlink_metadata(p).map_err(show)?;
     if md.file_type().is_symlink() { return Err("is a link".into()); }
     let dev = p.parent().and_then(|d| fs::symlink_metadata(d).ok()).ok_or("no parent folder")?.dev();
     let mut new = Newest::default();
-    inside(p, &md, dev, own, 0, &mut new)?;
+    inside(p, &md, dev, own, owner, 0, &mut new)?;
     // last, because a large folder takes a while to walk through
     live.with(|now| quiet(real, now)).map(|_| new)
 }
+
+pub const IN_USE: &str = "is in use";
 
 /// No disk is mounted below `real`, and no program works there.
 fn quiet(real: &Path, now: &Now) -> Result<(), String> {
@@ -128,7 +139,7 @@ fn quiet(real: &Path, now: &Now) -> Result<(), String> {
     if mounts.iter().any(|m| m.starts_with(real)) { return Err("contains a mounted disk".into()); }
     if now.running.is_none() { return Err("cannot tell which apps are open".into()); }
     let open = now.open.as_ref().ok_or("cannot tell which files are open")?;
-    if open.iter().any(|o| o.starts_with(real)) { return Err("is in use".into()); }
+    if open.iter().any(|o| o.starts_with(real)) { return Err(IN_USE.into()); }
     Ok(())
 }
 

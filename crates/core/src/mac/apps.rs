@@ -1,22 +1,38 @@
-//! Uninstaller: the apps in Applications, and what they leave in ~/Library.
-use super::mac::{self, live, package, sys};
-use super::{clean::Report, config::Config, distro::{which, Distro}, guard, paths, quarantine, walk};
+//! Uninstaller: the apps in Applications, and what they leave behind.
+use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, live, package, pkg, service::{self, Stopped}, sys, vet, Gate};
+use super::uninstall::{By, Done, Job, Part};
+use super::{config::Config, distro::Distro, fmt, paths, quarantine, walk};
 use rayon::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     App,
     /// Installed with Homebrew, so Homebrew has to remove it. `id` is the name of the cask.
     Cask,
-    /// Needs an administrator password, which DocMac never asks for.
+    /// Not yours to move, so macOS asks for an administrator password.
     Admin,
+    /// Not there any more; only its files are.
+    Gone,
 }
 
 #[derive(Clone, Debug)]
-pub struct App { pub name: String, pub id: String, pub kind: Kind, pub bytes: u64, pub desc: String, pub path: PathBuf, pub bundle: String }
+pub struct App {
+    pub name: String, pub id: String, pub kind: Kind, pub bytes: u64, pub desc: String, pub path: PathBuf, pub bundle: String,
+    /// When it was last opened, as far as macOS knows. 0 is never.
+    pub used: i64,
+    /// Not opened for half a year.
+    pub idle: bool,
+}
+impl App {
+    /// Tells it apart from every other app in the list.
+    pub fn key(&self) -> String { if self.kind == Kind::Gone { format!("gone:{}", self.bundle) } else { self.path.to_string_lossy().into_owned() } }
+}
+
+const IDLE: i64 = 180 * 86400;
 
 fn dirs() -> Vec<PathBuf> { vec![PathBuf::from("/Applications"), paths::home().join("Applications")] }
 
@@ -33,20 +49,6 @@ fn find(dirs: &[PathBuf]) -> Vec<PathBuf> {
     v
 }
 
-/// App in Applications -> cask. Homebrew leaves a link to each app it put there.
-fn casks() -> HashMap<PathBuf, String> {
-    let mut m = HashMap::new();
-    for room in ["/opt/homebrew/Caskroom", "/usr/local/Caskroom"] {
-        for cask in std::fs::read_dir(room).into_iter().flatten().flatten() {
-            let token = cask.file_name().to_string_lossy().into_owned();
-            for f in std::fs::read_dir(cask.path()).into_iter().flatten().flatten().flat_map(|v| std::fs::read_dir(v.path()).into_iter().flatten().flatten()) {
-                if let Ok(to) = std::fs::read_link(f.path()) { m.insert(to, token.clone()); }
-            }
-        }
-    }
-    m
-}
-
 /// Can this user move the app away? The folder it is in must be ours to write, and the app itself must be ours.
 fn ours(p: &Path) -> bool {
     use std::os::unix::ffi::OsStrExt;
@@ -57,10 +59,36 @@ fn ours(p: &Path) -> bool {
 pub fn list(_: &Distro) -> Vec<App> { list_in(&dirs()) }
 
 pub fn list_in(dirs: &[PathBuf]) -> Vec<App> {
-    let casks = casks();
+    let casks = brew::casks();
     let mut v: Vec<App> = find(dirs).into_par_iter().filter_map(|p| describe(p, &casks)).map(|a| App { bytes: walk::usage(&a.path).bytes, ..a }).collect();
+    let now = fmt::now();
+    v.par_iter_mut().for_each(|a| {
+        let Some(used) = opened(&a.path) else { return };
+        a.used = used;
+        // one that was never opened counts from the day it came here
+        let since = if used > 0 { used } else { std::fs::symlink_metadata(&a.path).map_or(now, |m| m.ctime()) };
+        a.idle = now - since > IDLE;
+        a.desc += &if used > 0 { format!(" · opened {}", fmt::age(((now - used).max(0) as f32) / 86400.0)) } else { " · never opened".into() };
+    });
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     v
+}
+
+/// When the app was last opened, from Spotlight; 0 is never. `None` when Spotlight does not know the app, or does not answer.
+fn opened(app: &Path) -> Option<i64> {
+    let ask = |what: &str| { let o = std::process::Command::new("/usr/bin/mdls").args(["-raw", "-name", what]).arg(app).env("LC_ALL", "C").output().ok()?; Some(String::from_utf8_lossy(&o.stdout).trim().to_string()) };
+    match when(&ask("kMDItemLastUsedDate")?) { None => ask("kMDItemContentType")?.starts_with("com.apple.application").then_some(0), t => t }
+}
+
+/// "2026-01-31 09:30:00 +0000" as seconds since 1970.
+fn when(s: &str) -> Option<i64> {
+    let n: Vec<i64> = s.trim().split([' ', '-', ':', '+']).filter(|x| !x.is_empty()).map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let [y, m, d, h, min, sec, 0] = n[..] else { return None };
+    if !(1970..3000).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) { return None; }
+    // days from the calendar date, counting years from March
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719468;
+    Some(days * 86400 + h * 3600 + min * 60 + sec)
 }
 
 /// The app at `p`, without its size. `None` for DocMac itself and for what belongs to macOS.
@@ -70,86 +98,198 @@ pub fn describe(p: PathBuf, casks: &HashMap<PathBuf, String>) -> Option<App> {
     // Safari and the like belong to macOS
     if std::fs::symlink_metadata(&p).map_or(true, |m| sys::locked(&m)) && bundle.starts_with("com.apple.") { return None; }
     let info = mac::plist(&p.join("Contents/Info.plist")).unwrap_or_default();
-    let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").to_string();
-    let version = text("CFBundleShortVersionString");
+    let version = info.get("CFBundleShortVersionString").and_then(|v| v.as_string()).unwrap_or("").to_string();
     let (kind, id) = match casks.get(&p) { Some(t) => (Kind::Cask, t.clone()), None if ours(&p) => (Kind::App, bundle.clone()), None => (Kind::Admin, bundle.clone()) };
     let desc = [version.as_str(), bundle.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
-    Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: 0, desc, path: p, bundle })
+    Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: 0, desc, path: p, bundle, used: 0, idle: false })
 }
 
-/// What the app keeps in ~/Library, found by its identifier. Only the exact identifier counts: a near match
-/// (com.example.app and com.example.app2) would throw away another app's data.
-pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
-    let id = &a.bundle;
-    // no identifier, or one that could mean a folder of macOS
-    if id.split('.').filter(|p| !p.is_empty()).count() < 2 || id.contains('/') || id.starts_with("com.apple.") { return vec![]; }
-    let lib = paths::home().join("Library");
-    let mut v: Vec<PathBuf> = ["Application Scripts", "Application Support", "Caches", "Containers", "HTTPStorages", "Logs", "WebKit"].iter().map(|d| lib.join(d).join(id)).collect();
-    v.push(lib.join(format!("HTTPStorages/{id}.binarycookies")));
-    v.push(lib.join(format!("LaunchAgents/{id}.plist")));
-    v.push(lib.join(format!("Preferences/{id}.plist")));
-    v.push(lib.join(format!("Saved Application State/{id}.savedState")));
-    // settings for this Mac only are called com.example.app.<id of the Mac>.plist
-    let host = format!("{id}.");
-    v.extend(std::fs::read_dir(lib.join("Preferences/ByHost")).into_iter().flatten().flatten().filter(|e| {
-        let n = e.file_name().to_string_lossy().into_owned();
-        n.strip_prefix(&host).and_then(|r| r.strip_suffix(".plist")).is_some_and(|r| r.len() == 36 && r.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
-    }).map(|e| e.path()));
-    v.into_iter().filter(|p| mac::access::may_enter(p) && std::fs::symlink_metadata(p).is_ok() && !guard::protected(p)).map(|p| { let b = walk::usage(&p).bytes; (p, b) }).collect()
+/// Everything that belongs to the app, and why DocMac thinks so. Only what is certain is ticked.
+pub fn parts(a: &App) -> Vec<Part> { parts_in(a, &dirs()) }
+pub fn parts_in(a: &App, dirs: &[PathBuf]) -> Vec<Part> {
+    if !family::usable(&a.bundle) { return vec![]; }
+    let rest: Vec<Who> = find(dirs).into_par_iter().filter(|p| *p != a.path).map(|p| family::who(&p)).collect();
+    family::parts(&family::who(&a.path), &rest)
 }
 
-/// Does another copy of this app stay behind? Then its files stay too.
-fn other_copy(a: &App, dirs: &[PathBuf]) -> bool { find(dirs).iter().any(|p| *p != a.path && mac::bundle_id(p).is_some_and(|b| b.eq_ignore_ascii_case(&a.bundle))) }
+/// Files in ~/Library that belong to no app any more, by the identifier of the app that left them.
+pub fn gone(apps: &[App]) -> Vec<(App, Vec<Part>)> { gone_at(apps, fmt::now()) }
+/// The same, with the clock as a parameter for tests.
+pub fn gone_at(apps: &[App], now: i64) -> Vec<(App, Vec<Part>)> {
+    let mut here: HashSet<String> = apps.iter().map(|a| a.bundle.clone()).collect();
+    // what runs is here, wherever it is kept
+    let Some(running) = live::running() else { return vec![] };
+    here.extend(running);
+    // an app can be anywhere, so ask Spotlight as well, and look where apps are often left
+    let spot = crate::scan::run_cmd("/usr/bin/mdfind", &["kMDItemContentType == 'com.apple.application-bundle'"]).unwrap_or_default();
+    let mut places: HashSet<PathBuf> = spot.lines().map(PathBuf::from).collect();
+    let h = paths::home();
+    places.extend(find(&["/Applications", "/System/Applications", "/System/Library/CoreServices", "/Library", "/opt", "/usr/local"].map(PathBuf::from)));
+    places.extend(find(&[h.join("Applications"), h.join("Downloads"), h.join("Desktop"), h.join("Documents")]));
+    here.extend(places.into_par_iter().filter_map(|p| mac::bundle_id(&p)).collect::<Vec<_>>());
+    for d in [service::own(), service::AGENTS.into(), service::DAEMONS.into()] { here.extend(service::list(&d).into_iter().map(|s| s.label)); }
+    let here: Vec<String> = here.into_iter().filter(|i| i.contains('.')).collect();
+    family::gone(&here, 30, now).into_iter().map(|(id, parts)| {
+        let newest = parts.iter().map(|p| walk::usage(&p.path).newest).max().unwrap_or(0);
+        let desc = format!("{} · last changed {}", match parts.len() { 1 => "1 item".into(), n => format!("{n} items") }, fmt::age(((now - newest).max(0) as f32) / 86400.0));
+        (App { name: id.clone(), id: id.clone(), kind: Kind::Gone, bytes: parts.iter().map(|p| p.bytes).sum(), desc, path: PathBuf::new(), bundle: id, used: newest, idle: false }, parts)
+    }).collect()
+}
 
-pub fn uninstall(a: &App, left: bool, cfg: &Config) -> Result<Report, String> { uninstall_in(a, left, cfg, &dirs()) }
+/// Does removing it need an administrator password?
+pub fn needs_admin(j: &Job) -> bool { (!j.reset && j.app.kind == Kind::Admin) || j.parts.iter().any(|p| p.admin) }
 
-/// Move the app to Quarantine together with its leftovers. A cask goes through Homebrew, and only its leftovers go to Quarantine.
-pub fn uninstall_in(a: &App, left: bool, cfg: &Config, dirs: &[PathBuf]) -> Result<Report, String> {
-    if a.kind == Kind::Admin { return Err("this app needs an administrator password. Move it to the Trash in Finder".into()); }
+/// Remove the apps, or only the parts of a job that is a reset. Apps that are open are left alone.
+pub fn remove(jobs: Vec<Job>, cfg: &Config, _: &Distro) -> Vec<Done> { remove_in(&jobs, cfg, &dirs(), &|r, why| admin::call(r, why)) }
+
+type Ask<'a> = &'a dyn Fn(&Request, &str) -> Result<Answer, String>;
+
+/// `ask` runs a request as administrator. It is called once at most, and not at all when nothing needs it.
+pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<Done> {
+    let gate = Gate::new();
+    let casks = brew::casks();
+    let mut out: Vec<Option<Done>> = jobs.iter().map(|j| check(j, dirs, &casks, &gate).err().map(|e| Done::no(j, e))).collect();
+    if cfg.dry_run {
+        return jobs.iter().zip(out).map(|(j, o)| o.unwrap_or_else(|| Done { name: j.app.name.clone(), ok: true, note: "Would be removed".into(), freed: j.bytes(), quarantined: 0 })).collect();
+    }
+    let brewed = |j: &Job| j.app.kind == Kind::Cask && !j.reset;
+    // Homebrew first: what it takes along is not left for the administrator. What needs a password there waits for the end
+    let mut later = vec![];
+    for (i, j) in jobs.iter().enumerate().filter(|(_, j)| brewed(j)) {
+        if out[i].is_some() { continue; }
+        if brew::asks(&j.app.id) || !ours(&j.app.path) { later.push(i); continue; }
+        match brew::uninstall(&j.app.id) { Ok(()) => {}, Err(e) if e == brew::PASSWORD => later.push(i), Err(e) => out[i] = Some(Done::no(j, e)) }
+    }
+    let now: Vec<usize> = (0..jobs.len()).filter(|i| out[*i].is_none() && !later.contains(i)).collect();
+    finish(jobs, &now, &mut out, &gate, ask);
+    if !later.is_empty() {
+        let names: Vec<String> = later.iter().map(|i| jobs[*i].app.id.clone()).collect();
+        let said = brew::in_terminal(&names, Duration::from_secs(900));
+        later.retain(|i| {
+            let there = std::fs::symlink_metadata(&jobs[*i].app.path).is_ok();
+            if there { out[*i] = Some(Done::no(&jobs[*i], said.clone().err().unwrap_or("Homebrew did not remove it".into()))); }
+            !there
+        });
+        finish(jobs, &later, &mut out, &gate, ask);
+    }
+    jobs.iter().zip(out).map(|(j, o)| o.unwrap_or_else(|| Done::no(j, "not done"))).collect()
+}
+
+/// May this job begin?
+fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gate) -> Result<(), String> {
+    let a = &j.app;
+    if a.kind == Kind::Gone {
+        if !j.reset || j.parts.is_empty() { return Err("there is nothing to remove".into()); }
+        let running = live::running().ok_or("cannot tell which apps are open")?;
+        return if running.iter().any(|r| family::below(r, &a.bundle)) { Err("Skipped because a program with this name is open".into()) } else { Ok(()) };
+    }
     if a.path.extension().map_or(true, |e| e != "app") || !dirs.iter().any(|d| a.path.starts_with(d) && a.path != *d) || a.bundle == crate::BUNDLE_ID { return Err("not an app DocMac may remove".into()); }
     // what is there now must still be the app that was picked
+    if std::fs::symlink_metadata(&a.path).is_err() { return Err("no longer exists".into()); }
     if mac::bundle_id(&a.path).unwrap_or_default() != a.bundle { return Err("the app changed since the list was made".into()); }
-    let gate = mac::Gate::new();
-    let running = live::running().ok_or("cannot tell which apps are open")?;
-    if running.contains(&a.bundle.to_lowercase()) || running.contains(&a.name.to_lowercase()) { return Err(format!("{} is open. Quit it first", a.name)); }
-    let keep = !left || other_copy(a, dirs);
-    let rest = if keep { vec![] } else { leftovers(a) };
-    let mut rep = Report { dry_run: cfg.dry_run, ..Default::default() };
-    gate.app(&a.path)?;
+    if open(a, j.parts.iter().any(|p| p.by == By::Service)).ok_or("cannot tell which apps are open")? { return Err("Skipped because it is open. Quit it first".into()); }
+    if j.reset { return Ok(()); }
     // Homebrew removes everything the cask brought, and the question named one app
-    if a.kind == Kind::Cask && casks().iter().filter(|(p, t)| **t == a.id && p.extension().is_some_and(|e| e == "app")).count() > 1 {
+    if a.kind == Kind::Cask && casks.iter().filter(|(p, t)| **t == a.id && p.extension().is_some_and(|e| e == "app")).count() > 1 {
         return Err(format!("Homebrew would remove other apps with it. Remove them in Terminal: brew uninstall --cask {}", a.id));
     }
-    if cfg.dry_run {
-        rep.freed = a.bytes + rest.iter().map(|x| x.1).sum::<u64>();
-        rep.removed = 1 + rest.len();
-        return Ok(rep);
+    // look before anything of it moves. An administrator looks again by itself
+    if a.kind == Kind::App { gate.app(&a.path).or_else(|e| if e == vet::IN_USE && j.parts.iter().any(|p| p.by == By::Service) { Ok(()) } else { Err(e) })?; }
+    Ok(())
+}
+
+/// Is the app open? With `services`, something of it that runs in the background does not count: that is stopped first.
+fn open(a: &App, services: bool) -> Option<bool> {
+    if services {
+        let exe = mac::plist(&a.path.join("Contents/Info.plist")).and_then(|d| Some(a.path.join("Contents/MacOS").join(d.get("CFBundleExecutable")?.as_string()?)));
+        if let Some(exe) = exe { return Some(sys::processes()?.iter().any(|p| p.exe == exe)); }
     }
+    let r = live::running()?;
+    Some((!a.bundle.is_empty() && r.contains(&a.bundle.to_lowercase())) || r.contains(&a.name.to_lowercase()))
+}
+
+/// Move what is left to move of these jobs: first with the administrator, then the rest. When the administrator part of
+/// an app fails, nothing else of that app is touched.
+fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, ask: Ask) {
+    let brewed = |j: &Job| j.app.kind == Kind::Cask && !j.reset;
+    let need: Vec<usize> = some.iter().copied().filter(|i| {
+        let j = &jobs[*i];
+        // Homebrew may have taken them already
+        (!j.reset && j.app.kind == Kind::Admin) || j.parts.iter().any(|p| p.admin && std::fs::symlink_metadata(&p.path).is_ok())
+    }).collect();
+    // agents in your own Library stop before their app moves, and start again when it stays
+    let agents = |j: &Job| -> Vec<PathBuf> { j.parts.iter().filter(|p| p.path.starts_with(service::own())).map(|p| p.path.clone()).collect() };
+    let _stopped: Vec<Stopped> = some.iter().map(|i| agents(&jobs[*i])).filter(|v| !v.is_empty()).map(|v| Stopped::new(&v, paths::uid())).collect();
+    let mut moved: HashMap<usize, Moved> = HashMap::new();
+    if !need.is_empty() {
+        let all = if need.iter().any(|i| jobs[*i].parts.iter().any(|p| p.by == By::Installer || p.by == By::Shared)) || need.iter().any(|i| !jobs[*i].reset) { pkg::all() } else { vec![] };
+        let wants = need.iter().map(|i| {
+            let j = &jobs[*i];
+            Want { label: j.app.name.clone(), app: j.app.path.clone(), bundle: j.app.bundle.clone(), take: !j.reset && !brewed(j), paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
+                pkgs: if j.reset { vec![] } else { pkg::of(&j.app.path, &j.app.bundle, &all).iter().map(|p| p.id.clone()).collect() } }
+        }).collect();
+        let names: Vec<&str> = need.iter().map(|i| jobs[*i].app.name.as_str()).collect();
+        let why = format!("DocMac wants to move {} to its locked Quarantine.", if names.len() > 4 { format!("{} apps and their files", names.len()) } else { names.join(", ") });
+        let r = match ask(&Request::Remove { uid: paths::uid(), wants }, &why) { Ok(Answer::Moved(v)) if v.len() == need.len() => Ok(v), Ok(_) => Err("no answer".to_string()), Err(e) => Err(e) };
+        match r {
+            Ok(v) => moved.extend(need.iter().copied().zip(v)),
+            Err(e) => moved.extend(need.iter().map(|i| (*i, Moved { note: e.clone(), ..Default::default() }))),
+        }
+    }
+    for i in some.iter().copied() {
+        let j = &jobs[i];
+        let root = moved.remove(&i);
+        if let Some(m) = root.as_ref().filter(|m| !m.ok) {
+            // the app itself is gone already when Homebrew removed it, so go on with the rest
+            if !brewed(j) { out[i] = Some(Done::no(j, app_management(&m.note))); continue; }
+        }
+        out[i] = Some(own_part(j, root, gate));
+    }
+}
+
+fn app_management(e: &str) -> String { if e.starts_with("macOS does not allow it") { "macOS does not allow it. Turn on DocMac in System Settings > Privacy & Security > App Management".into() } else { e.into() } }
+
+/// The part that needs no administrator: the app, unless it moved already, and what it keeps in the home folder.
+fn own_part(j: &Job, root: Option<Moved>, gate: &Gate) -> Done {
+    let a = &j.app;
+    // typing a password takes a while, and the app may have been opened again
+    if root.is_none() && a.path.exists() && open(a, j.parts.iter().any(|p| p.by == By::Service)) != Some(false) { return Done::no(j, "Skipped because it is open. Quit it first"); }
+    let mut stayed: Vec<String> = vec![];
+    let (mut freed, mut held) = (0, 0);
+    if let Some(m) = &root { stayed.extend(m.stayed.iter().cloned()); if !m.ok && m.stayed.is_empty() { stayed.push(m.note.clone()); } freed += m.bytes; held += m.bytes; }
     let mut b = quarantine::new_batch(&a.name);
-    if a.kind == Kind::Cask { brew_uninstall(&a.id)?; rep.freed += a.bytes; }
-    else {
-        quarantine::stash(&mut b, &a.path, a.bytes).map_err(|e| if e.starts_with("macOS") { "macOS does not allow it. Turn on DocMac in System Settings > Privacy & Security > App Management".into() } else { e })?;
-        rep.freed += a.bytes; rep.quarantined += a.bytes;
+    match a.kind {
+        _ if j.reset => {}
+        Kind::Cask => freed += a.bytes,
+        Kind::App if root.is_none() => {
+            if let Err(e) = gate.app(&a.path).and_then(|_| quarantine::stash(&mut b, &a.path, a.bytes)) { quarantine::commit(&b); return Done::no(j, app_management(&e)); }
+            freed += a.bytes; held += a.bytes;
+        }
+        _ => {}
     }
-    rep.removed = 1;
-    for (p, bytes) in rest {
-        match gate.leftover(&p).and_then(|_| quarantine::stash(&mut b, &p, bytes)) {
-            Ok(()) => { rep.freed += bytes; rep.quarantined += bytes; rep.removed += 1; }
-            Err(e) => rep.errors.push(format!("{}: {e}", p.display())),
+    for p in j.parts.iter().filter(|p| !p.admin && std::fs::symlink_metadata(&p.path).is_ok()) {
+        match gate.leftover(&p.path).and_then(|_| quarantine::stash(&mut b, &p.path, p.bytes)) {
+            Ok(()) => { freed += p.bytes; held += p.bytes; }
+            Err(e) => stayed.push(format!("{}: {e}", p.path.display())),
         }
     }
     quarantine::commit(&b);
-    Ok(rep)
+    // macOS remembers settings, and would write the old ones again when the app starts
+    if j.reset && a.kind != Kind::Gone { let _ = std::process::Command::new("/usr/bin/killall").args(["-u", &paths::uid().to_string(), "cfprefsd"]).stderr(std::process::Stdio::null()).status(); }
+    let mut note: String = match a.kind { _ if j.reset => "Moved to Quarantine", Kind::Cask if held > 0 => "Removed by Homebrew, its files moved to Quarantine", Kind::Cask => "Removed by Homebrew", _ => "Moved to Quarantine" }.into();
+    if j.reset && held == 0 && !stayed.is_empty() { return Done::no(j, stayed.remove(0)); }
+    if let Some(first) = stayed.first() { note += &format!(". {} stayed: {first}", if stayed.len() == 1 { "1 item".into() } else { format!("{} items", stayed.len()) }); }
+    Done { name: a.name.clone(), ok: true, note, freed, quarantined: held }
 }
 
-fn brew_uninstall(cask: &str) -> Result<(), String> {
-    if cask.is_empty() || !cask.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'@' | b'.' | b'_' | b'+')) || cask.starts_with('-') { return Err("unknown cask".into()); }
-    let brew = which("brew").ok_or("Homebrew was not found")?;
-    // without a terminal, a cask that needs a password fails instead of asking for one
-    let o = std::process::Command::new(brew).args(["uninstall", "--cask", cask]).env("HOMEBREW_NO_AUTO_UPDATE", "1").env("HOMEBREW_NO_ENV_HINTS", "1").env("SUDO_ASKPASS", "/usr/bin/false")
-        .stdin(std::process::Stdio::null()).output().map_err(|e| e.to_string())?;
-    if o.status.success() { return Ok(()); }
-    let e = String::from_utf8_lossy(&o.stderr).into_owned();
-    Err(if e.contains("sudo") || e.contains("password") { "Homebrew needs your password for this app. Remove it in Terminal: brew uninstall --cask ".to_string() + cask }
-        else { e.lines().find(|l| l.starts_with("Error")).unwrap_or("Homebrew could not remove it").to_string() })
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dates() {
+        assert_eq!(when("1970-01-01 00:00:00 +0000"), Some(0));
+        assert_eq!(when("2024-02-29 12:30:05 +0000"), Some(1709209805));
+        assert_eq!(when("2026-12-24 00:00:00 +0000"), Some(1798070400));
+        assert_eq!(when("(null)"), None);
+    }
 }

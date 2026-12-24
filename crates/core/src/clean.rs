@@ -109,6 +109,21 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
     rep
 }
 
+/// Move what was picked in Space Lens, which can be whole folders. Those always stop in Quarantine first.
+pub fn trash_picked(nodes: &[crate::lens::Node], seen: i64, cfg: &Config, label: &str) -> Report {
+    let (mut go, mut no) = (vec![], vec![]);
+    for n in nodes {
+        let ok = crate::lens::may_move(n);
+        #[cfg(not(target_os = "macos"))]
+        let ok = ok.and_then(|_| if n.path.is_dir() { crate::lens::idle(&n.path) } else { Ok(()) });
+        match ok { Ok(()) => go.push((n.path.clone(), n.bytes)), Err(e) => no.push(format!("{}: {e}", n.path.display())) }
+    }
+    let keep = Config { quarantine_days: cfg.quarantine_days.max(1), ..cfg.clone() };
+    let mut rep = trash_seen(&go, seen, if nodes.iter().any(|n| n.is_dir) { &keep } else { cfg }, label);
+    rep.errors.extend(no);
+    rep
+}
+
 /// Move arbitrary user files (duplicates, large files) to quarantine.
 pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Report { trash_seen(paths, i64::MAX, cfg, label) }
 

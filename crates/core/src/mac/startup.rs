@@ -1,38 +1,34 @@
-//! Startup manager: the LaunchAgents in your own Library. Login items and the agents of the whole Mac are left to System
-//! Settings, because only macOS may change those.
-use crate::paths::{self, home};
-use crate::scan::run_cmd;
-use std::path::PathBuf;
+//! Startup manager: the agents in your own Library, and what apps start in the background for the whole Mac. Login items
+//! are left to System Settings, because only macOS may change those.
+use crate::mac::{admin, service::{self, Service}};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind { Agent }
+pub enum Kind {
+    /// Yours, starts when you log in.
+    Agent,
+    /// For everyone who logs in to this Mac.
+    Everyone,
+    /// Starts with the Mac, as administrator. Only an administrator can switch it.
+    Daemon,
+}
 
 #[derive(Clone, Debug)]
 pub struct Entry { pub name: String, pub desc: String, pub id: String, pub kind: Kind, pub enabled: bool, pub system: bool }
 
-fn dir() -> PathBuf { home().join("Library/LaunchAgents") }
-
-/// `launchctl print-disabled`: lines like `"com.example.agent" => disabled` (`=> true` before macOS 13).
-pub fn parse_disabled(s: &str) -> Vec<String> {
-    s.lines().filter_map(|l| {
-        let (label, state) = l.trim().split_once("=>")?;
-        matches!(state.trim(), "disabled" | "true").then(|| label.trim().trim_matches('"').to_string())
-    }).collect()
-}
-
 pub fn list() -> Vec<Entry> {
-    let off = parse_disabled(&run_cmd("launchctl", &["print-disabled", &format!("gui/{}", paths::uid())]).unwrap_or_default());
-    let mut v: Vec<Entry> = std::fs::read_dir(dir()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "plist")).filter_map(|p| {
-        let d = crate::mac::plist(&p)?;
-        let id = d.get("Label")?.as_string()?.to_string();
-        let args = d.get("ProgramArguments").and_then(|a| a.as_array()).and_then(|a| a.first()).and_then(|a| a.as_string());
-        let program = d.get("Program").and_then(|x| x.as_string()).or(args).unwrap_or("").to_string();
-        // the agent can also be switched off inside its own file
-        let enabled = !off.contains(&id) && d.get("Disabled").and_then(|x| x.as_boolean()) != Some(true);
-        Some(Entry { name: friendly(&id, &program), desc: if program.is_empty() { id.clone() } else { program }, id, kind: Kind::Agent, enabled, system: false })
+    let (mine, system) = (service::disabled(&service::mine()), service::disabled("system"));
+    let mut v: Vec<Entry> = [(service::own(), Kind::Agent), (service::AGENTS.into(), Kind::Everyone), (service::DAEMONS.into(), Kind::Daemon)].into_iter().flat_map(|(dir, kind)| {
+        let off = if kind == Kind::Daemon { &system } else { &mine };
+        service::list(&dir).into_iter().map(move |s| entry(s, kind, off)).collect::<Vec<_>>()
     }).collect();
     v.sort_by(|a, b| b.enabled.cmp(&a.enabled).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     v
+}
+
+fn entry(s: Service, kind: Kind, off: &[String]) -> Entry {
+    let program = s.program.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    // the switch that macOS remembers counts for more than the one in the file
+    Entry { name: friendly(&s.label, &program), desc: if program.is_empty() { s.label.clone() } else { program }, enabled: !off.contains(&s.label) && !s.off, id: s.label, kind, system: kind != Kind::Agent }
 }
 
 /// "Example" from /Applications/Example.app/…, or else the label.
@@ -40,21 +36,19 @@ fn friendly(id: &str, program: &str) -> String {
     program.split('/').find_map(|p| p.strip_suffix(".app")).map(String::from).unwrap_or_else(|| id.to_string())
 }
 
-/// macOS remembers this switch itself; the agent's file is not changed. It counts from the next time you log in.
+/// macOS remembers this switch itself; the file is not changed. It counts from the next time you log in, or the Mac starts.
 pub fn set(e: &Entry, on: bool) -> Result<(), String> {
-    let target = format!("gui/{}/{}", paths::uid(), e.id);
-    let o = std::process::Command::new("launchctl").args([if on { "enable" } else { "disable" }, &target]).output().map_err(|x| x.to_string())?;
-    if o.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("launchctl failed").to_string()) }
+    if !service::valid(&e.id) { return Err("unknown service".into()); }
+    if e.kind == Kind::Daemon {
+        let why = format!("DocMac wants to switch {} {}.", if on { "on" } else { "off" }, e.name);
+        return admin::call(&admin::Request::Service { label: e.id.clone(), on }, &why).map(|_| ());
+    }
+    service::launchctl(&[if on { "enable" } else { "disable" }, &format!("{}/{}", service::mine(), e.id)])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn disabled_services() {
-        let s = "\tdisabled services = {\n\t\t\"com.example.a\" => disabled\n\t\t\"com.example.b\" => enabled\n\t\t\"com.example.c\" => true\n\t}\n\tlogin item associations = {\n\t}\n";
-        assert_eq!(parse_disabled(s), ["com.example.a", "com.example.c"]);
-    }
     #[test]
     fn names() {
         assert_eq!(friendly("com.example.x", "/Applications/Example.app/Contents/MacOS/x"), "Example");

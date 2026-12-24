@@ -1,6 +1,7 @@
 //! What DocMac may and may not do to a home folder, tried on real files in a throwaway one.
 #![cfg(target_os = "macos")]
-use docnux_core::mac::{access, cloud, live, sys, vet, Gate};
+use docnux_core::mac::{access, admin, cloud, live, sys, vet, Gate};
+use docnux_core::uninstall::{By, Done, Job, Part};
 use docnux_core::scan::{Finding, GuardMode, Hold, Item, Target};
 use docnux_core::{apps, catalog, clean, config::Config, distro, dupes, guard, lens, media, quarantine, risk, scan, schedule, startup};
 use std::fs;
@@ -370,6 +371,11 @@ fn quarantine_keeps_and_gives_back() {
     assert!(quarantine::list().is_empty());
 }
 
+/// Nothing in these tests may ask for a password.
+fn nobody(_: &admin::Request, _: &str) -> Result<admin::Answer, String> { panic!("asked for an administrator") }
+fn job(a: &apps::App, dirs: &[PathBuf]) -> Job { Job { parts: apps::parts_in(a, dirs).into_iter().filter(|p| p.on).collect(), app: a.clone(), reset: false } }
+fn uninstall(a: &apps::App, dirs: &[PathBuf]) -> Done { apps::remove_in(&[job(a, dirs)], &Config::default(), dirs, &nobody).remove(0) }
+
 #[test]
 fn uninstall_takes_the_app_and_only_its_own_files() {
     let h = home();
@@ -382,29 +388,146 @@ fn uninstall_takes_the_app_and_only_its_own_files() {
     let find = |id: &str| apps::list_in(&dir).into_iter().find(|a| a.bundle == id).unwrap_or_else(|| panic!("{id}"));
     let a = find("com.example.app");
     assert_eq!((a.kind, a.name.as_str()), (apps::Kind::App, "Example"));
-    assert_eq!(apps::leftovers(&a).len(), mine.len(), "{:?}", apps::leftovers(&a));
-    let c = Config::default();
-    assert!(apps::uninstall_in(&a, true, &Config { dry_run: true, ..Default::default() }, &dir).is_ok() && app.exists());
+    let ticked = job(&a, &dir).parts;
+    assert!(ticked.len() == mine.len() && ticked.iter().all(|p| p.by == By::Id && !p.admin), "{ticked:?}");
+    let dry = apps::remove_in(&[job(&a, &dir)], &Config { dry_run: true, ..Default::default() }, &dir, &nobody);
+    assert!(dry[0].ok && app.exists() && mine.iter().all(|p| p.exists()));
     // not while it runs
     let run = start(&app);
-    assert!(apps::uninstall_in(&a, true, &c, &dir).unwrap_err().contains("open") && app.exists());
+    let r = uninstall(&a, &dir);
+    assert!(!r.ok && r.note.contains("open") && app.exists() && mine.iter().all(|p| p.exists()), "{r:?}");
     drop(run);
     std::thread::sleep(std::time::Duration::from_millis(1200));
     // not when another app stands in its place, or when it is somewhere else
-    assert!(apps::uninstall_in(&apps::App { bundle: "com.example.old".into(), ..a.clone() }, true, &c, &dir).is_err());
-    assert!(apps::uninstall_in(&a, true, &c, &[PathBuf::from("/Applications")]).is_err() && app.exists());
+    assert!(!uninstall(&apps::App { bundle: "com.example.old".into(), ..a.clone() }, &dir).ok);
+    assert!(!uninstall(&a, &[PathBuf::from("/Applications")]).ok && app.exists());
     // a second copy still needs the files
     let copy = h.app("Applications/Copy.app", "com.example.app");
-    assert_eq!(apps::uninstall_in(&find("com.example.app"), true, &c, &dir).unwrap().removed, 1);
-    assert!(mine.iter().all(|p| p.exists()));
-    let left = find("com.example.app");
-    let rep = apps::uninstall_in(&left, true, &c, &dir).unwrap();
-    assert!(rep.errors.is_empty() && rep.removed == 1 + mine.len(), "{rep:?}");
+    assert!(uninstall(&find("com.example.app"), &dir).ok && mine.iter().all(|p| p.exists()));
+    let r = uninstall(&find("com.example.app"), &dir);
+    assert!(r.ok && !r.note.contains("stayed"), "{r:?}");
     assert!(!app.exists() && !copy.exists() && mine.iter().all(|p| !p.exists()) && not.iter().all(|p| p.exists()));
     for b in quarantine::list() { assert_eq!(quarantine::restore(b.id).unwrap().kept, 0); }
     assert!(app.join("Contents/MacOS/run").exists() && copy.exists() && mine.iter().all(|p| p.exists()));
     // what an identifier must never reach
-    for id in ["", "example", "com.apple.mail", "../../Documents", "com.example/../.."] { assert!(apps::leftovers(&apps::App { bundle: id.into(), ..a.clone() }).is_empty(), "{id}"); }
+    for id in ["", "example", "com.apple.mail", "../../Documents", "com.example/../.."] { assert!(apps::parts_in(&apps::App { bundle: id.into(), ..a.clone() }, &dir).is_empty(), "{id}"); }
+}
+
+#[test]
+fn leftovers_say_why_they_are_listed() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let app = h.app("Applications/Zebra Notes.app", "com.zebra.notes");
+    h.app("Applications/Zebra Notes.app/Contents/PlugIns/Share.appex", "com.zebra.notes.share");
+    h.app("Applications/Zebra Notes.app/Contents/Frameworks/Other.framework/Updater.app", "org.other.updater");
+    h.app("Applications/Zebra Notes Beta.app", "com.zebra.notes.beta");
+    h.put("Library/LaunchAgents/zebra-sync.plist", &format!(r#"<plist version="1.0"><dict><key>Label</key><string>zebra-sync</string><key>ProgramArguments</key><array><string>{}/Contents/MacOS/run</string></array></dict></plist>"#, app.display()));
+    for p in ["Library/Caches/com.zebra.notes/x", "Library/Containers/com.zebra.notes.share/x", "Library/Caches/com.zebra.notes.ShipIt/x", "Library/Caches/com.zebra.notes.old/x", "Library/Application Support/Zebra Notes/x", "Library/Application Support/Zebra/Notes/x",
+        ".zebra-notes/x", "Library/Logs/DiagnosticReports/Zebra Notes-2026-01-31-120000.ips",
+        // not its own
+        "Library/Caches/com.zebra.notes.beta/x", "Library/Caches/org.other.updater/x", "Library/Application Support/Zebra Notes Beta/x", "Library/Application Support/Zebra Notes 2/x", "Library/Logs/DiagnosticReports/Zebra Notes Beta-2026-01-31-120000.ips", "Documents/Zebra Notes/x"] { h.put(p, "x"); }
+    let a = apps::describe(app.clone(), &Default::default()).unwrap();
+    let mut v: Vec<(String, By, bool)> = apps::parts_in(&a, &dir).into_iter().map(|p| (p.path.strip_prefix(&h.h).unwrap().to_string_lossy().into_owned(), p.by, p.on)).collect();
+    v.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = [(".zebra-notes", By::Name), ("Library/Application Support/Zebra Notes", By::Name), ("Library/Application Support/Zebra/Notes", By::Name), ("Library/Caches/com.zebra.notes", By::Id), ("Library/Caches/com.zebra.notes.ShipIt", By::Id),
+        ("Library/Caches/com.zebra.notes.old", By::Name), ("Library/Containers/com.zebra.notes.share", By::Id), ("Library/LaunchAgents/zebra-sync.plist", By::Service), ("Library/Logs/DiagnosticReports/Zebra Notes-2026-01-31-120000.ips", By::Name)];
+    // only what is certain is ticked
+    assert_eq!(v, want.map(|(p, b)| (p.to_string(), b, b != By::Name)).to_vec());
+    // without Full Disk Access the locked folders are not even looked at
+    access::force(false);
+    assert!(!apps::parts_in(&a, &dir).iter().any(|p| p.path.starts_with(h.h.join("Library/Containers"))));
+    access::force(true);
+}
+
+#[test]
+fn several_apps_at_once() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let paths = ["One", "Two", "Three"].map(|n| h.app(&format!("Applications/{n}.app"), &format!("com.many.{n}")));
+    let files = ["One", "Two", "Three"].map(|n| h.put(&format!("Library/Caches/com.many.{n}/x"), "x"));
+    let run = start(&paths[1]);
+    let jobs: Vec<Job> = paths.iter().map(|p| job(&apps::describe(p.clone(), &Default::default()).unwrap(), &dir)).collect();
+    let r = apps::remove_in(&jobs, &Config::default(), &dir, &nobody);
+    assert_eq!(r.iter().map(|d| (d.name.as_str(), d.ok)).collect::<Vec<_>>(), [("One", true), ("Two", false), ("Three", true)]);
+    assert!(r[1].note.contains("open") && paths[1].exists() && files[1].exists());
+    assert!([0, 2].iter().all(|i| !paths[*i].exists() && !files[*i].exists()));
+    // each app is a batch of its own, so that one can come back without the other
+    let q = quarantine::list();
+    assert!(q.len() == 2 && q.iter().all(|b| b.entries.len() == 2), "{q:?}");
+    drop(run);
+}
+
+#[test]
+fn reset_keeps_the_app() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let app = h.app("Applications/Example.app", "com.reset.app");
+    let f = [h.put("Library/Preferences/com.reset.app.plist", "x"), h.put("Library/Application Support/com.reset.app/x", "x")];
+    let j = Job { reset: true, ..job(&apps::describe(app.clone(), &Default::default()).unwrap(), &dir) };
+    let run = start(&app);
+    assert!(!apps::remove_in(&[j.clone()], &Config::default(), &dir, &nobody)[0].ok && f.iter().all(|p| p.exists()));
+    drop(run);
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    let r = apps::remove_in(&[j], &Config::default(), &dir, &nobody).remove(0);
+    assert!(r.ok && app.join("Contents/MacOS/run").exists() && f.iter().all(|p| !p.exists()), "{r:?}");
+    assert_eq!(quarantine::restore(quarantine::list()[0].id).unwrap().done, 2);
+}
+
+#[test]
+fn files_of_apps_that_are_gone() {
+    let h = home();
+    h.app("Applications/Here.app", "com.stays.here");
+    h.app("Downloads/Kept elsewhere.app", "net.elsewhere.app");
+    let old = ["Library/Caches/com.vanished.tool/x", "Library/Preferences/com.vanished.tool.plist", "Library/Application Support/com.vanished.tool.helper/x"];
+    for p in old { h.put(p, "x"); }
+    for p in ["Library/Caches/com.stays.here/x", "Library/Caches/com.stays.other/x", "Library/Preferences/net.elsewhere.app.plist", "Library/Caches/com.apple.something/x", "Library/Application Support/Some Tool/x", "Library/Caches/pip/x",
+        "Library/Caches/two.parts/x", "Library/Application Support/com.bitwarden.desktop/x", "Library/Keychains/com.vanished.tool/x"] { h.put(p, "x"); }
+    let all = apps::list_in(&[h.h.join("Applications")]);
+    let now = docnux_core::fmt::now();
+    // files that changed lately can belong to a program that DocMac did not find
+    assert!(apps::gone_at(&all, now).is_empty());
+    let g = apps::gone_at(&all, now + 40 * 86400);
+    assert_eq!(g.iter().map(|(a, p)| (a.name.as_str(), p.len())).collect::<Vec<_>>(), [("com.vanished.tool", 3)]);
+    let (app, parts) = g[0].clone();
+    let r = apps::remove_in(&[Job { app, parts, reset: true }], &Config::default(), &[], &nobody).remove(0);
+    assert!(r.ok && old.iter().all(|p| !h.h.join(p).exists()) && h.h.join("Library/Keychains/com.vanished.tool/x").exists(), "{r:?}");
+}
+
+#[test]
+fn without_the_password_nothing_of_the_app_moves() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let (a, b) = (h.app("Applications/Admin.app", "com.admin.app"), h.app("Applications/Plain.app", "com.plain.app"));
+    let f = h.put("Library/Caches/com.admin.app/x", "x");
+    let mut j = job(&apps::describe(a.clone(), &Default::default()).unwrap(), &dir);
+    // a file outside the home folder that is there on every Mac. It is never touched: the request goes nowhere
+    j.parts.push(Part { path: "/Library/Preferences".into(), bytes: 1, by: By::Id, admin: true, on: true });
+    let asked = std::cell::RefCell::new(vec![]);
+    let no = |r: &admin::Request, why: &str| { asked.borrow_mut().push((r.clone(), why.to_string())); Err(admin::CANCELLED.to_string()) };
+    let r = apps::remove_in(&[j, job(&apps::describe(b.clone(), &Default::default()).unwrap(), &dir)], &Config::default(), &dir, &no);
+    assert!(!r[0].ok && r[0].note == admin::CANCELLED && a.exists() && f.exists(), "{r:?}");
+    assert!(r[1].ok && !b.exists());
+    let asked = asked.into_inner();
+    assert!(asked.len() == 1 && asked[0].1.contains("Admin") && !asked[0].1.contains("Plain"), "{asked:?}");
+    assert!(matches!(&asked[0].0, admin::Request::Remove { wants, .. } if wants.len() == 1 && wants[0].take && wants[0].paths == [PathBuf::from("/Library/Preferences")]));
+    // and nobody becomes an administrator by asking DocMac directly
+    assert!(admin::answer(&admin::serve(&serde_json::to_string(&asked[0].0).unwrap())).unwrap_err().contains("not an administrator"));
+}
+
+#[test]
+fn folders_picked_in_space_lens() {
+    let h = home();
+    let big = "x".repeat(5000);
+    for p in ["Projects/site/a", "Documents/Work/a", "Movies/Trip/clip.mov", "Library/Caches/x/a", ".hidden/a", "Shared/Nextcloud/a", "Pictures/All.photoslibrary/a"] { h.put(p, &big); }
+    let node = |p: &str| lens::Node { name: p.into(), path: h.h.join(p), bytes: 5000, is_dir: true };
+    for p in ["Documents", "Movies", "Library", "Library/Caches", ".hidden", "Pictures", "Pictures/All.photoslibrary"] { assert!(lens::may_move(&node(p)).is_err(), "{p}"); }
+    let now = docnux_core::fmt::now() + 60;
+    let cfg = Config { quarantine_days: 0, ..Default::default() };
+    let r = clean::trash_picked(&["Projects", "Documents/Work", "Movies/Trip", "Movies", "Shared"].map(node), now, &cfg, "Space Lens");
+    assert!(r.errors.len() == 2 && r.removed == 3, "{r:?}");
+    assert!(h.h.join("Movies").exists() && h.h.join("Shared/Nextcloud/a").exists() && !h.h.join("Projects").exists());
+    // whole folders always stop in Quarantine first, whatever the settings say
+    assert_eq!(quarantine::list().iter().map(|b| b.entries.len()).sum::<usize>(), 3);
 }
 
 #[test]
@@ -430,7 +553,7 @@ fn startup_and_schedule() {
     let h = home();
     h.put("Library/LaunchAgents/com.example.agent.plist", r#"<plist version="1.0"><dict><key>Label</key><string>com.example.agent</string><key>ProgramArguments</key><array><string>/Applications/Example.app/Contents/MacOS/agent</string></array></dict></plist>"#);
     h.put("Library/LaunchAgents/broken.plist", "not a list");
-    let v = startup::list();
+    let v: Vec<_> = startup::list().into_iter().filter(|e| e.kind == startup::Kind::Agent).collect();
     assert!(v.len() == 1 && v[0].name == "Example" && v[0].enabled, "{v:?}");
     assert_eq!(schedule::current(), schedule::Freq::Off);
     for from in ["/Volumes/DocMac/DocMac.app/Contents/MacOS/docmac", "/private/var/folders/x/AppTranslocation/1/d/DocMac.app/Contents/MacOS/docmac"] { assert!(schedule::apply(schedule::Freq::Daily, Path::new(from)).is_err()); }

@@ -38,5 +38,6 @@ pub mod scan;
 pub mod schedule;
 #[cfg_attr(target_os = "macos", path = "mac/startup.rs")]
 pub mod startup;
+pub mod uninstall;
 pub mod updates;
 pub mod walk;
