@@ -14,11 +14,11 @@ swift packaging/docmac/window.swift
 screencapture -x "$RUNNER_TEMP/screen.png"
 sips -Z 1400 "$RUNNER_TEMP/screen.png" >/dev/null
 echo "PNG-BEGIN screen"; base64 -i "$RUNNER_TEMP/screen.png" -b 200; echo "PNG-END"
-if ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i docmac; then exit 1; fi
+if [ -n "$(find ~/Library/Logs/DiagnosticReports -iname "docmac*" 2>/dev/null)" ]; then echo "it crashed"; exit 1; fi
 pkill -x docmac
 
 echo "== The administrator part runs only from an unchanged DocMac"
-says() { tee /dev/stderr | grep -q "$1"; }
+says() { tee /dev/stderr | grep "$1" >/dev/null; }
 json='{"op":"service","label":"org.example.none","on":true}'
 "$docmac" --admin-command "$json" > "$RUNNER_TEMP/admin.sh"
 sudo -n sh "$RUNNER_TEMP/admin.sh" | says 'not a service that DocMac may switch'
