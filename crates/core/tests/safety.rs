@@ -205,3 +205,31 @@ fn temp_files_in_use_are_left_alone() {
     assert!(names.contains(&name(&idle)) && !names.contains(&name(&busy)), "{names:?}");
     for p in [busy, idle] { fs::remove_dir_all(p.parent().unwrap()).unwrap(); }
 }
+
+#[test]
+fn a_running_cleanup_keeps_its_batch() {
+    let (h, _g) = home();
+    let (a, b) = (put(h.join("a"), "1"), put(h.join("b"), "2"));
+    let mut q = quarantine::new_batch("t");
+    quarantine::stash(&mut q, &a, 1).unwrap();
+    // neither restored, nor deleted, nor listed while files still come in
+    assert!(quarantine::list().is_empty());
+    assert!(quarantine::restore(q.id).is_err() && !quarantine::purge(q.id));
+    quarantine::stash(&mut q, &b, 1).unwrap();
+    quarantine::commit(&q);
+    assert_eq!(quarantine::list().len(), 1);
+    assert_eq!(quarantine::restore(q.id).unwrap(), quarantine::Restored { done: 2, kept: 0 });
+    assert!(a.exists() && b.exists() && !quarantine::dir().join(q.id.to_string()).exists());
+}
+
+#[test]
+fn restore_leaves_a_file_that_is_on_no_list() {
+    let (h, _g) = home();
+    let a = put(h.join("a"), "1");
+    let mut q = quarantine::new_batch("t");
+    quarantine::stash(&mut q, &a, 1).unwrap();
+    quarantine::commit(&q);
+    let stray = put(quarantine::dir().join(q.id.to_string()).join("7"), "nobody knows");
+    assert_eq!(quarantine::restore(q.id).unwrap().done, 1);
+    assert!(a.exists() && stray.exists());
+}

@@ -28,7 +28,7 @@ slint::include_modules!();
 
 /// A destructive action waiting for the user's yes.
 #[derive(Clone)]
-enum Ask { EmptyQuarantine, DeleteBatch(i64), Uninstall(usize), EndProcess(u32) }
+enum Ask { EmptyQuarantine, DeleteBatch(i64), Uninstall(apps::App), EndProcess(u32) }
 
 struct State {
     motion_timer: Timer,
@@ -582,8 +582,8 @@ fn report_msg(rep: &clean::Report, dry: bool) -> String {
     }
 }
 
-fn uninstall(ui: &MainWindow, st: &mut State, ai: usize) {
-        let Some(app) = st.apps_all.get(ai).cloned() else { return };
+/// Takes the app itself: the list can be read anew, in another order, while the question is open.
+fn uninstall(ui: &MainWindow, st: &mut State, app: apps::App) {
         let left = ui.global::<AppState>().get_app_left();
         let d = st.distro.clone(); let cfg = st.cfg.clone();
         ui.global::<AppState>().set_apps_busy(true);
@@ -920,7 +920,7 @@ fn wire(ui: &MainWindow) {
         st.pending = Some(match kind {
             0 => Ask::EmptyQuarantine,
             1 => match id.parse() { Ok(i) => Ask::DeleteBatch(i), Err(_) => return },
-            2 => match st.apps_view.get(a.get_app_sel() as usize) { Some(&i) => Ask::Uninstall(i), None => return },
+            2 => match st.apps_view.get(a.get_app_sel() as usize) { Some(&i) => Ask::Uninstall(st.apps_all[i].clone()), None => return },
             _ => match id.parse() { Ok(p) => Ask::EndProcess(p), Err(_) => return },
         });
         a.set_ask_kind(kind); a.set_ask_name(name); a.set_ask_open(true);
@@ -930,8 +930,8 @@ fn wire(ui: &MainWindow) {
         ui.global::<AppState>().set_ask_open(false);
         match st.pending.take() {
             Some(Ask::EmptyQuarantine) => { for b in quarantine::list() { quarantine::purge(b.id); } toast(ui, st, "Quarantine emptied"); load_q(ui, st); }
-            Some(Ask::DeleteBatch(id)) => { quarantine::purge(id); toast(ui, st, "Deleted"); load_q(ui, st); }
-            Some(Ask::Uninstall(ai)) => uninstall(ui, st, ai),
+            Some(Ask::DeleteBatch(id)) => { let ok = quarantine::purge(id); toast(ui, st, if ok { "Deleted" } else { "Failed: a cleanup is still using this batch" }); load_q(ui, st); }
+            Some(Ask::Uninstall(app)) => uninstall(ui, st, app),
             Some(Ask::EndProcess(pid)) => { let ok = monitor::terminate(pid); toast(ui, st, if ok { "Asked the process to quit" } else { "You are not allowed to end that process" }); }
             None => {}
         }

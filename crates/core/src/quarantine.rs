@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Entry { pub orig: PathBuf, pub stored: String, pub bytes: u64 }
@@ -21,6 +22,9 @@ pub struct Batch {
     /// Number given to the next stored item. Never reused within a batch.
     #[serde(skip)]
     next: usize,
+    /// Set while the batch is being filled, see `hold`.
+    #[serde(skip)]
+    held: Option<Arc<std::fs::File>>,
 }
 
 /// What a restore did. `kept` items stay in quarantine, usually because a newer file took their place.
@@ -30,9 +34,18 @@ pub struct Restored { pub done: usize, pub kept: usize }
 pub fn dir() -> PathBuf { paths::app_data().join("quarantine") }
 fn batch_dir(id: i64) -> PathBuf { dir().join(id.to_string()) }
 
-pub fn new_batch(label: &str) -> Batch { Batch { id: fmt::now(), label: label.into(), entries: vec![], next: 0 } }
+pub fn new_batch(label: &str) -> Batch { Batch { id: fmt::now(), label: label.into(), entries: vec![], next: 0, held: None } }
 
 fn exists(p: &Path) -> bool { std::fs::symlink_metadata(p).is_ok() }
+
+/// Keep a batch to yourself while it is filled, restored or deleted, so that none of these ever meet, not even when one of
+/// them runs in a terminal. Fails while someone else has it. The system lets go of it when the program ends.
+fn hold(d: &Path) -> Result<Option<Arc<std::fs::File>>, String> {
+    use std::os::fd::AsRawFd;
+    let Ok(f) = std::fs::File::open(d.join("journal.jsonl")) else { return Ok(None) };
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock { return Err("a cleanup is still using this batch".into()); }
+    Ok(Some(Arc::new(f)))
+}
 
 /// Give the batch a directory of its own. Ids are timestamps, so two batches started in the same second
 /// would otherwise share one and overwrite each other's files.
@@ -44,7 +57,11 @@ fn claim(b: &mut Batch) -> Result<(), String> {
     private.recursive(false);
     for _ in 0..1000 {
         match private.create(batch_dir(b.id)) {
-            Ok(()) => return journal(b, &serde_json::json!({ "label": b.label })).map_err(|e| e.to_string()),
+            Ok(()) => {
+                journal(b, &serde_json::json!({ "label": b.label })).map_err(|e| e.to_string())?;
+                b.held = hold(&batch_dir(b.id))?;
+                return Ok(());
+            }
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => b.id += 1,
             Err(e) => return Err(e.to_string()),
         }
@@ -56,7 +73,11 @@ fn journal(b: &Batch, line: &impl Serialize) -> io::Result<()> {
     let mut f = std::fs::OpenOptions::new().create(true).append(true).open(batch_dir(b.id).join("journal.jsonl"))?;
     let mut s = serde_json::to_string(line)?;
     s.push('\n');
-    f.write_all(s.as_bytes())
+    f.write_all(s.as_bytes())?;
+    // the line has to reach the disk before the file moves, or a power cut leaves a file that nobody knows the place of
+    #[cfg(target_os = "macos")]
+    if unsafe { libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(&f), libc::F_BARRIERFSYNC) } == -1 { f.sync_all()?; }
+    Ok(())
 }
 
 /// Move `path` into the batch. On error the original is untouched, or (when only part of it could be
@@ -95,8 +116,21 @@ use std::fs::rename;
 pub fn commit(b: &Batch) {
     if b.next == 0 { return; }
     let d = batch_dir(b.id);
-    if b.entries.is_empty() { let _ = std::fs::remove_dir_all(&d); return; }
+    if b.entries.is_empty() {
+        if cfg!(target_os = "macos") { tidy(&d); } else { let _ = std::fs::remove_dir_all(&d); }
+        return;
+    }
     if let Ok(s) = serde_json::to_string(b) { let _ = paths::write_atomic(&d.join("manifest.json"), s.as_bytes()); }
+    // from here on it can be restored
+    if let Some(f) = &b.held { unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&**f), libc::LOCK_UN); } }
+}
+
+/// Remove the folder of a batch that has no files left, and never more than that: a file that no list mentions stays.
+fn tidy(d: &Path) -> bool {
+    const OURS: &[&str] = &["manifest.json", "manifest.tmp", "journal.jsonl", "expires", "keep"];
+    if !std::fs::read_dir(d).is_ok_and(|rd| rd.into_iter().all(|e| e.is_ok_and(|e| OURS.iter().any(|o| e.file_name() == *o)))) { return false; }
+    for n in OURS { let _ = std::fs::remove_file(d.join(n)); }
+    std::fs::remove_dir(d).is_ok()
 }
 
 fn load(d: &Path) -> Option<Batch> {
@@ -109,11 +143,12 @@ fn load(d: &Path) -> Option<Batch> {
     let label = s.lines().next().and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok())
         .and_then(|v| v["label"].as_str().map(String::from)).unwrap_or_else(|| "Interrupted cleanup".into());
     let entries: Vec<Entry> = s.lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|e: &Entry| exists(&d.join(&e.stored))).collect();
-    (!entries.is_empty()).then_some(Batch { id, label, entries, next: 0 })
+    (!entries.is_empty()).then_some(Batch { id, label, entries, next: 0, held: None })
 }
 
+/// Every batch that can be restored. One that is still being filled is not listed yet.
 pub fn list() -> Vec<Batch> {
-    let mut v: Vec<Batch> = std::fs::read_dir(dir()).map(|rd| rd.flatten().filter_map(|e| load(&e.path())).collect()).unwrap_or_default();
+    let mut v: Vec<Batch> = std::fs::read_dir(dir()).map(|rd| rd.flatten().filter_map(|e| load(&e.path()).filter(|_| hold(&e.path()).is_ok())).collect()).unwrap_or_default();
     v.sort_by(|a, b| b.id.cmp(&a.id));
     v
 }
@@ -121,6 +156,7 @@ pub fn list() -> Vec<Batch> {
 /// Put everything back where it was. Never overwrites: items whose place is taken stay in quarantine.
 pub fn restore(id: i64) -> Result<Restored, String> {
     let d = batch_dir(id);
+    let _held = hold(&d)?;
     let mut b = load(&d).ok_or("this quarantine batch cannot be read")?;
     let mut r = Restored::default();
     let mut left = vec![];
@@ -129,7 +165,9 @@ pub fn restore(id: i64) -> Result<Restored, String> {
         if !exists(&src) { continue; }
         if put_back(&src, &e.orig).is_ok() { r.done += 1; } else { r.kept += 1; left.push(e); }
     }
-    if left.is_empty() { purge(id); return Ok(r); }
+    if left.is_empty() && tidy(&d) { return Ok(r); }
+    // what could not go back must not expire: it may be the only copy
+    if cfg!(target_os = "macos") && !left.is_empty() { std::fs::write(d.join("keep"), "").map_err(|e| e.to_string())?; }
     b.entries = left;
     if let Ok(s) = serde_json::to_string(&b) { paths::write_atomic(&d.join("manifest.json"), s.as_bytes()).map_err(|e| e.to_string())?; }
     Ok(r)
@@ -149,13 +187,38 @@ fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
     }
 }
 
-pub fn purge(id: i64) { let _ = guard::remove(&batch_dir(id)); }
+/// Delete a batch for good. False while a cleanup still uses it.
+pub fn purge(id: i64) -> bool {
+    let d = batch_dir(id);
+    let Ok(_held) = hold(&d) else { return false };
+    let _ = guard::remove(&d);
+    true
+}
 
-pub fn purge_old(days: u32) -> u64 {
-    let cutoff = fmt::now() - days as i64 * 86400;
+pub fn purge_old(days: u32) -> u64 { purge_old_at(days, fmt::now()) }
+
+/// `purge_old`, with the clock as a parameter for tests.
+pub fn purge_old_at(days: u32, now: i64) -> u64 {
+    let cutoff = now - days as i64 * 86400;
     let mut freed = 0;
-    for b in list() { if b.id < cutoff { freed += b.entries.iter().map(|e| e.bytes).sum::<u64>(); purge(b.id); } }
+    for b in list() {
+        if b.id >= cutoff { if cfg!(target_os = "macos") { let _ = std::fs::remove_file(batch_dir(b.id).join("expires")); } continue; }
+        if cfg!(target_os = "macos") && !due(&batch_dir(b.id), now) { continue; }
+        freed += b.entries.iter().map(|e| e.bytes).sum::<u64>();
+        purge(b.id);
+    }
     freed
+}
+
+/// May a batch that is past its limit go now? When the clock is wrong, or the limit was just lowered, everything is
+/// suddenly old. So the first look only writes down the date, and the batch goes a day later at the earliest.
+fn due(d: &Path, now: i64) -> bool {
+    if d.join("keep").exists() { return false; }
+    let note = d.join("expires");
+    match std::fs::read_to_string(&note).ok().and_then(|s| s.trim().parse::<i64>().ok()) {
+        Some(t) if t <= now => now - t >= 86400,
+        _ => { let _ = std::fs::write(&note, now.to_string()); false }
+    }
 }
 
 pub fn size() -> u64 { walk::usage(&dir()).bytes }
