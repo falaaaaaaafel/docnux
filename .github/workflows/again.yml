@@ -1,9 +1,9 @@
-# TEMPORARY: try the DMG of an earlier run again, without building it anew
+# TEMPORARY: look with the DMG of an earlier run who keeps an app in use
 name: Again
 on:
   push:
     branches: ["claude/festive-darwin-otk2z4"]
-    paths: [".github/workflows/again.yml"]
+    paths: [".github/workflows/again.yml", ".github/probe.py"]
 permissions:
   contents: read
   actions: read
@@ -14,6 +14,7 @@ jobs:
       matrix:
         runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -23,6 +24,4 @@ jobs:
           run-id: 51634636561
           github-token: ${{ github.token }}
       - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
-      - run: bash .github/try-docmac.sh
-      - run: bash .github/shots.sh
-        if: matrix.runner == 'macos-15-intel'
+      - run: python3 -u .github/probe.py
