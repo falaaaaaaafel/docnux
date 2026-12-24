@@ -2,8 +2,7 @@ name: DocMac
 # Every push builds a DMG to try. Pushing a tag such as docmac-v1.0.0 also publishes it as a release.
 on:
   push:
-    branches: [main, "claude/festive-darwin-otk2z4"] # TEMPORARY: the branch, and the next line
-    paths-ignore: [".github/workflows/again.yml"]
+    branches: [main]
     tags: ["docmac-v*"]
   pull_request:
 permissions:
@@ -83,17 +82,6 @@ jobs:
           path: dist
       - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
       - run: bash .github/try-docmac.sh
-  shots: # TEMPORARY, for the pictures in the docs
-    needs: build
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: DocMac
-          path: dist
-      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
-      - run: bash .github/shots.sh
   publish:
     if: github.ref_type == 'tag'
     needs: [test, try]

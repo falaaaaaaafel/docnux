@@ -75,7 +75,7 @@ The pictures use a made-up home folder.
 <td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept.</td>
 </tr>
 <tr>
-<td><img src="screens/apps.webp" alt="Uninstaller: apps by size, with the files one of them leaves behind"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. [More below](#uninstalling).</td>
+<td><img src="screens/apps.webp" alt="Uninstaller: four apps ticked, and a receipt that adds them up"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. [More below](#uninstalling).</td>
 <td><img src="screens/doctor.webp" alt="Mac Doctor: a score, and a list of checks"><br><b>Mac Doctor</b><br>Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing.</td>
 </tr>
 <tr>
@@ -100,6 +100,8 @@ Pick one app or several. DocMac shows every file that belongs to them, and you c
 | The installer (`.pkg`) that brought it | Commands in `/usr/local/bin`, plug-ins, folders in `/Library` | Yes, unless another installer or Homebrew uses the file too |
 | Background services that start something from the app | Launch agents and daemons, helper tools | Yes |
 | Only the name | A folder called like the app | **No**, look first |
+
+<img src="screens/question.webp" alt="The question before four apps are removed, with the files of each of them">
 
 Then one question lists all of them, with their files. An app stays when a system-wide service that starts it cannot go with it. Everything goes to [Quarantine](#two-quarantines).
 
