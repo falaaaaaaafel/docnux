@@ -24,6 +24,7 @@ install -Dm644 packaging/docnux.desktop %{buildroot}%{_datadir}/applications/doc
 install -Dm644 crates/app/assets/icon-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/docnux.png
 install -Dm644 crates/app/assets/icon-512.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/docnux.png
 install -Dm644 crates/app/assets/icon.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/docnux.svg
+install -Dm644 crates/app/assets/tray.svg %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/docnux-symbolic.svg
 install -d %{buildroot}%{_datadir}/polkit-1/actions
 sed 's|@HELPER@|%{_libexecdir}/docnux/docnux-helper|' packaging/org.docnux.helper.policy.in \
   > %{buildroot}%{_datadir}/polkit-1/actions/org.docnux.helper.policy
@@ -33,6 +34,7 @@ sed 's|@HELPER@|%{_libexecdir}/docnux/docnux-helper|' packaging/org.docnux.helpe
 %{_libexecdir}/docnux/
 %{_datadir}/applications/docnux.desktop
 %{_datadir}/icons/hicolor/*/apps/docnux.*
+%{_datadir}/icons/hicolor/symbolic/apps/docnux-symbolic.svg
 %{_datadir}/polkit-1/actions/org.docnux.helper.policy
 
 %changelog

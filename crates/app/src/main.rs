@@ -993,11 +993,26 @@ fn large_totals(ui: &MainWindow, st: &State) {
     a.set_large_sel_text(ss(fmt::bytes(b))); a.set_large_sel_count(n);
 }
 
+/// Whether the desktop can find the tray icon by name. It cannot inside a Flatpak or an AppImage.
+fn symbolic_installed() -> bool {
+    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
+    let mut all = dirs.split(':').chain(["/usr/share", "/usr/local/share"]).filter(|d| !d.is_empty());
+    all.any(|d| std::path::Path::new(d).join("icons/hicolor/symbolic/apps/docnux-symbolic.svg").is_file())
+}
+
 struct TrayIcon;
 impl ksni::Tray for TrayIcon {
     fn id(&self) -> String { "docnux".into() }
     fn title(&self) -> String { "Docnux".into() }
-    fn icon_name(&self) -> String { "docnux".into() }
+    // A panel wants one flat colour, not the app's own icon. Prefer the installed symbolic icon,
+    // which the desktop can recolour; an empty name makes it draw the pixels below instead.
+    fn icon_name(&self) -> String {
+        if symbolic_installed() { "docnux-symbolic".into() } else { String::new() }
+    }
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        let icon = |size, data: &[u8]| ksni::Icon { width: size, height: size, data: data.to_vec() };
+        vec![icon(24, include_bytes!("../assets/tray-24.argb")), icon(48, include_bytes!("../assets/tray-48.argb"))]
+    }
     fn activate(&mut self, _x: i32, _y: i32) { post(|ui, _| { let _ = ui.show(); }); }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;

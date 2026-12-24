@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A new tray icon: a round, one-colour penguin face in place of the coloured app icon
+
 ## 1.0.0
 
 The first stable release. Everything that deletes was reviewed, and each problem found now has a fix and, where possible, a test.

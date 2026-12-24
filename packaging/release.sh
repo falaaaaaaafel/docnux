@@ -16,7 +16,7 @@ rm -rf "$DIST"; mkdir -p "$DIST/$NAME/packaging" "$DIST/$NAME/crates/app/assets"
 cargo build --release --locked
 cp target/release/docnux target/release/docnux-helper install.sh LICENSE README.md CHANGELOG.md "$DIST/$NAME/"
 cp packaging/docnux.desktop packaging/org.docnux.helper.policy.in "$DIST/$NAME/packaging/"
-cp crates/app/assets/icon.svg crates/app/assets/icon-256.png crates/app/assets/icon-512.png "$DIST/$NAME/crates/app/assets/"
+cp crates/app/assets/tray.svg crates/app/assets/icon.svg crates/app/assets/icon-256.png crates/app/assets/icon-512.png "$DIST/$NAME/crates/app/assets/"
 tar -C "$DIST" --owner=0 --group=0 --numeric-owner -czf "$DIST/$NAME.tar.gz" "$NAME"
 rm -r "${DIST:?}/$NAME"
 

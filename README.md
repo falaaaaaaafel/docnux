@@ -145,6 +145,12 @@ The pictures use a made-up home folder.
 </tr>
 </table>
 
+<img src="docs/tray.webp" width="40" align="left" alt="The tray icon: a round, one-colour penguin face">
+
+**In the system tray** Docnux has a round, one-colour icon. Desktops that recolour symbolic icons match it to the panel. Elsewhere it is white, made for dark panels.
+
+<br clear="left">
+
 ## How it decides
 
 Every item gets a rating from 0 to 100%. It asks: can this be recreated, is it personal, is it in use, how fresh is it, how big is it?

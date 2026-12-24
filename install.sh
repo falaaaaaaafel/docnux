@@ -14,7 +14,8 @@ case "$PREFIX" in /*) ;; *) echo "PREFIX must be an absolute path" >&2; exit 1 ;
 # docnux, and cleanmylinux, its name before 0.2
 forget() {
   rm -f "$PREFIX/bin/$1" "$PREFIX/libexec/$1/$1-helper" "$PREFIX/share/applications/$1.desktop" "$POLICY_DIR/org.$1.helper.policy" \
-    "$PREFIX/share/icons/hicolor/256x256/apps/$1.png" "$PREFIX/share/icons/hicolor/512x512/apps/$1.png" "$PREFIX/share/icons/hicolor/scalable/apps/$1.svg"
+    "$PREFIX/share/icons/hicolor/256x256/apps/$1.png" "$PREFIX/share/icons/hicolor/512x512/apps/$1.png" "$PREFIX/share/icons/hicolor/scalable/apps/$1.svg" \
+    "$PREFIX/share/icons/hicolor/symbolic/apps/$1-symbolic.svg"
   rmdir "$PREFIX/libexec/$1" 2>/dev/null || true
 }
 refresh() {
@@ -40,6 +41,7 @@ install -Dm644 packaging/docnux.desktop "$PREFIX/share/applications/docnux.deskt
 install -Dm644 crates/app/assets/icon-256.png "$PREFIX/share/icons/hicolor/256x256/apps/docnux.png"
 install -Dm644 crates/app/assets/icon-512.png "$PREFIX/share/icons/hicolor/512x512/apps/docnux.png"
 install -Dm644 crates/app/assets/icon.svg "$PREFIX/share/icons/hicolor/scalable/apps/docnux.svg"
+install -Dm644 crates/app/assets/tray.svg "$PREFIX/share/icons/hicolor/symbolic/apps/docnux-symbolic.svg"
 POLICY="$(mktemp)"
 trap 'rm -f "$POLICY"' EXIT
 sed "s|@HELPER@|$PREFIX/libexec/docnux/docnux-helper|" packaging/org.docnux.helper.policy.in > "$POLICY"
