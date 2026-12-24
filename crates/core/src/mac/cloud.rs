@@ -64,9 +64,16 @@ pub fn roots() -> Vec<PathBuf> {
     v
 }
 
+static LAST: Mutex<Option<(Instant, PathBuf, Arc<Vec<PathBuf>>)>> = Mutex::new(None);
+
+/// Look again. Every scan starts with this.
+pub fn refresh() -> Arc<Vec<PathBuf>> {
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    known()
+}
+
 /// `roots`, remembered for a few seconds: a walk through the home folder asks at every folder.
 pub fn known() -> Arc<Vec<PathBuf>> {
-    static LAST: Mutex<Option<(Instant, PathBuf, Arc<Vec<PathBuf>>)>> = Mutex::new(None);
     let mut l = LAST.lock().unwrap_or_else(|e| e.into_inner());
     let h = home();
     match &*l {

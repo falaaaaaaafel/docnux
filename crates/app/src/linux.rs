@@ -1,0 +1,69 @@
+//! What Docnux does on Linux only: the tray icon, polkit and systemd.
+use crate::*;
+
+pub fn init() {}
+pub fn before_scan() {}
+pub fn has_display() -> bool { std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some() }
+pub fn hidden() -> bool { false }
+pub fn full_disk() -> bool { true }
+pub fn open_place(_: &str) {}
+pub fn heat(s: &monitor::Snapshot) -> String { s.temp.map_or(String::new(), |t| format!("{:.0} °C", t)) }
+pub fn app_kind(a: &apps::App) -> &'static str { if a.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" } }
+pub fn app_way(_: &apps::App) -> i32 { 0 }
+pub fn startup_kind(e: &startup::Entry) -> &'static str {
+    match e.kind { startup::Kind::Desktop => if e.system { "System autostart" } else { "Autostart" }, startup::Kind::Systemd => "systemd" }
+}
+pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled (systemd user timer)", 2 => "Weekly scan enabled (systemd user timer)", _ => "Scheduled scan disabled" } }
+
+/// Returns how much went to Quarantine.
+pub fn uninstall(app: &apps::App, left: bool, cfg: &Config, d: &Distro) -> Result<u64, String> {
+    if !cfg.dry_run {
+        match app.kind {
+            apps::Kind::Flatpak => apps::uninstall_flatpak(&app.id),
+            apps::Kind::Pkg => proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names: vec![app.id.clone()] }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) }),
+        }?;
+    }
+    Ok(if left { clean::trash_files(&apps::leftovers(app), cfg, "App leftovers").quarantined } else { 0 })
+}
+pub fn uninstalled(app: &apps::App, extra: u64) -> String { format!("{} uninstalled, {} of leftovers moved to Quarantine", app.name, fmt::bytes(extra)) }
+
+/// Name, tray icon and language of the window. The result has to live as long as the window.
+pub fn window(_ui: &MainWindow) -> impl Sized {
+    // Lets the desktop match the window with docnux.desktop, and with it the icon (Wayland app_id, X11 WM_CLASS).
+    let _ = slint::set_xdg_app_id(std::env::var("FLATPAK_ID").unwrap_or_else(|_| "docnux".into()));
+    // Tray is optional: without a panel there is no icon. At login the panel may start after Docnux, so wait for it instead of giving up.
+    let tray = { use ksni::blocking::TrayMethods; TrayIcon.assume_sni_available(true).spawn().map_err(|e| eprintln!("tray icon: {e}")).ok() };
+    // UI language from the environment (e.g. id_ID.UTF-8 -> "id"); unknown languages fall back to English.
+    for v in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Some(l) = std::env::var(v).ok().filter(|l| !l.is_empty() && l != "C" && l != "POSIX") {
+            if let Err(e) = slint::select_bundled_translation(l.split(['_', '.', '@']).next().unwrap_or("")) { eprintln!("translation: {e}"); }
+            break;
+        }
+    }
+    tray
+}
+
+struct TrayIcon;
+impl ksni::Tray for TrayIcon {
+    fn id(&self) -> String { "docnux".into() }
+    fn title(&self) -> String { "Docnux".into() }
+    // Pixels only, no icon name. A name works only where the panel finds the file in its own icon theme:
+    // Quickshell, Flatpak, AppImage and installs under /usr/local often do not, and then draw a broken icon.
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        let mut px: &[u8] = include_bytes!("../assets/tray.argb");   // see gen_tray.py
+        [16, 22, 24, 32, 48, 64].into_iter().map(|n: i32| {
+            let (head, rest) = px.split_at((n * n * 4) as usize);
+            px = rest;
+            ksni::Icon { width: n, height: n, data: head.to_vec() }
+        }).collect()
+    }
+    fn activate(&mut self, _x: i32, _y: i32) { post(|ui, _| { let _ = ui.show(); }); }
+    fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
+        use ksni::menu::StandardItem;
+        vec![
+            StandardItem { label: "Open Docnux".into(), activate: Box::new(|_| post(|ui, _| { let _ = ui.show(); })), ..Default::default() }.into(),
+            StandardItem { label: "Run Smart Scan".into(), activate: Box::new(|_| post(|ui, st| { let _ = ui.show(); start_scan(ui, st); })), ..Default::default() }.into(),
+            StandardItem { label: "Quit".into(), icon_name: "application-exit".into(), activate: Box::new(|_| std::process::exit(0)), ..Default::default() }.into(),
+        ]
+    }
+}

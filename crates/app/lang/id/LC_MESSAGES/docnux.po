@@ -938,10 +938,6 @@ msgid "Missing"
 msgstr "Tidak ada"
 
 #: ui/pages.slint
-msgid "Docnux"
-msgstr "Docnux"
-
-#: ui/pages.slint
 msgid "A check-up for your system"
 msgstr "Pemeriksaan untuk sistem Anda"
 
@@ -1168,3 +1164,167 @@ msgstr "Mint"
 #: ui/theme.slint
 msgid "Graphite"
 msgstr "Grafit"
+
+#: ui/app.slint
+msgid "Mac Doctor"
+msgstr "Mac Doctor"
+
+#: ui/app.slint
+msgid "Homebrew removes the app, so it cannot be restored from Quarantine."
+msgstr "Homebrew yang menghapus aplikasinya, jadi tidak bisa dipulihkan dari Karantina."
+
+#: ui/app.slint
+msgid "The app and its leftover files move to Quarantine."
+msgstr "Aplikasi dan file sisanya dipindahkan ke Karantina."
+
+#: ui/app.slint
+msgid "The app moves to Quarantine. Its settings stay where they are."
+msgstr "Aplikasi dipindahkan ke Karantina. Pengaturannya tetap di tempatnya."
+
+#: ui/app.slint
+msgid "Let DocMac read locked folders?"
+msgstr "Izinkan DocMac membaca folder terkunci?"
+
+#: ui/app.slint
+msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to measure and clean them. Everything else works without it."
+msgstr "macOS mengunci Tong Sampah, Safari, Mail, dan backup. DocMac perlu Akses Disk Penuh untuk mengukur dan membersihkannya. Yang lain tetap berjalan tanpa izin ini."
+
+#: ui/app.slint
+msgid "System Settings opens at Full Disk Access."
+msgstr "Pengaturan Sistem terbuka di Akses Disk Penuh."
+
+#: ui/app.slint
+msgid "Turn on DocMac. If it is not in the list, press + and choose it in Applications."
+msgstr "Nyalakan DocMac. Kalau tidak ada di daftar, tekan + lalu pilih DocMac di Aplikasi."
+
+#: ui/app.slint
+msgid "Choose Quit & Reopen when macOS asks."
+msgstr "Pilih Keluar & Buka Kembali saat macOS bertanya."
+
+#: ui/app.slint
+msgid "Not now"
+msgstr "Nanti saja"
+
+#: ui/app.slint
+msgid "Open System Settings"
+msgstr "Buka Pengaturan Sistem"
+
+#: ui/mac.slint
+msgid "Open DocMac"
+msgstr "Buka DocMac"
+
+#: ui/mac.slint
+msgid "Run Smart Scan"
+msgstr "Jalankan Smart Scan"
+
+#: ui/mac.slint
+msgid "Quit DocMac"
+msgstr "Keluar dari DocMac"
+
+#: ui/pages.slint
+msgid "Open Messages"
+msgstr "Buka Pesan"
+
+#: ui/pages.slint
+msgid "Open Finder"
+msgstr "Buka Finder"
+
+#: ui/pages.slint
+msgid "Allow…"
+msgstr "Beri izin…"
+
+#: ui/pages.slint
+msgid "Allow access to {}"
+msgstr "Beri izin untuk {}"
+
+#: ui/pages.slint
+msgid "Caches that apps make again are deleted. The rest goes to Quarantine."
+msgstr "Cache yang dibuat ulang oleh aplikasi dihapus. Sisanya masuk Karantina."
+
+#: ui/pages.slint
+msgid "Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time."
+msgstr "Mencari screenshot lama, installer seperti .dmg, .pkg, dan .iso, serta unduhan yang sudah lama tidak dibuka."
+
+#: ui/pages.slint
+msgid "Reading your Applications folders."
+msgstr "Membaca folder Aplikasi Anda."
+
+#: ui/pages.slint
+msgid "There is nothing in your Applications folders that DocMac may remove."
+msgstr "Tidak ada yang boleh dihapus DocMac di folder Aplikasi Anda."
+
+#: ui/pages.slint
+msgid "Removing this app needs an administrator password, which DocMac never asks for. Move it to the Trash in Finder."
+msgstr "Menghapus aplikasi ini perlu kata sandi administrator, dan DocMac tidak pernah memintanya. Pindahkan ke Tong Sampah lewat Finder."
+
+#: ui/pages.slint
+msgid "Homebrew removes the app. Leftovers move to Quarantine."
+msgstr "Homebrew yang menghapus aplikasinya. File sisa masuk Karantina."
+
+#: ui/pages.slint
+msgid "Everything moves to Quarantine, where you can restore it."
+msgstr "Semuanya masuk Karantina, dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "There are no launch agents in your Library."
+msgstr "Tidak ada launch agent di Library Anda."
+
+#: ui/pages.slint
+msgid "Changes apply the next time you sign in. macOS keeps login items in System Settings."
+msgstr "Perubahan berlaku saat Anda masuk berikutnya. Item login ada di Pengaturan Sistem."
+
+#: ui/pages.slint
+msgid "Open login items"
+msgstr "Buka item login"
+
+#: ui/pages.slint
+msgid "Heat"
+msgstr "Panas"
+
+#: ui/pages.slint
+msgid "Full Disk Access"
+msgstr "Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "For the Trash, Safari, Mail and backups"
+msgstr "Untuk Tong Sampah, Safari, Mail, dan backup"
+
+#: ui/pages.slint
+msgid "On"
+msgstr "Aktif"
+
+#: ui/pages.slint
+msgid "Allow Full Disk Access"
+msgstr "Beri Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing."
+msgstr "Memeriksa disk, memori, panas, baterai, backup, pengaturan keamanan, dan jaringan. Tidak ada yang diubah."
+
+#: ui/pages.slint
+msgid "Install it with “brew install clamav” and run freshclam, then open DocMac again."
+msgstr "Pasang dengan “brew install clamav” dan jalankan freshclam, lalu buka DocMac lagi."
+
+#: ui/pages.slint
+msgid "This can take a while. You can keep using DocMac."
+msgstr "Ini bisa agak lama. DocMac tetap bisa dipakai."
+
+#: ui/pages.slint
+msgid "DocMac only reports. You decide what to do."
+msgstr "DocMac hanya melaporkan. Anda yang memutuskan."
+
+#: ui/pages.slint
+msgid "What macOS and Homebrew have waiting"
+msgstr "Pembaruan macOS dan Homebrew yang menunggu"
+
+#: ui/pages.slint
+msgid "Asking macOS and Homebrew"
+msgstr "Bertanya ke macOS dan Homebrew"
+
+#: ui/pages.slint
+msgid "DocMac only looks. You install updates in System Settings or with Homebrew."
+msgstr "DocMac hanya melihat. Anda memasang pembaruan di Pengaturan Sistem atau lewat Homebrew."
+
+#: ui/pages.slint
+msgid "Install them in System Settings, or with “brew upgrade”."
+msgstr "Pasang di Pengaturan Sistem, atau dengan “brew upgrade”."

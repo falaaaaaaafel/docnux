@@ -1,4 +1,4 @@
-export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool }
+export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool, hold: int }   // hold: 1 only shown, 2 needs Full Disk Access
 export struct RLine { name: string, value: string }           // one line of the receipt; an empty name reads "Everything else"
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
@@ -35,6 +35,10 @@ export global Pg {
 
 export global AppState {
     in-out property <int> page: 0;
+    in-out property <string> brand: "Docnux";
+    in-out property <bool> mac: false;       // DocMac, the Docnux for macOS
+    in-out property <bool> full-disk: true;  // Full Disk Access, a permission of macOS
+    in-out property <bool> grant-open: false;
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
     in-out property <string> distro: "Linux";
@@ -56,6 +60,9 @@ export global AppState {
     in-out property <string> selected-text: "0 B";
     in-out property <int> selected-count: 0;
     in-out property <[RuleRow]> all-rules: [];
+    in-out property <int> all-held: 0;       // rows that cannot be picked
+    in-out property <int> junk-held: 0;
+    in-out property <int> privacy-held: 0;
 
     // receipt of the current page, filled by receipt() in main.rs
     in-out property <[RLine]> lines: [];
@@ -136,6 +143,7 @@ export global AppState {
     in-out property <string> app-left-size: "";
     in-out property <string> app-sum: "";      // the app, plus its leftovers when they go too
     in-out property <bool> app-left: true;
+    in-out property <int> app-way: 0;          // macOS: 0 to Quarantine, 1 Homebrew removes it, 2 only an administrator can
 
     in-out property <[StartRow]> startup: [];
 
@@ -174,7 +182,7 @@ export global AppState {
     in-out property <int> schedule: 0;
     in-out property <int> notify-gb: 2;
 
-    // linux doctor
+    // Linux Doctor, or Mac Doctor
     in-out property <[CheckRow]> checks: [];
     in-out property <bool> doctor-busy: false;
     in-out property <bool> doctor-done: false;
@@ -240,6 +248,10 @@ export global AppState {
     callback app-left-toggle();
     callback startup-toggle(int);
     callback boost-memory();
+    callback grant();
+    callback grant-yes();
+    callback grant-no();
+    callback open-place(string);
     callback q-restore(string);
     callback ask(int, string, string);   // kind, id, display name
     callback ask-yes();

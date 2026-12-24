@@ -1,0 +1,67 @@
+//! What DocMac does on macOS only: the menu bar icon, Full Disk Access and System Settings.
+use crate::*;
+use docnux_core::mac::access;
+use objc2::MainThreadMarker;
+use objc2_app_kit::NSApplication;
+
+/// Before anything reads a file.
+pub fn init() { docnux_core::mac::init(); }
+/// The permission can come and go while DocMac is open.
+pub fn before_scan() { access::refresh(); }
+pub fn has_display() -> bool { true }
+pub fn full_disk() -> bool { access::refresh() }
+/// A closed window: DocMac stays in the menu bar.
+pub fn hidden() -> bool { MainThreadMarker::new().is_some_and(|m| NSApplication::sharedApplication(m).isHidden()) }
+
+/// Open an app or a page of System Settings. Only these; nothing that comes from a file name.
+pub fn open_place(what: &str) {
+    let args: &[&str] = match what {
+        "full-disk" => &["x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"],
+        "login-items" => &["x-apple.systempreferences:com.apple.LoginItems-Settings.extension"],
+        "updates" => &["x-apple.systempreferences:com.apple.Software-Update-Settings.extension"],
+        "ios-backup" => &["-a", "Finder"],
+        "messages" => &["-a", "Messages"],
+        _ => return,
+    };
+    let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").args(args).status(); });
+}
+
+pub fn heat(s: &monitor::Snapshot) -> String { s.heat.map_or(String::new(), |h| h.label().into()) }
+pub fn app_kind(a: &apps::App) -> &'static str { match a.kind { apps::Kind::App => "App", apps::Kind::Cask => "Homebrew", apps::Kind::Admin => "Admin" } }
+/// 0 DocMac moves it to Quarantine, 1 Homebrew removes it, 2 only an administrator can.
+pub fn app_way(a: &apps::App) -> i32 { match a.kind { apps::Kind::App => 0, apps::Kind::Cask => 1, apps::Kind::Admin => 2 } }
+pub fn startup_kind(_: &startup::Entry) -> &'static str { "Launch agent" }
+pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled", 2 => "Weekly scan enabled", _ => "Scheduled scan disabled" } }
+
+/// Returns how much went to Quarantine.
+pub fn uninstall(app: &apps::App, left: bool, cfg: &Config, _: &Distro) -> Result<u64, String> { apps::uninstall(app, left, cfg).map(|r| r.quarantined) }
+pub fn uninstalled(app: &apps::App, extra: u64) -> String { format!("{} uninstalled, {} moved to Quarantine", app.name, fmt::bytes(extra)) }
+
+fn show(ui: &MainWindow) {
+    let _ = ui.show();
+    if let Some(m) = MainThreadMarker::new() {
+        let app = NSApplication::sharedApplication(m);
+        app.unhide(None);
+        #[allow(deprecated)] // the new call needs the app in front to agree, and that is not DocMac's to ask
+        app.activateIgnoringOtherApps(true);
+    }
+}
+
+/// The menu bar icon, and what closing the window does. The result has to live as long as the window.
+/// macOS tells Slint the language, so there is nothing to choose here.
+pub fn window(ui: &MainWindow) -> impl Sized {
+    // closing hides the app, so a click on the Dock icon brings the window back; Quit ends it
+    ui.window().on_close_requested(|| {
+        if let Some(m) = MainThreadMarker::new() { NSApplication::sharedApplication(m).hide(None); }
+        slint::CloseRequestResponse::KeepWindowShown
+    });
+    let bar = MenuBar::new().map_err(|e| eprintln!("menu bar icon: {e}")).ok()?;
+    let w = ui.as_weak();
+    bar.on_open(move || if let Some(ui) = w.upgrade() { show(&ui); });
+    let w = ui.as_weak();
+    bar.on_scan(move || { if let Some(ui) = w.upgrade() { show(&ui); } post(|ui, st| { nav(ui, st, 0); start_scan(ui, st); }); });
+    bar.on_quit(|| { let _ = slint::quit_event_loop(); });
+    let _ = bar.show();
+    Some(bar)
+}

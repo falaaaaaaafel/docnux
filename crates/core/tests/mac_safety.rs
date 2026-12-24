@@ -106,13 +106,13 @@ fn whole_flow_scan_clean_restore() {
 #[test]
 fn only_known_rules_delete_at_once() {
     let h = home();
-    // one file for every rule that needs no program or system state
+    // one file for each rule; Cargo's is left out, because cargo runs these tests
     for p in ["Library/Caches/Google/Chrome/Default/x", "Library/Caches/Homebrew/downloads/x", "Library/Application Support/Slack/Cache/x", "Library/Developer/Xcode/DerivedData/App-abc/x", "Library/Developer/Xcode/Archives/2024-01-01/App.xcarchive/x",
         "Library/Developer/Xcode/iOS DeviceSupport/17.0/x", "Library/Developer/CoreSimulator/Devices/0A/x", "Library/Containers/com.example.box/Data/Library/Caches/x", "Library/Containers/com.apple.mail/Data/Library/Mail Downloads/A/x.pdf",
-        "Library/Saved Application State/com.example.savedState/x", "Library/Caches/JetBrains/Idea/index/x", ".m2/repository/org/x", ".cargo/registry/src/x/y", ".zsh_history", "Library/iTunes/iPhone Software Updates/a.ipsw", "Library/Caches/Unknown/x"] { h.put(p, "x"); }
+        "Library/Saved Application State/com.example.savedState/x", "Library/Caches/JetBrains/Idea/index/x", ".m2/repository/org/x", ".zsh_history", "Library/iTunes/iPhone Software Updates/a.ipsw", "Library/Caches/Unknown/x"] { h.put(p, "x"); }
     let known = ["brew", "xcode-derived", "xcode-cache", "cargo", "npm", "pip", "go", "jvm", "pods", "ccache", "b-chrome", "b-chromium", "b-brave", "b-edge", "b-vivaldi", "b-opera", "b-arc", "b-firefox"];
     let f = scan_later(200);
-    assert!(f.len() >= 15, "{:?}", f.iter().map(|x| &x.id).collect::<Vec<_>>());
+    assert!(f.len() >= 14, "{:?}", f.iter().map(|x| &x.id).collect::<Vec<_>>());
     for x in &f {
         assert_eq!(x.direct, known.contains(&x.id.as_str()) || x.id.starts_with("app-"), "{}", x.id);
         // whatever deletes at once belongs to a named program that must be closed
@@ -264,7 +264,8 @@ fn an_open_app_keeps_its_files() {
     refused(clean_all(&[named.clone()]), &f);
     drop(run);
     std::thread::sleep(std::time::Duration::from_millis(1200));
-    assert_eq!(clean_all(&[named]).removed, 1);
+    let rep = clean_all(&[named]);
+    assert!(rep.removed == 1, "{rep:?}");
 }
 
 #[test]
@@ -406,8 +407,9 @@ fn uninstall_takes_the_app_and_only_its_own_files() {
 #[test]
 fn apps_of_macos_are_not_offered() {
     let _h = home();
-    let v = apps::list_in(&[PathBuf::from("/Applications"), PathBuf::from("/System/Applications")]);
-    assert!(!v.iter().any(|a| a.bundle == "com.apple.Safari" || a.path.starts_with("/System") && a.kind != apps::Kind::Admin), "{:?}", v.iter().map(|a| &a.path).collect::<Vec<_>>());
+    for p in ["/Applications/Safari.app", "/System/Applications/Mail.app", "/System/Applications/Utilities/Terminal.app"] {
+        assert!(Path::new(p).exists() && apps::describe(p.into(), &Default::default()).is_none(), "{p}");
+    }
 }
 
 #[test]

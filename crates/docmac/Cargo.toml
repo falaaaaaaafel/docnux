@@ -1,0 +1,9 @@
+[package]
+name = "docmac"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+description = "DocMac, the Docnux for macOS"
+
+[dependencies]
+docnux = { path = "../app" }

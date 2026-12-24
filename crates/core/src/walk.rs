@@ -62,7 +62,7 @@ where
     S: Fn(&str) -> bool + Sync,
 {
     #[cfg(target_os = "macos")]
-    if !crate::mac::access::may_enter(root) || crate::mac::cloud::holds(root, &crate::mac::cloud::known()) { return; }
+    if !crate::mac::access::may_enter(root) || crate::mac::cloud::holds(root, &crate::mac::cloud::refresh()) { return; }
     if let Ok(md) = fs::symlink_metadata(root) { visit(root, &md, md.dev(), skip_dir, f); }
 }
 

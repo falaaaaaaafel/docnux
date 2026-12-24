@@ -23,8 +23,12 @@ pub fn by_name(name: &OsStr) -> bool {
 
 /// `dir` must be a folder.
 pub fn is(dir: &Path) -> bool {
-    dir.file_name().is_some_and(by_name) || dir.join("Contents/Info.plist").exists() || super::sys::bundle_bit(dir)
+    dir.file_name().is_some_and(|n| by_name(n) && !(identifier(n) && !["Contents", "Wrapper", "Info.plist"].iter().any(|c| dir.join(c).exists())))
+        || dir.join("Contents/Info.plist").exists() || super::sys::bundle_bit(dir)
 }
+
+/// Apps name their folders in ~/Library after their identifier, and that can end in "app": `Caches/com.example.app`.
+fn identifier(n: &OsStr) -> bool { let n = n.to_string_lossy(); n.ends_with(".app") && n.matches('.').count() >= 2 && !n.contains(' ') }
 
 /// Is any folder above `p`, up to and without `base`, a package?
 pub fn inside_one(p: &Path, base: &Path) -> bool {

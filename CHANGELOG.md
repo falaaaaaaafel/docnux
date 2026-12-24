@@ -1,5 +1,16 @@
 # Changelog
 
+## DocMac 1.0.0
+
+The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and Intel, from macOS 15.
+
+- The same pages as Docnux: Smart Care, System Junk, Privacy, Space Lens, Large & Old Files, Duplicates, Media, Malware, Uninstaller, Updates, Startup, Monitor, Mac Doctor, Quarantine and History
+- Only a short, fixed list of caches is deleted at once. Everything else goes to Quarantine and can be restored for 30 days.
+- iPhone backups and Messages attachments are shown with their size, and never touched
+- Files in iCloud Drive, Dropbox, Google Drive and OneDrive are left alone
+- It never asks for an administrator password, and asks for Full Disk Access only when you want to look into a folder that needs it
+- An icon in the menu bar, a `docmac` command, and a scheduled scan that deletes nothing
+
 ## 1.1.0
 
 **New look**

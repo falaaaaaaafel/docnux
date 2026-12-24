@@ -56,7 +56,7 @@ component Dialog inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    title: "Docnux";
+    title: AppState.brand;
     icon: @image-url("../assets/icon.png");
     preferred-width: 1200px; preferred-height: 800px; min-width: 720px; min-height: 560px;
     background: Theme.bg;
@@ -74,7 +74,7 @@ export component MainWindow inherits Window {
         { icon: Ic.inventory-2, label: @tr("Large & Old Files"), page: Pg.large, y: 194px },
         { icon: Ic.content-copy, label: @tr("Duplicates"), page: Pg.dupes, y: 228px },
         { icon: Ic.photo-library, label: @tr("Media & Downloads"), page: Pg.media, y: 262px },
-        { icon: Ic.stethoscope, label: @tr("Linux Doctor"), page: Pg.doctor, y: 308px },
+        { icon: Ic.stethoscope, label: AppState.mac ? @tr("Mac Doctor") : @tr("Linux Doctor"), page: Pg.doctor, y: 308px },
         { icon: Ic.monitor-heart, label: @tr("Monitor"), page: Pg.monitor, y: 342px },
         { icon: Ic.power-settings-new, label: @tr("Startup"), page: Pg.startup, y: 376px },
         { icon: Ic.apps, label: @tr("Uninstaller"), page: Pg.apps, y: 410px },
@@ -107,7 +107,7 @@ export component MainWindow inherits Window {
     side := Rectangle { x: 0; y: 0; width: root.side-w; height: root.height; background: Theme.side;
         Rectangle { x: parent.width - 1px; width: 1px; height: 100%; background: Theme.line; }
         Mark { size: 26px; tint: Theme.accent; x: root.compact ? 19px : 20px; y: 22px; }
-        if !root.compact : Text { x: 56px; y: 20px; height: 30px; text: "Docnux"; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        if !root.compact : Text { x: 56px; y: 20px; height: 30px; text: AppState.brand; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
         nav := Flickable { x: 12px; y: 68px; width: parent.width - 24px; height: parent.height - 68px - (root.compact ? 12px : 48px); mouse-drag-pan-enabled: false;
             content-height: root.nav-h + 4px;
             for it[i] in root.items : NavItem { x: 0; y: it.y; width: 100%; icon: it.icon; label: it.label; active: AppState.page == it.page; compact: root.compact; silent: true;
@@ -217,11 +217,29 @@ export component MainWindow inherits Window {
         Rectangle { height: 8px; }
         Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: AppState.ask-kind == 0 ? @tr("This permanently deletes {}. You will not be able to restore anything.", AppState.ask-name) : AppState.ask-kind == 1 ? @tr("You will not be able to restore these items.")
-                : AppState.ask-kind == 2 ? (AppState.dry-run ? @tr("Dry run is on, so nothing will be removed.") : AppState.app-left && AppState.app-left-count > 0 ? @tr("The app is removed and its leftover files move to Quarantine.") : @tr("The app is removed. Its settings stay where they are.")) : @tr("Unsaved work in this program may be lost."); }
+                : AppState.ask-kind == 2 ? (AppState.dry-run ? @tr("Dry run is on, so nothing will be removed.") : AppState.mac && AppState.app-way == 1 ? @tr("Homebrew removes the app, so it cannot be restored from Quarantine.")
+                    : AppState.mac ? (AppState.app-left && AppState.app-left-count > 0 ? @tr("The app and its leftover files move to Quarantine.") : @tr("The app moves to Quarantine. Its settings stay where they are.")) : AppState.app-left && AppState.app-left-count > 0 ? @tr("The app is removed and its leftover files move to Quarantine.") : @tr("The app is removed. Its settings stay where they are.")) : @tr("Unsaved work in this program may be lost."); }
         Rectangle { height: 24px; }
         HorizontalLayout { spacing: 8px; alignment: end;
             Btn { text: @tr("Cancel"); kind: BtnKind.secondary; clicked => { AppState.ask-no(); } }
             Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : @tr("End process"); clicked => { AppState.ask-yes(); } }
+        }
+    }
+
+    // ---- Full Disk Access: what to do, before System Settings covers the window ----
+    if AppState.mac : Dialog { width: 100%; height: 100%; w: 500px; open: AppState.grant-open; dismiss => { AppState.grant-no(); }
+        Text { text: @tr("Let DocMac read locked folders?"); font-size: 18px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+        Rectangle { height: 8px; }
+        Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap; text: @tr("macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to measure and clean them. Everything else works without it."); }
+        Rectangle { height: 16px; }
+        for s[i] in [@tr("System Settings opens at Full Disk Access."), @tr("Turn on DocMac. If it is not in the list, press + and choose it in Applications."), @tr("Choose Quit & Reopen when macOS asks.")] : HorizontalLayout { spacing: 12px; padding-bottom: 8px; cross-axis-alignment: start;
+            Rectangle { width: 22px; height: 22px; border-radius: 11px; background: Theme.control; Text { width: 100%; height: 100%; text: i + 1; font-size: 13px; font-weight: 500; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; } }
+            Text { text: s; font-size: 14px; line-height-factor: 1.2; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+        }
+        Rectangle { height: 16px; }
+        HorizontalLayout { spacing: 8px; alignment: end;
+            Btn { text: @tr("Not now"); kind: BtnKind.secondary; clicked => { AppState.grant-no(); } }
+            Btn { text: @tr("Open System Settings"); kind: BtnKind.primary; clicked => { AppState.grant-yes(); } }
         }
     }
 

@@ -389,6 +389,8 @@ pub fn scan_at(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress, now: i64
     pr.total.store(rules.len(), Ordering::Relaxed);
     pr.done.store(0, Ordering::Relaxed);
     pr.bytes.store(0, Ordering::Relaxed);
+    #[cfg(target_os = "macos")]
+    crate::mac::cloud::refresh();
     let running = running_procs();
     let mut v: Vec<Finding> = rules.par_iter().filter_map(|r| {
         if pr.cancel.load(Ordering::Relaxed) { return None; }

@@ -58,20 +58,23 @@ pub fn list(_: &Distro) -> Vec<App> { list_in(&dirs()) }
 
 pub fn list_in(dirs: &[PathBuf]) -> Vec<App> {
     let casks = casks();
-    let mut v: Vec<App> = find(dirs).into_par_iter().filter_map(|p| {
-        let bundle = mac::bundle_id(&p).unwrap_or_default();
-        if bundle == crate::BUNDLE_ID { return None; }
-        // Safari and the like belong to macOS
-        if std::fs::symlink_metadata(&p).map_or(true, |m| sys::locked(&m)) && bundle.starts_with("com.apple.") { return None; }
-        let info = mac::plist(&p.join("Contents/Info.plist")).unwrap_or_default();
-        let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").to_string();
-        let version = text("CFBundleShortVersionString");
-        let (kind, id) = match casks.get(&p) { Some(t) => (Kind::Cask, t.clone()), None if ours(&p) => (Kind::App, bundle.clone()), None => (Kind::Admin, bundle.clone()) };
-        let desc = [version.as_str(), bundle.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
-        Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: walk::usage(&p).bytes, desc, path: p, bundle })
-    }).collect();
+    let mut v: Vec<App> = find(dirs).into_par_iter().filter_map(|p| describe(p, &casks)).map(|a| App { bytes: walk::usage(&a.path).bytes, ..a }).collect();
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     v
+}
+
+/// The app at `p`, without its size. `None` for DocMac itself and for what belongs to macOS.
+pub fn describe(p: PathBuf, casks: &HashMap<PathBuf, String>) -> Option<App> {
+    let bundle = mac::bundle_id(&p).unwrap_or_default();
+    if bundle == crate::BUNDLE_ID { return None; }
+    // Safari and the like belong to macOS
+    if std::fs::symlink_metadata(&p).map_or(true, |m| sys::locked(&m)) && bundle.starts_with("com.apple.") { return None; }
+    let info = mac::plist(&p.join("Contents/Info.plist")).unwrap_or_default();
+    let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").to_string();
+    let version = text("CFBundleShortVersionString");
+    let (kind, id) = match casks.get(&p) { Some(t) => (Kind::Cask, t.clone()), None if ours(&p) => (Kind::App, bundle.clone()), None => (Kind::Admin, bundle.clone()) };
+    let desc = [version.as_str(), bundle.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: 0, desc, path: p, bundle })
 }
 
 /// What the app keeps in ~/Library, found by its identifier. Only the exact identifier counts: a near match

@@ -36,6 +36,10 @@ msgid "Media & Downloads"
 msgstr ""
 
 #: ui/app.slint
+msgid "Mac Doctor"
+msgstr ""
+
+#: ui/app.slint
 msgid "Linux Doctor"
 msgstr ""
 
@@ -132,6 +136,18 @@ msgid "Dry run is on, so nothing will be removed."
 msgstr ""
 
 #: ui/app.slint
+msgid "Homebrew removes the app, so it cannot be restored from Quarantine."
+msgstr ""
+
+#: ui/app.slint
+msgid "The app and its leftover files move to Quarantine."
+msgstr ""
+
+#: ui/app.slint
+msgid "The app moves to Quarantine. Its settings stay where they are."
+msgstr ""
+
+#: ui/app.slint
 msgid "The app is removed and its leftover files move to Quarantine."
 msgstr ""
 
@@ -157,6 +173,34 @@ msgstr ""
 
 #: ui/app.slint
 msgid "End process"
+msgstr ""
+
+#: ui/app.slint
+msgid "Let DocMac read locked folders?"
+msgstr ""
+
+#: ui/app.slint
+msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to measure and clean them. Everything else works without it."
+msgstr ""
+
+#: ui/app.slint
+msgid "System Settings opens at Full Disk Access."
+msgstr ""
+
+#: ui/app.slint
+msgid "Turn on DocMac. If it is not in the list, press + and choose it in Applications."
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose Quit & Reopen when macOS asks."
+msgstr ""
+
+#: ui/app.slint
+msgid "Not now"
+msgstr ""
+
+#: ui/app.slint
+msgid "Open System Settings"
 msgstr ""
 
 #: ui/components.slint
@@ -201,8 +245,36 @@ msgid_plural "{n} more"
 msgstr[0] ""
 msgstr[1] ""
 
+#: ui/mac.slint
+msgid "Open DocMac"
+msgstr ""
+
+#: ui/mac.slint
+msgid "Run Smart Scan"
+msgstr ""
+
+#: ui/mac.slint
+msgid "Quit DocMac"
+msgstr ""
+
 #: ui/pages.slint
 msgid "{} Needs admin."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Messages"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Finder"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Allow…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Allow access to {}"
 msgstr ""
 
 #: ui/pages.slint
@@ -339,6 +411,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Caches that apps make again are deleted. The rest goes to Quarantine."
 msgstr ""
 
 #: ui/pages.slint
@@ -494,6 +570,10 @@ msgid "Old screenshots, installers and forgotten downloads"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."
 msgstr ""
 
@@ -622,7 +702,15 @@ msgid "Try a shorter name."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Reading your Applications folders."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Reading the list from your package manager."
+msgstr ""
+
+#: ui/pages.slint
+msgid "There is nothing in your Applications folders that DocMac may remove."
 msgstr ""
 
 #: ui/pages.slint
@@ -646,6 +734,18 @@ msgid "Loading apps…"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Removing this app needs an administrator password, which DocMac never asks for. Move it to the Trash in Finder."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Homebrew removes the app. Leftovers move to Quarantine."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Everything moves to Quarantine, where you can restore it."
+msgstr ""
+
+#: ui/pages.slint
 msgid "No leftover files found."
 msgstr ""
 
@@ -666,6 +766,10 @@ msgid "Nothing starts by itself"
 msgstr ""
 
 #: ui/pages.slint
+msgid "There are no launch agents in your Library."
+msgstr ""
+
+#: ui/pages.slint
 msgid "There are no autostart programs or user services."
 msgstr ""
 
@@ -678,7 +782,15 @@ msgid "Programs"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Changes apply the next time you sign in. macOS keeps login items in System Settings."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Changes apply the next time you sign in."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open login items"
 msgstr ""
 
 #: ui/pages.slint
@@ -727,6 +839,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Uptime"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Heat"
 msgstr ""
 
 #: ui/pages.slint
@@ -932,6 +1048,22 @@ msgid "About"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Full Disk Access"
+msgstr ""
+
+#: ui/pages.slint
+msgid "For the Trash, Safari, Mail and backups"
+msgstr ""
+
+#: ui/pages.slint
+msgid "On"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Allow Full Disk Access"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Admin helper"
 msgstr ""
 
@@ -945,10 +1077,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Missing"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Docnux"
 msgstr ""
 
 #: ui/pages.slint
@@ -977,6 +1105,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Not checked yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing."
 msgstr ""
 
 #: ui/pages.slint
@@ -1100,7 +1232,15 @@ msgid "No threats found"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Install it with “brew install clamav” and run freshclam, then open DocMac again."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Install the clamav package, then open Docnux again."
+msgstr ""
+
+#: ui/pages.slint
+msgid "This can take a while. You can keep using DocMac."
 msgstr ""
 
 #: ui/pages.slint
@@ -1124,11 +1264,23 @@ msgid "Threats"
 msgstr ""
 
 #: ui/pages.slint
+msgid "DocMac only reports. You decide what to do."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Docnux only reports. You decide what to do."
 msgstr ""
 
 #: ui/pages.slint
+msgid "What macOS and Homebrew have waiting"
+msgstr ""
+
+#: ui/pages.slint
 msgid "What your package manager and Flatpak have waiting"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Asking macOS and Homebrew"
 msgstr ""
 
 #: ui/pages.slint
@@ -1144,11 +1296,19 @@ msgid "There is nothing to install."
 msgstr ""
 
 #: ui/pages.slint
+msgid "DocMac only looks. You install updates in System Settings or with Homebrew."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Docnux only looks. You install updates with your package manager."
 msgstr ""
 
 #: ui/pages.slint
 msgid "Waiting to be installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Install them in System Settings, or with “brew upgrade”."
 msgstr ""
 
 #: ui/pages.slint
