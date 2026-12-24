@@ -5,7 +5,7 @@ use crate::guard;
 use crate::proto::{self, Request};
 use crate::quarantine;
 use crate::risk::{tier, Tier};
-use crate::scan::{Finding, GuardMode, Target};
+use crate::scan::{Finding, GuardMode, Hold, Target};
 use rayon::prelude::*;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,7 +38,7 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
 
     // user-scope work, in parallel
     let mut user_jobs: Vec<(&Finding, &crate::scan::Item, PathBuf)> = vec![];
-    for f in findings {
+    for f in findings.iter().filter(|f| f.hold == Hold::None) {
         for it in &f.items {
             match &it.target {
                 Target::Path(p) => {
@@ -54,10 +54,15 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
         }
     }
 
+    #[cfg(target_os = "macos")]
+    let gate = crate::mac::Gate::new();
     user_jobs.par_iter().for_each(|(f, it, p)| {
-        if let Err(e) = validate(f, p) { errors.lock().unwrap().push(format!("{}: {}", p.display(), e)); return; }
+        let ok = validate(f, p);
+        #[cfg(target_os = "macos")]
+        let ok = ok.and_then(|_| gate.rule(f, p));
+        if let Err(e) = ok { errors.lock().unwrap().push(format!("{}: {}", p.display(), e)); return; }
         if cfg.dry_run { freed.fetch_add(it.bytes, Ordering::Relaxed); removed.fetch_add(1, Ordering::Relaxed); return; }
-        let permanent = tier(it.risk) == Tier::Safe || cfg.quarantine_days == 0;
+        let permanent = (f.direct && tier(it.risk) == Tier::Safe) || (cfg.quarantine_days == 0 && cfg!(not(target_os = "macos")));
         let res = if permanent { guard::remove(p).map_err(|e| e.to_string()) }
                   else { let mut b = batch.lock().unwrap(); quarantine::stash(&mut b, p, it.bytes) };
         match res {
@@ -108,11 +113,17 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
 pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Report {
     let mut rep = Report { dry_run: cfg.dry_run, ..Default::default() };
     let mut b = quarantine::new_batch(label);
+    #[cfg(target_os = "macos")]
+    let gate = crate::mac::Gate::new();
     for (p, bytes) in paths {
-        if let Err(e) = guard::validate_under(p, &[crate::paths::home()]) { rep.errors.push(format!("{}: {}", p.display(), e)); continue; }
+        let ok = guard::validate_under(p, &[crate::paths::home()]);
+        #[cfg(target_os = "macos")]
+        let ok = ok.and_then(|_| gate.own_file(p));
+        if let Err(e) = ok { rep.errors.push(format!("{}: {}", p.display(), e)); continue; }
         if cfg.dry_run { rep.freed += bytes; rep.removed += 1; continue; }
-        let r = if cfg.quarantine_days == 0 { guard::remove(p).map_err(|e| e.to_string()) } else { quarantine::stash(&mut b, p, *bytes) };
-        match r { Ok(()) => { rep.freed += bytes; rep.removed += 1; if cfg.quarantine_days > 0 { rep.quarantined += bytes; } }
+        let keep = cfg.quarantine_days > 0 || cfg!(target_os = "macos");
+        let r = if !keep { guard::remove(p).map_err(|e| e.to_string()) } else { quarantine::stash(&mut b, p, *bytes) };
+        match r { Ok(()) => { rep.freed += bytes; rep.removed += 1; if keep { rep.quarantined += bytes; } }
                   Err(e) => rep.errors.push(format!("{}: {}", p.display(), e)) }
     }
     if !cfg.dry_run { quarantine::commit(&b); }

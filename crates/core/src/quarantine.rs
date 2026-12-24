@@ -5,7 +5,9 @@
 use crate::{fmt, guard, paths, walk};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+#[cfg(not(target_os = "macos"))]
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -67,8 +69,14 @@ pub fn stash(b: &mut Batch, path: &Path, bytes: u64) -> Result<(), String> {
     b.next += 1;
     let dest = batch_dir(b.id).join(&e.stored);
     journal(b, &e).map_err(|e| e.to_string())?;
-    match std::fs::rename(path, &dest) {
+    match rename(path, &dest) {
         Ok(()) => { b.entries.push(e); Ok(()) }
+        // a copy can lose what makes an app or a library work, so DocMac only ever moves
+        #[cfg(target_os = "macos")]
+        Err(x) if x.raw_os_error() == Some(libc::EXDEV) => Err("is on another disk".into()),
+        #[cfg(target_os = "macos")]
+        Err(x) if x.raw_os_error() == Some(libc::EPERM) => Err("macOS does not allow it".into()),
+        #[cfg(not(target_os = "macos"))]
         Err(x) if x.raw_os_error() == Some(libc::EXDEV) => {
             // different filesystem (e.g. tmpfs /tmp): copy, then remove the original
             if let Err(x) = copy_tree(path, &dest) { let _ = guard::remove(&dest); return Err(x.to_string()); }
@@ -78,6 +86,11 @@ pub fn stash(b: &mut Batch, path: &Path, bytes: u64) -> Result<(), String> {
         Err(x) => Err(x.to_string()),
     }
 }
+
+#[cfg(target_os = "macos")]
+use crate::mac::sys::rename_new as rename;
+#[cfg(not(target_os = "macos"))]
+use std::fs::rename;
 
 pub fn commit(b: &Batch) {
     if b.next == 0 { return; }
@@ -125,7 +138,8 @@ pub fn restore(id: i64) -> Result<Restored, String> {
 fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
     if exists(orig) { return Err(io::ErrorKind::AlreadyExists.into()); }
     if let Some(p) = orig.parent() { std::fs::create_dir_all(p)?; }
-    match std::fs::rename(src, orig) {
+    match rename(src, orig) {
+        #[cfg(not(target_os = "macos"))]
         Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
             if let Err(e) = copy_tree(src, orig) { let _ = guard::remove(orig); return Err(e); }
             let _ = guard::remove(src);
@@ -147,6 +161,7 @@ pub fn purge_old(days: u32) -> u64 {
 pub fn size() -> u64 { walk::usage(&dir()).bytes }
 
 /// Copy with permissions and modification times. Sockets and fifos are skipped.
+#[cfg(not(target_os = "macos"))]
 fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
     let md = std::fs::symlink_metadata(src)?;
     if md.file_type().is_symlink() { return std::os::unix::fs::symlink(std::fs::read_link(src)?, dst); }

@@ -10,6 +10,10 @@ fn plain(p: &Path) -> bool {
     p.is_absolute() && p.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_)))
 }
 
+#[cfg(target_os = "macos")]
+pub use crate::mac::vet::protected;
+
+#[cfg(not(target_os = "macos"))]
 pub fn protected(p: &Path) -> bool {
     let home = crate::paths::home();
     // the home directory, anything that contains it, and anything that contains our own data
@@ -68,14 +72,20 @@ pub fn system_roots() -> Vec<PathBuf> { crate::proto::SYSTEM_ROOTS.iter().map(Pa
 /// filesystem (an sshfs share, a bind mount, a phone) instead of freeing space here.
 pub fn no_mounts(path: &Path) -> Result<(), String> {
     let real = match (path.parent().map(fs::canonicalize), path.file_name()) { (Some(Ok(p)), Some(n)) => p.join(n), _ => path.to_path_buf() };
-    let table = fs::read("/proc/self/mountinfo").map_err(|e| format!("mount table: {e}"))?;
-    for m in table.split(|b| *b == b'\n').filter_map(|l| l.split(|b| *b == b' ').nth(4)) {
-        if Path::new(&unescape(m)).starts_with(&real) { return Err("contains a mounted filesystem".into()); }
-    }
+    if mounts()?.iter().any(|m| m.starts_with(&real)) { return Err("contains a mounted filesystem".into()); }
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn mounts() -> Result<Vec<PathBuf>, String> { crate::mac::sys::mounts().ok_or("cannot tell which disks are connected".into()) }
+#[cfg(not(target_os = "macos"))]
+fn mounts() -> Result<Vec<PathBuf>, String> {
+    let table = fs::read("/proc/self/mountinfo").map_err(|e| format!("mount table: {e}"))?;
+    Ok(table.split(|b| *b == b'\n').filter_map(|l| l.split(|b| *b == b' ').nth(4)).map(|m| PathBuf::from(unescape(m))).collect())
+}
+
 /// mountinfo writes space, tab, newline and backslash as a backslash and three octal digits.
+#[cfg(not(target_os = "macos"))]
 fn unescape(b: &[u8]) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStringExt;
     let (mut out, mut i) = (vec![], 0);
@@ -88,6 +98,9 @@ fn unescape(b: &[u8]) -> std::ffi::OsString {
 
 /// Remove a path without following symlinks.
 pub fn remove(path: &Path) -> std::io::Result<()> {
+    // DocMac's own data is protected too, except what is waiting in Quarantine
+    #[cfg(target_os = "macos")]
+    if protected(path) && !path.parent().is_some_and(|p| p.starts_with(crate::quarantine::dir())) { return Err(std::io::Error::other("protected")); }
     let md = fs::symlink_metadata(path)?;
     if md.is_dir() {
         no_mounts(path).map_err(std::io::Error::other)?;

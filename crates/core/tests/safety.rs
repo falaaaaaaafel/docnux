@@ -1,4 +1,5 @@
-//! Everything that deletes, exercised on real files in a throwaway home directory.
+//! Everything that deletes, exercised on real files in a throwaway home directory. DocMac has its own: mac_safety.rs.
+#![cfg(not(target_os = "macos"))]
 use docnux_core::{catalog, clean, config::Config, distro::{Distro, Pkg}, guard, paths, quarantine, risk, scan};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

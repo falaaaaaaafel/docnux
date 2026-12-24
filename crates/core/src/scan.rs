@@ -29,6 +29,17 @@ pub struct Item {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GuardMode { Child, Under, Artifact, None }
 
+/// What keeps a finding from being removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hold {
+    #[default]
+    None,
+    /// Shown, so you know where the space went. Another app has to remove it.
+    ViewOnly,
+    /// Needs Full Disk Access on macOS before DocMac can look.
+    Locked,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Finding {
     pub id: String,
@@ -45,6 +56,12 @@ pub struct Finding {
     pub files: u64,
     pub risk: f32,
     pub in_use: bool,
+    pub hold: Hold,
+    /// See `Rule`.
+    pub direct: bool,
+    pub manual: bool,
+    /// Programs that must not run while this is cleaned.
+    pub procs: Vec<String>,
 }
 
 #[derive(Default)]
@@ -64,7 +81,11 @@ pub fn run_cmd(cmd: &str, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-pub fn running_procs() -> HashSet<String> {
+/// Names of the running programs, in lower case. `None` when that cannot be told.
+#[cfg(target_os = "macos")]
+pub use crate::mac::live::running as running_procs;
+#[cfg(not(target_os = "macos"))]
+pub fn running_procs() -> Option<HashSet<String>> {
     let mut s = HashSet::new();
     if let Ok(rd) = std::fs::read_dir("/proc") {
         for e in rd.flatten() {
@@ -74,8 +95,13 @@ pub fn running_procs() -> HashSet<String> {
             }
         }
     }
-    s
+    Some(s)
 }
+
+#[cfg(target_os = "macos")]
+use crate::mac::live::any as any_runs;
+#[cfg(not(target_os = "macos"))]
+fn any_runs(procs: &[String], running: &Option<HashSet<String>>) -> bool { running.as_ref().is_some_and(|r| procs.iter().any(|p| r.contains(p))) }
 
 fn parse_size(tok: &str) -> u64 {
     let t = tok.trim();
@@ -119,6 +145,9 @@ fn collect(dir: &Path, depth: u8, filter: &Filter, own: bool, exclude: &[PathBuf
         if md.file_type().is_socket() || md.file_type().is_fifo() || md.file_type().is_block_device() || md.file_type().is_char_device() { continue; }
         if skip_special(&name) { continue; }
         if own && md.uid() != paths::uid() { continue; }
+        // a link can lead anywhere, and its target is not what the rule is about
+        #[cfg(target_os = "macos")]
+        if md.file_type().is_symlink() { continue; }
         // "mysql-8.0" is a directory, not a rotated log
         if md.is_dir() && matches!(filter, Filter::Rotated) && depth <= 1 { continue; }
         if depth > 1 {
@@ -133,6 +162,8 @@ fn mk_item(p: PathBuf, rule: &Rule, in_use: bool, now: i64) -> Option<Item> {
     let age = u.age_days(now);
     if age < rule.min_age_days { return None; }
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    #[cfg(target_os = "macos")]
+    let name = crate::mac::rules::title(&rule.id, &p).unwrap_or(name);
     let r = risk::risk(&Features { regen: rule.regen, sens: rule.sens, in_use, age_days: age, bytes: u.bytes });
     Some(Item { target: Target::Path(p), name, bytes: u.bytes, files: u.files, age_days: age, risk: r })
 }
@@ -160,6 +191,8 @@ fn find_artifacts(dir: &Path, depth: u32, out: &Mutex<Vec<PathBuf>>) {
             return;
         }
         if name.starts_with('.') || matches!(name.as_str(), "snap" | "go" | "Trash") { return; }
+        #[cfg(target_os = "macos")]
+        if (depth == 0 && name == "Library") || !e.metadata().is_ok_and(|m| crate::mac::step(&p, &m) == crate::mac::Step::Into) { return; }
         find_artifacts(&p, depth + 1, out);
     });
 }
@@ -314,8 +347,14 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
     }
 }
 
-fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, now: i64) -> Option<Finding> {
-    let in_use = rule.procs.iter().any(|p| running.contains(&p.to_lowercase()));
+fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<String>>, now: i64) -> Option<Finding> {
+    let procs: Vec<String> = rule.procs.iter().map(|p| p.to_lowercase()).collect();
+    let in_use = any_runs(&procs, running);
+    #[cfg(target_os = "macos")]
+    if rule.locked && !crate::mac::access::full_disk() {
+        return Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope, regen: rule.regen, sens: rule.sens, roots: vec![], guard: GuardMode::None,
+            items: vec![], bytes: 0, files: 0, risk: 1.0, in_use: false, hold: Hold::Locked, direct: false, manual: true, procs });
+    }
     let (mut items, roots, guard) = match &rule.src {
         Source::Children { roots, filter, own_only, depth, exclude } => {
             let mut cands = vec![];
@@ -324,6 +363,8 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, n
                 let open = open_temp_paths();
                 cands.retain(|c| !open.iter().any(|o| o.starts_with(c)));
             }
+            #[cfg(target_os = "macos")]
+            crate::mac::keep_offers(&mut cands, rule, running);
             let items: Vec<Item> = cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect();
             (items, roots.clone(), if *depth > 1 { GuardMode::Under } else { GuardMode::Child })
         }
@@ -337,7 +378,8 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, n
     let rk = if bytes == 0 { items.iter().map(|i| i.risk).sum::<f32>() / items.len() as f32 }
              else { items.iter().map(|i| i.risk * i.bytes as f32).sum::<f32>() / bytes as f32 };
     Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope,
-        regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use })
+        regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use,
+        hold: if rule.view { Hold::ViewOnly } else { Hold::None }, direct: rule.direct, manual: rule.manual, procs })
 }
 
 pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> { scan_at(rules, d, o, pr, crate::fmt::now()) }
@@ -352,7 +394,7 @@ pub fn scan_at(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress, now: i64
         if pr.cancel.load(Ordering::Relaxed) { return None; }
         let f = scan_rule(r, d, o, &running, now);
         pr.done.fetch_add(1, Ordering::Relaxed);
-        if let Some(f) = &f { pr.bytes.fetch_add(f.bytes, Ordering::Relaxed); }
+        if let Some(f) = f.as_ref().filter(|f| f.hold == Hold::None) { pr.bytes.fetch_add(f.bytes, Ordering::Relaxed); }
         f
     }).collect();
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));

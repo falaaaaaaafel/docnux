@@ -1,5 +1,7 @@
 //! Pending updates (read-only listing) from the system package manager + Flatpak.
-use crate::distro::{detect, which, Pkg};
+use crate::distro::which;
+#[cfg(not(target_os = "macos"))]
+use crate::distro::{detect, Pkg};
 use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +56,35 @@ pub fn parse_flatpak(s: &str) -> Vec<Update> {
     }).collect()
 }
 
+/// `softwareupdate --list`: a line with the label, then one with "Title: …, Version: …".
+pub fn parse_softwareupdate(s: &str) -> Vec<Update> {
+    s.lines().filter_map(|l| {
+        let (title, rest) = l.trim().strip_prefix("Title: ")?.split_once(", Version: ")?;
+        Some(u(title, "", rest.split(',').next()?.trim(), "macOS"))
+    }).collect()
+}
+
+/// `brew outdated --json=v2`. Pinned formulae stay as they are on purpose, so they are not updates.
+pub fn parse_brew(s: &str) -> Vec<Update> {
+    let v: serde_json::Value = serde_json::from_str(s).unwrap_or_default();
+    ["formulae", "casks"].iter().flat_map(|k| v[k].as_array().cloned().unwrap_or_default()).filter(|x| x["pinned"].as_bool() != Some(true)).filter_map(|x| {
+        // a list of versions, or one string
+        let from = x["installed_versions"].as_array().and_then(|a| a.last()).unwrap_or(&x["installed_versions"]).as_str().unwrap_or("").to_string();
+        Some(u(x["name"].as_str()?, &from, x["current_version"].as_str()?, "Homebrew"))
+    }).collect()
+}
+
+/// Asks macOS and Homebrew. Neither installs anything.
+#[cfg(target_os = "macos")]
+pub fn list() -> Vec<Update> {
+    let mac = std::thread::spawn(|| parse_softwareupdate(&out("softwareupdate", &["--list"])));
+    let brew = parse_brew(&out("brew", &["outdated", "--json=v2"]));
+    let mut v = mac.join().unwrap_or_default();
+    v.extend(brew);
+    v
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn list() -> Vec<Update> {
     let d = detect();
     let mut v = match d.pkg {
@@ -80,6 +111,19 @@ mod tests {
     fn dnf() {
         let v = parse_dnf("\nbash.x86_64   5.2.1-2.fc39   updates\nObsoleting Packages\nold.noarch 1 2\n");
         assert_eq!(v, vec![u("bash", "", "5.2.1-2.fc39", "dnf")]);
+    }
+    #[test]
+    fn softwareupdate() {
+        let v = parse_softwareupdate("Software Update Tool\n\nFinding available software\nSoftware Update found the following new or updated software:\n* Label: macOS Sequoia 15.6.1-24G90\n\tTitle: macOS Sequoia 15.6.1, Version: 15.6.1, Size: 1500000KiB, Recommended: YES, Action: restart, \n");
+        assert_eq!(v, vec![u("macOS Sequoia 15.6.1", "", "15.6.1", "macOS")]);
+        assert!(parse_softwareupdate("Software Update Tool\n\nFinding available software\nNo new software available.\n").is_empty());
+    }
+    #[test]
+    fn brew() {
+        let v = parse_brew(r#"{"formulae":[{"name":"jq","installed_versions":["1.6","1.7"],"current_version":"1.7.1","pinned":false,"pinned_version":null},{"name":"node","installed_versions":["20.0"],"current_version":"22.0","pinned":true}],
+            "casks":[{"name":"firefox","installed_versions":["130.0"],"current_version":"131.0"},{"name":"old","installed_versions":"1.0","current_version":"2.0"}]}"#);
+        assert_eq!(v, vec![u("jq", "1.7", "1.7.1", "Homebrew"), u("firefox", "130.0", "131.0", "Homebrew"), u("old", "1.0", "2.0", "Homebrew")]);
+        assert!(parse_brew("Error: something").is_empty());
     }
     #[test]
     fn flatpak() {

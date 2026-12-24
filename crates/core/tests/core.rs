@@ -43,6 +43,7 @@ fn plan_meets_target_minimally() {
 }
 
 #[test]
+#[cfg(not(target_os = "macos"))] // mac_safety.rs has these for DocMac
 fn guard_blocks_dangerous_paths() {
     let home = paths::home();
     assert!(guard::validate_child(&home, &[home.clone()]).is_err());
@@ -53,6 +54,7 @@ fn guard_blocks_dangerous_paths() {
 }
 
 #[test]
+#[cfg(not(target_os = "macos"))] // mac_safety.rs has these for DocMac
 fn guard_rejects_symlink_escape() {
     let d = tmp("sym");
     let outside = tmp("out");
@@ -88,6 +90,7 @@ fn dupes_found_and_hardlinks_ignored() {
 }
 
 #[test]
+#[cfg(not(target_os = "macos"))] // mac_safety.rs has these for DocMac
 fn quarantine_roundtrip() {
     let d = tmp("q");
     std::env::set_var("XDG_DATA_HOME", d.join("data"));

@@ -1,0 +1,149 @@
+//! The few macOS calls DocMac needs, each behind a safe function. Everything returns `None` when macOS does not answer,
+//! so that callers can refuse instead of guessing.
+use std::ffi::{CStr, CString, OsStr};
+use std::os::macos::fs::MetadataExt;
+use std::os::raw::{c_char, c_int, c_void};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+// sys/stat.h
+const UF_IMMUTABLE: u32 = 0x2;
+const UF_APPEND: u32 = 0x4;
+const UF_DATAVAULT: u32 = 0x80;
+const SF_IMMUTABLE: u32 = 0x2_0000;
+const SF_APPEND: u32 = 0x4_0000;
+const SF_RESTRICTED: u32 = 0x8_0000;
+const SF_NOUNLINK: u32 = 0x10_0000;
+const SF_DATALESS: u32 = 0x4000_0000;
+
+// sys/resource.h
+const IOPOL_SCOPE_PROCESS: c_int = 0;
+const IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES: c_int = 3;
+const IOPOL_MATERIALIZE_DATALESS_FILES_OFF: c_int = 1;
+
+// sys/proc_info.h: `vnode_fdinfowithpath` starts with a 24 byte `proc_fileinfo`
+const PROC_PIDFDVNODEPATHINFO: c_int = 2;
+#[repr(C)]
+struct FdPath { file: [u64; 3], node: libc::vnode_info_path }
+
+extern "C" { fn setiopolicy_np(kind: c_int, scope: c_int, policy: c_int) -> c_int; }
+
+fn cstr(p: &Path) -> Option<CString> { CString::new(p.as_os_str().as_bytes()).ok() }
+
+pub fn never_download() -> bool {
+    unsafe { setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0 }
+}
+
+/// The file has a name and a size here, but its contents are only in the cloud.
+pub fn dataless(md: &std::fs::Metadata) -> bool { md.st_flags() & SF_DATALESS != 0 }
+
+/// Locked in Finder, or protected by macOS itself.
+pub fn locked(md: &std::fs::Metadata) -> bool {
+    md.st_flags() & (UF_IMMUTABLE | UF_APPEND | UF_DATAVAULT | SF_IMMUTABLE | SF_APPEND | SF_RESTRICTED | SF_NOUNLINK) != 0
+}
+
+/// Names of the extended attributes of the path itself, not of what a symlink points at.
+pub fn xattrs(p: &Path) -> Option<Vec<String>> {
+    let c = cstr(p)?;
+    for _ in 0..4 {
+        let n = unsafe { libc::listxattr(c.as_ptr(), std::ptr::null_mut(), 0, libc::XATTR_NOFOLLOW) };
+        if n < 0 { return None; }
+        if n == 0 { return Some(vec![]); }
+        let mut b = vec![0u8; n as usize + 256];
+        let n = unsafe { libc::listxattr(c.as_ptr(), b.as_mut_ptr() as *mut c_char, b.len(), libc::XATTR_NOFOLLOW) };
+        if n >= 0 {
+            b.truncate(n as usize);
+            return Some(b.split(|x| *x == 0).filter(|x| !x.is_empty()).map(|x| String::from_utf8_lossy(x).into_owned()).collect());
+        }
+        // the list grew between the two calls
+        if std::io::Error::last_os_error().raw_os_error() != Some(libc::ERANGE) { return None; }
+    }
+    None
+}
+
+/// Finder's "this folder is one document" bit.
+pub fn bundle_bit(p: &Path) -> bool {
+    let Some(c) = cstr(p) else { return false };
+    let mut b = [0u8; 32];
+    let n = unsafe { libc::getxattr(c.as_ptr(), c"com.apple.FinderInfo".as_ptr(), b.as_mut_ptr() as *mut c_void, b.len(), 0, libc::XATTR_NOFOLLOW) };
+    n >= 10 && u16::from_be_bytes([b[8], b[9]]) & 0x2000 != 0
+}
+
+/// Every mounted volume.
+pub fn mounts() -> Option<Vec<PathBuf>> {
+    let n = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    if n <= 0 { return None; }
+    let mut v: Vec<libc::statfs> = Vec::with_capacity(n as usize + 16);
+    let size = v.capacity() * std::mem::size_of::<libc::statfs>();
+    let n = unsafe { libc::getfsstat(v.as_mut_ptr(), size as c_int, libc::MNT_NOWAIT) };
+    if n <= 0 || n as usize > v.capacity() { return None; }
+    unsafe { v.set_len(n as usize) };
+    let all: Vec<PathBuf> = v.iter().map(|m| unsafe { CStr::from_ptr(m.f_mntonname.as_ptr()) }).map(|c| PathBuf::from(OsStr::from_bytes(c.to_bytes()))).collect();
+    // the startup disk is always there, so a list without it is not the whole list
+    all.iter().any(|m| m == Path::new("/")).then_some(all)
+}
+
+pub struct Process { pub pid: i32, pub exe: PathBuf }
+
+/// Every process whose program macOS tells us.
+pub fn processes() -> Option<Vec<Process>> {
+    let n = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    if n <= 0 { return None; }
+    let mut pids = vec![0i32; n as usize + 256];
+    let n = unsafe { libc::proc_listallpids(pids.as_mut_ptr() as *mut c_void, (pids.len() * 4) as c_int) };
+    if n <= 0 { return None; }
+    pids.truncate(n as usize);
+    let mut buf = vec![0u8; 4096];
+    let v: Vec<Process> = pids.into_iter().filter(|p| *p > 0).filter_map(|pid| {
+        let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr() as *mut c_void, buf.len() as u32) };
+        (n > 0).then(|| Process { pid, exe: PathBuf::from(OsStr::from_bytes(&buf[..n as usize])) })
+    }).collect();
+    // we are running, so a list without us is not the whole list
+    let me = std::process::id() as i32;
+    v.iter().any(|p| p.pid == me).then_some(v)
+}
+
+fn fds(pid: i32) -> Option<Vec<libc::proc_fdinfo>> {
+    let one = std::mem::size_of::<libc::proc_fdinfo>();
+    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, std::ptr::null_mut(), 0) };
+    if n <= 0 { return None; }
+    let mut v: Vec<libc::proc_fdinfo> = Vec::with_capacity(n as usize / one + 32);
+    let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, v.as_mut_ptr() as *mut c_void, (v.capacity() * one) as c_int) };
+    if n <= 0 { return None; }
+    unsafe { v.set_len((n as usize / one).min(v.capacity())) };
+    Some(v)
+}
+
+fn node_path(n: &libc::vnode_info_path) -> Option<PathBuf> {
+    let c = unsafe { CStr::from_bytes_until_nul(std::slice::from_raw_parts(n.vip_path.as_ptr() as *const u8, 1024)) }.ok()?;
+    (!c.is_empty()).then(|| PathBuf::from(OsStr::from_bytes(c.to_bytes())))
+}
+
+/// Files and folders that your other running programs have open or work in. Programs of the system and of other users
+/// do not show theirs, and are left out.
+pub fn open_paths() -> Option<Vec<PathBuf>> {
+    let me = std::process::id() as i32;
+    // reading our own list must work, or an empty answer for the others would mean nothing
+    fds(me)?;
+    let mut v = vec![];
+    for p in processes()?.iter().filter(|p| p.pid != me) {
+        for f in fds(p.pid).unwrap_or_default().iter().filter(|f| f.proc_fdtype == libc::PROX_FDTYPE_VNODE as u32) {
+            let mut i: FdPath = unsafe { std::mem::zeroed() };
+            let size = std::mem::size_of::<FdPath>() as c_int;
+            if unsafe { libc::proc_pidfdinfo(p.pid, f.proc_fd, PROC_PIDFDVNODEPATHINFO, &mut i as *mut _ as *mut c_void, size) } == size { v.extend(node_path(&i.node)); }
+        }
+        let mut i: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+        let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as c_int;
+        if unsafe { libc::proc_pidinfo(p.pid, libc::PROC_PIDVNODEPATHINFO, 0, &mut i as *mut _ as *mut c_void, size) } == size { v.extend(node_path(&i.pvi_cdir)); }
+        v.push(p.exe.clone());
+    }
+    v.sort();
+    v.dedup();
+    Some(v)
+}
+
+/// Rename that fails when something already stands at `to`.
+pub fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let (Some(a), Some(b)) = (cstr(from), cstr(to)) else { return Err(std::io::ErrorKind::InvalidInput.into()) };
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}

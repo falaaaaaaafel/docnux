@@ -22,7 +22,11 @@ pub fn children(dir: &Path) -> Vec<Node> {
         // pseudo filesystems at the root are not disk usage (and /proc is a bottomless pit)
         let pseudo = dir == Path::new("/") && matches!(name.as_str(), "proc" | "sys" | "dev" | "run");
         let bytes = if pseudo { 0 } else if md.is_dir() { walk::usage(&p).bytes } else { md.blocks() * 512 };
-        Some(Node { name, path: p, bytes, is_dir: md.is_dir() })
+        #[cfg(target_os = "macos")]
+        let is_dir = md.is_dir() && !crate::mac::package::is(&p); // an app is one thing here too
+        #[cfg(not(target_os = "macos"))]
+        let is_dir = md.is_dir();
+        Some(Node { name, path: p, bytes, is_dir })
     }).collect();
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     v
@@ -81,10 +85,13 @@ pub struct Big { pub path: PathBuf, pub bytes: u64, pub atime_days: f32, pub mti
 /// Top-N biggest files under `roots` (bounded min-heap, parallel).
 pub fn largest(roots: &[PathBuf], min_bytes: u64, n: usize, now: i64) -> Vec<Big> {
     let heap: Mutex<BinaryHeap<Reverse<(u64, PathBuf, i64, i64)>>> = Mutex::new(BinaryHeap::new());
-    let skip = |name: &str| matches!(name, "proc" | "sys" | "dev" | "Trash" | "node_modules") ;
+    let skip = |name: &str| matches!(name, "proc" | "sys" | "dev" | "Trash" | "node_modules")
+        // what apps keep for themselves is not a forgotten file
+        || (cfg!(target_os = "macos") && (name == "Library" || name.starts_with('.')));
     for r in roots {
         walk::for_each_file(r, &skip, &|p, md| {
-            let b = md.blocks() * 512;
+            // a folder here is an app or a library, which counts as one file
+            let b = if md.is_dir() { walk::usage(p).bytes } else { md.blocks() * 512 };
             if b < min_bytes { return; }
             let mut h = heap.lock().unwrap();
             if h.len() < n { h.push(Reverse((b, p.to_path_buf(), md.atime(), md.mtime()))); }

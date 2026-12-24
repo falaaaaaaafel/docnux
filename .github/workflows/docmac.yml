@@ -1,0 +1,23 @@
+name: DocMac
+on:
+  push:
+    branches: [main, "claude/festive-darwin-otk2z4"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: docmac-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo test -p docnux-core --locked

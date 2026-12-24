@@ -1,0 +1,447 @@
+//! What DocMac may and may not do to a home folder, tried on real files in a throwaway one.
+#![cfg(target_os = "macos")]
+use docnux_core::mac::{access, cloud, live, sys, vet, Gate};
+use docnux_core::scan::{Finding, GuardMode, Hold, Item, Target};
+use docnux_core::{apps, catalog, clean, config::Config, distro, dupes, guard, lens, media, quarantine, risk, scan, schedule, startup};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::sync::{Mutex, MutexGuard};
+
+static LOCK: Mutex<()> = Mutex::new(());
+
+struct Home { h: PathBuf, _g: MutexGuard<'static, ()> }
+impl Home {
+    fn put(&self, p: &str, s: &str) -> PathBuf { let p = self.h.join(p); fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(&p, s).unwrap(); p }
+    /// A bundle with an identifier, and this test program as its program.
+    fn app(&self, p: &str, id: &str) -> PathBuf {
+        let a = self.h.join(p);
+        fs::create_dir_all(a.join("Contents/MacOS")).unwrap();
+        fs::write(a.join("Contents/Info.plist"), format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{id}</string><key>CFBundleShortVersionString</key><string>1.2</string></dict></plist>"#)).unwrap();
+        fs::copy(std::env::current_exe().unwrap(), a.join("Contents/MacOS/run")).unwrap();
+        a
+    }
+}
+/// A fresh $HOME with Full Disk Access. The tests share the process environment, so they take turns.
+fn home() -> Home {
+    let g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    // the real path: /var is a link on macOS
+    let h = fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("docmac-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&h);
+    fs::create_dir_all(h.join("Library/Caches")).unwrap();
+    std::env::set_var("HOME", &h);
+    access::force(true);
+    Home { h, _g: g }
+}
+
+/// Findings as they would look `days` from now.
+fn scan_later(days: i64) -> Vec<Finding> {
+    let d = distro::detect();
+    scan::scan_at(&catalog::build(&d), &d, &scan::ScanOpts { artifact_days: 45.0 }, &scan::Progress::default(), docnux_core::fmt::now() + days * 86400)
+}
+fn clean_all(f: &[Finding]) -> clean::Report { clean::clean(&f.iter().collect::<Vec<_>>(), &Config::default(), &distro::detect(), "t", &|_| {}) }
+fn trash(p: &Path) -> clean::Report { clean::trash_files(&[(p.to_path_buf(), 1)], &Config::default(), "t") }
+/// A finding that points straight at `p`, as a broken rule would make it.
+fn forged(p: &Path) -> Finding {
+    Finding { id: "x".into(), name: "x".into(), desc: "".into(), cat: catalog::Cat::Cache, scope: catalog::Scope::User, regen: 1.0, sens: 0.0, roots: vec![p.parent().unwrap().into()], guard: GuardMode::Child,
+        items: vec![Item { target: Target::Path(p.into()), name: "x".into(), bytes: 1, files: 1, age_days: 99.0, risk: 0.0 }], bytes: 1, files: 1, risk: 0.0, in_use: false, hold: Hold::None, direct: true, manual: false, procs: vec![] }
+}
+#[track_caller]
+fn refused(r: clean::Report, p: &Path) {
+    assert!(r.removed == 0 && r.freed == 0 && r.errors.len() == 1, "{} was not refused: {r:?}", p.display());
+    assert!(fs::symlink_metadata(p).is_ok(), "{} is gone", p.display());
+}
+
+struct Running(Child);
+impl Drop for Running { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+/// Not a test of its own: what the fake apps do while they run.
+#[test]
+#[ignore]
+fn sleeper() { std::thread::sleep(std::time::Duration::from_secs(60)); }
+fn start(app: &Path) -> Running {
+    let c = Command::new(app.join("Contents/MacOS/run")).args(["--ignored", "--exact", "sleeper"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    Running(c)
+}
+
+#[test]
+fn macos_answers() {
+    let _h = home();
+    assert!(sys::never_download());
+    assert!(sys::mounts().unwrap().contains(&PathBuf::from("/")));
+    assert!(sys::processes().unwrap().iter().any(|p| p.exe == std::env::current_exe().unwrap()));
+    assert!(sys::open_paths().is_some());
+    assert!(live::running().is_some());
+    assert!(distro::detect().name.starts_with("macOS 1"), "{}", distro::detect().name);
+}
+
+#[test]
+fn whole_flow_scan_clean_restore() {
+    let h = home();
+    let known = h.put("Library/Caches/pip/http/wheel", "cache");
+    let unknown = h.put("Library/Caches/com.example.tool/data", "who knows");
+    let old_log = h.put("Library/Logs/Example/app.log", "log");
+    let trashed = h.put(".Trash/photo.jpg", "thrown away");
+    let stay = [h.put("Documents/thesis.pdf", "x"), h.put(".ssh/id_ed25519", "x"), h.put("Library/Application Support/Example/save", "x"), h.put("Library/Keychains/login.keychain-db", "x"),
+        h.put("Library/Preferences/com.example.tool.plist", "x"), h.put("Library/Caches/com.apple.finder/x", "x"), h.put("Library/Mail/V10/x.emlx", "x"), h.put("Library/Messages/chat.db", "x")];
+    let f = scan_later(100);
+    for id in ["pip", "user-cache", "logs", "trash"] { assert!(f.iter().any(|x| x.id == id), "{id} is missing"); }
+    // a dry run touches nothing
+    let dry = clean::clean(&f.iter().collect::<Vec<_>>(), &Config { dry_run: true, ..Default::default() }, &distro::detect(), "t", &|_| {});
+    assert!(dry.freed > 0 && known.exists() && unknown.exists() && quarantine::list().is_empty());
+    let rep = clean_all(&f);
+    assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+    for p in [&known, &unknown, &old_log, &trashed] { assert!(!p.exists(), "{}", p.display()); }
+    for p in &stay { assert!(p.exists(), "{}", p.display()); }
+    // only the cache on the known list is gone for good
+    let b = quarantine::list();
+    assert_eq!(b.len(), 1);
+    assert!(!b[0].entries.iter().any(|e| e.orig.starts_with(h.h.join("Library/Caches/pip"))));
+    assert_eq!(quarantine::restore(b[0].id).unwrap().kept, 0);
+    for p in [&unknown, &old_log, &trashed] { assert!(p.exists(), "{}", p.display()); }
+    assert_eq!(fs::read_to_string(&trashed).unwrap(), "thrown away");
+}
+
+#[test]
+fn only_known_rules_delete_at_once() {
+    let h = home();
+    // one file for every rule that needs no program or system state
+    for p in ["Library/Caches/Google/Chrome/Default/x", "Library/Caches/Homebrew/downloads/x", "Library/Application Support/Slack/Cache/x", "Library/Developer/Xcode/DerivedData/App-abc/x", "Library/Developer/Xcode/Archives/2024-01-01/App.xcarchive/x",
+        "Library/Developer/Xcode/iOS DeviceSupport/17.0/x", "Library/Developer/CoreSimulator/Devices/0A/x", "Library/Containers/com.example.box/Data/Library/Caches/x", "Library/Containers/com.apple.mail/Data/Library/Mail Downloads/A/x.pdf",
+        "Library/Saved Application State/com.example.savedState/x", "Library/Caches/JetBrains/Idea/index/x", ".m2/repository/org/x", ".cargo/registry/src/x/y", ".zsh_history", "Library/iTunes/iPhone Software Updates/a.ipsw", "Library/Caches/Unknown/x"] { h.put(p, "x"); }
+    let known = ["brew", "xcode-derived", "xcode-cache", "cargo", "npm", "pip", "go", "jvm", "pods", "ccache", "b-chrome", "b-chromium", "b-brave", "b-edge", "b-vivaldi", "b-opera", "b-arc", "b-firefox"];
+    let f = scan_later(200);
+    assert!(f.len() >= 15, "{:?}", f.iter().map(|x| &x.id).collect::<Vec<_>>());
+    for x in &f {
+        assert_eq!(x.direct, known.contains(&x.id.as_str()) || x.id.starts_with("app-"), "{}", x.id);
+        // whatever deletes at once belongs to a named program that must be closed
+        assert!(!x.direct || !x.procs.is_empty(), "{}", x.id);
+        for i in &x.items {
+            assert!(!matches!(i.target, Target::Pkg(_)) && x.scope == catalog::Scope::User);
+            if x.sens >= 0.3 || x.regen < 0.5 { assert_ne!(risk::tier(i.risk), risk::Tier::Safe, "{} {}", x.id, i.name); }
+        }
+    }
+    for id in ["xcode-archives", "simulators", "xcode-support", "mail-downloads", "shellhist"] { assert!(f.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("{id}")).manual, "{id}"); }
+    let count: usize = f.iter().filter(|x| !x.direct || risk::tier(x.items[0].risk) != risk::Tier::Safe).map(|x| x.items.len()).sum();
+    let rep = clean_all(&f);
+    assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+    assert_eq!(quarantine::list()[0].entries.len(), count);
+}
+
+#[test]
+fn backups_and_messages_are_only_shown() {
+    let h = home();
+    let backup = h.put("Library/Application Support/MobileSync/Backup/0000-1111/Manifest.db", "x");
+    h.put("Library/Application Support/MobileSync/Backup/0000-1111/Info.plist", r#"<plist version="1.0"><dict><key>Device Name</key><string>My iPhone</string><key>Product Version</key><string>18.1</string></dict></plist>"#);
+    let picture = h.put("Library/Messages/Attachments/0a/10/GUID/IMG_1.heic", "x");
+    let f = scan_later(400);
+    for id in ["ios-backup", "messages"] {
+        let x = f.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("{id}"));
+        assert!(x.hold == Hold::ViewOnly && x.manual && !x.direct && x.bytes > 0, "{x:?}");
+        // even when the mark is lost
+        let forced = Finding { hold: Hold::None, ..x.clone() };
+        assert_eq!(clean_all(&[forced]).removed, 0);
+    }
+    assert_eq!(f.iter().find(|x| x.id == "ios-backup").unwrap().items[0].name, "My iPhone (iOS 18.1)");
+    let rep = clean_all(&f);
+    assert_eq!(rep.removed, 0, "{rep:?}");
+    refused(trash(&backup), &backup);
+    refused(trash(&picture), &picture);
+    refused(clean_all(&[forged(backup.parent().unwrap())]), &backup);
+}
+
+#[test]
+fn locked_places_wait_for_the_permission() {
+    let h = home();
+    let t = h.put(".Trash/x", "x");
+    h.put("Library/Caches/com.example/x", "x");
+    access::force(false);
+    let f = scan_later(100);
+    for id in ["trash", "ios-backup", "messages", "mail-downloads", "container-cache", "b-safari"] {
+        let x = f.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("{id} is missing"));
+        assert!(x.hold == Hold::Locked && x.items.is_empty() && x.roots.is_empty(), "{x:?}");
+    }
+    assert!(f.iter().any(|x| x.id == "user-cache" && x.hold == Hold::None));
+    assert!(!clean_all(&f).errors.iter().any(|e| e.contains(".Trash")) && t.exists());
+    assert_eq!(docnux_core::walk::usage(&h.h.join(".Trash")).files, 0);
+    access::force(true);
+    assert!(scan_later(100).iter().any(|x| x.id == "trash" && x.hold == Hold::None && x.files == 1));
+    assert!(!scan_later(100).iter().any(|x| x.hold == Hold::Locked));
+}
+
+#[test]
+fn some_things_are_never_touched() {
+    let h = home();
+    for p in ["Library/Keychains/login.keychain-db", "LIBRARY/KeyChains/other", "Library/Mail/V10/a", "Library/Messages/chat.db", "Library/Photos/x", "Library/Calendars/x", "Library/Safari/Bookmarks.plist", "Library/Accounts/x",
+        "Library/Application Support/AddressBook/x", "Library/Application Support/MobileSync/Backup/x", "Library/Application Support/com.apple.TCC/TCC.db", "Library/Application Support/1Password/x", "Library/Caches/com.bitwarden.desktop/x",
+        "Library/Group Containers/group.com.apple.notes/NoteStore.sqlite", "Library/Containers/com.apple.Notes/Data/x", "Library/Containers/com.apple.mail/Data/Library/Mail/x", "Library/Mobile Documents/x", "Library/CloudStorage/GoogleDrive/x",
+        "Pictures/Photos Library.photoslibrary/originals/a.heic", ".ssh/config", ".gnupg/x", ".aws/credentials", ".config/gh/hosts.yml", "Documents/passwords.kdbx", "Library/Application Support/Ledger Live/x"] {
+        let f = h.put(p, "x");
+        assert!(guard::protected(&f), "{p}");
+        refused(clean_all(&[forged(&f)]), &f);
+        refused(trash(&f), &f);
+        assert!(guard::remove(&f).is_err() && f.exists(), "{p}");
+    }
+    for p in ["", "Library", "Library/Caches", "Library/Application Support", "Documents", "Desktop", "Downloads", ".Trash", ".config"] {
+        let d = h.h.join(p); let _ = fs::create_dir_all(&d);
+        assert!(guard::protected(&d), "{p}");
+    }
+    // DocMac's own data and everything outside the home folder
+    assert!(guard::protected(&h.h.join("Library/Application Support/DocMac/quarantine")));
+    for p in ["/", "/Applications", "/Applications/Safari.app", "/Library/Caches/x", "/System", "/Users", "/private/var/db", "/opt/homebrew/bin/brew"] { assert!(guard::protected(Path::new(p)), "{p}"); }
+    // things the user picks come from their own folders, never from what apps keep
+    for p in ["Library/Application Support/Example/big.db", ".local/share/big.bin"] { let f = h.put(p, "x"); refused(trash(&f), &f); }
+}
+
+#[test]
+fn a_secret_inside_keeps_the_whole_folder() {
+    let h = home();
+    let f = h.put("Downloads/old stuff/deep/vault.kdbx", "x");
+    refused(trash(&h.h.join("Downloads/old stuff")), &f);
+    let lib = h.put("Downloads/moved/Holiday.photoslibrary/database/x", "x");
+    refused(trash(&h.h.join("Downloads/moved")), &lib);
+}
+
+#[test]
+fn cloud_folders_are_left_alone() {
+    let h = home();
+    let big = "x".repeat(300_000);
+    let files = [h.put("Dropbox/a.bin", &big), h.put("OneDrive - Work/a.bin", &big), h.put("Google Drive/a.bin", &big), h.put("Marked/a.bin", &big), h.put("Documents/a.bin", &big), h.put("Documents/work/node_modules/x", &big)];
+    h.put("Documents/work/package.json", "{}");
+    let here = [h.put("Downloads/a.bin", &big), h.put("Downloads/b.bin", &big)];
+    // any one sign is enough: a name, an attribute, or iCloud's setting for Desktop and Documents
+    assert!(Command::new("xattr").args(["-w", "com.apple.fileprovider.fpfs#P", "1"]).arg(h.h.join("Marked")).status().unwrap().success());
+    h.put("Library/Preferences/com.apple.finder.plist", r#"<plist version="1.0"><dict><key>FXICloudDriveDesktop</key><true/><key>FXICloudDriveDocuments</key><true/></dict></plist>"#);
+    std::os::unix::fs::symlink(h.h.join("Dropbox"), h.h.join("Shortcut")).unwrap();
+    let r = cloud::roots();
+    for p in &files { assert!(cloud::holds(p, &r), "{}", p.display()); refused(trash(p), p); refused(clean_all(&[forged(p)]), p); }
+    refused(trash(&h.h.join("Shortcut/a.bin")), &files[0]);
+    for p in &here { assert!(!cloud::holds(p, &r), "{}", p.display()); }
+    // nor are they read or offered
+    let roots = [h.h.join("Documents"), h.h.join("Downloads"), h.h.join("Dropbox"), h.h.join("Marked")];
+    let g = dupes::find(&roots, 1024, &dupes::Progress::default());
+    assert!(g.len() == 1 && g[0].files.len() == 2 && g[0].files.iter().all(|f| here.contains(&f.path)), "{g:?}");
+    std::thread::sleep(std::time::Duration::from_millis(10));
+    let l = lens::largest(&[h.h.clone()], 1024, 50, docnux_core::fmt::now());
+    assert!(l.len() == 2 && l.iter().all(|f| here.contains(&f.path)), "{:?}", l.iter().map(|f| &f.path).collect::<Vec<_>>());
+    assert!(media::scan(0.0, 0.0, 0.0).iter().all(|m| here.contains(&m.path)));
+    assert!(!scan_later(100).iter().any(|x| x.id == "artifacts"));
+}
+
+#[test]
+fn links_lead_nowhere() {
+    let h = home();
+    let real = h.put("Documents/real/keep.txt", "x");
+    std::os::unix::fs::symlink(h.h.join("Documents/real"), h.h.join("Library/Caches/com.example.link")).unwrap();
+    assert!(!scan_later(100).iter().any(|x| x.id == "user-cache"));
+    for p in ["Library/Caches/com.example.link", "Library/Caches/com.example.link/keep.txt"] { let p = h.h.join(p); refused(clean_all(&[forged(&p)]), &p); }
+    // a rule folder that is itself a link
+    fs::create_dir_all(h.h.join("Library/Caches/Google")).unwrap();
+    std::os::unix::fs::symlink(h.h.join("Documents/real"), h.h.join("Library/Caches/Google/Chrome")).unwrap();
+    clean_all(&scan_later(100));
+    assert!(real.exists());
+    for p in ["Downloads/../Documents/real/keep.txt", "Downloads/./x"] { assert!(trash(&h.h.join(p)).removed == 0); }
+    assert!(real.exists());
+}
+
+#[test]
+fn an_open_app_keeps_its_files() {
+    let h = home();
+    let app = h.app("Applications/Example.app", "com.example.app");
+    let f = h.put("Library/Caches/com.example.app/x", "x");
+    let other = h.put("Library/Caches/com.example.other/x", "x");
+    let before = scan_later(100);
+    let of = |v: &[Finding]| -> Vec<String> { v.iter().filter(|x| x.id == "user-cache").flat_map(|x| x.items.iter().map(|i| i.name.clone())).collect() };
+    assert_eq!(of(&before).len(), 2);
+    let run = start(&app);
+    assert_eq!(of(&scan_later(100)), ["com.example.other"]);
+    // it was closed during the scan, and is open now
+    let rep = clean_all(&before);
+    assert!(f.exists() && !other.exists() && rep.errors.len() == 1 && rep.errors[0].contains("open"), "{rep:?}");
+    // the same for a rule that names its program
+    let mut named = forged(&f); named.procs = vec!["example".into()];
+    refused(clean_all(&[named.clone()]), &f);
+    drop(run);
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    assert_eq!(clean_all(&[named]).removed, 1);
+}
+
+#[test]
+fn a_file_in_use_stays() {
+    let h = home();
+    let f = h.put("Downloads/old/movie.mov", "x");
+    let c = Running(Command::new("/usr/bin/tail").args(["-f"]).arg(&f).stdout(std::process::Stdio::null()).spawn().unwrap());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    refused(trash(&f), &f);
+    refused(trash(&h.h.join("Downloads/old")), &f);
+    drop(c);
+    assert_eq!(trash(&f).removed, 1);
+}
+
+#[test]
+fn locked_and_foreign_things_stay() {
+    let h = home();
+    let f = h.put("Downloads/box/kept.txt", "x");
+    assert!(Command::new("chflags").arg("uchg").arg(&f).status().unwrap().success());
+    refused(trash(&h.h.join("Downloads/box")), &f);
+    refused(clean_all(&[forged(&h.h.join("Downloads/box"))]), &f);
+    assert!(Command::new("chflags").arg("nouchg").arg(&f).status().unwrap().success());
+    // a folder that cannot be read may hold anything
+    let shut = h.h.join("Downloads/box/shut");
+    fs::create_dir(&shut).unwrap();
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o000)).unwrap();
+    refused(trash(&h.h.join("Downloads/box")), &f);
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(trash(&h.h.join("Downloads/box")).removed, 1);
+}
+
+#[test]
+fn a_mounted_disk_is_never_emptied() {
+    let h = home();
+    let (dmg, at) = (h.h.join("d.dmg"), h.h.join("Downloads/box/disk"));
+    fs::create_dir_all(&at).unwrap();
+    let ok = |c: &mut Command| c.stdout(std::process::Stdio::null()).status().unwrap().success();
+    // the image tool of a busy build machine sometimes needs a second try
+    let made = (0..5).any(|i| { if i > 0 { std::thread::sleep(std::time::Duration::from_secs(2)); } ok(Command::new("hdiutil").args(["create", "-ov", "-size", "4m", "-fs", "HFS+", "-volname", "T"]).arg(&dmg)) });
+    assert!(made && ok(Command::new("hdiutil").args(["attach", "-nobrowse", "-mountpoint"]).arg(&at).arg(&dmg)));
+    let f = h.put("Downloads/box/disk/photo", "x");
+    let (r1, r2) = (trash(&h.h.join("Downloads/box")), clean_all(&[forged(&h.h.join("Downloads/box"))]));
+    let r3 = trash(&f);
+    let there = f.exists();
+    ok(Command::new("hdiutil").args(["detach", "-force"]).arg(&at));
+    assert!(there && r1.removed + r2.removed + r3.removed == 0, "{r1:?} {r2:?} {r3:?}");
+}
+
+#[test]
+fn apps_and_libraries_are_one_thing() {
+    let h = home();
+    let app = h.app("Downloads/Tool.app", "com.example.tool");
+    let l = lens::largest(&[h.h.clone()], 1024, 50, docnux_core::fmt::now());
+    assert_eq!(l.iter().map(|f| f.path.clone()).collect::<Vec<_>>(), [app.clone()]);
+    let inner = app.join("Contents/MacOS/run");
+    refused(trash(&inner), &inner);
+    assert!(lens::children(&h.h.join("Downloads")).iter().all(|n| !n.is_dir));
+    assert_eq!(trash(&app).removed, 1);
+}
+
+#[test]
+fn old_build_folders_go_to_quarantine() {
+    let h = home();
+    let m = h.put("code/site/node_modules/x/index.js", "x");
+    h.put("code/site/package.json", "{}");
+    let not = [h.put("Library/Application Support/Editor/ext/node_modules/x", "x"), h.put("code/plain/target/x", "x"), h.put(".vscode/extensions/a/node_modules/x", "x")];
+    h.put("Library/Application Support/Editor/ext/package.json", "{}");
+    h.put(".vscode/extensions/a/package.json", "{}");
+    let f = scan_later(100);
+    let a = f.iter().find(|x| x.id == "artifacts").unwrap();
+    assert!(a.items.len() == 1 && !a.direct, "{a:?}");
+    assert_eq!(clean_all(&[a.clone()]).quarantined, a.bytes);
+    assert!(!m.exists() && not.iter().all(|p| p.exists()));
+}
+
+#[test]
+fn quarantine_keeps_and_gives_back() {
+    let h = home();
+    let f = h.put("Downloads/a", "old");
+    assert_eq!(trash(&f).quarantined, 1);
+    let b = quarantine::list();
+    assert_eq!(fs::metadata(quarantine::dir()).unwrap().permissions().mode() & 0o777, 0o700);
+    // never over a newer file
+    fs::write(&f, "new").unwrap();
+    assert_eq!(quarantine::restore(b[0].id).unwrap(), quarantine::Restored { done: 0, kept: 1 });
+    assert_eq!(fs::read_to_string(&f).unwrap(), "new");
+    assert!(sys::rename_new(&h.put("Downloads/b", "b"), &f).is_err());
+    fs::remove_file(&f).unwrap();
+    assert_eq!(quarantine::restore(b[0].id).unwrap().done, 1);
+    assert_eq!(fs::read_to_string(&f).unwrap(), "old");
+    // it cannot be switched off, and a read-only folder can still be purged
+    let c = Config { quarantine_days: 0, ..Default::default() };
+    let ro = h.put("Downloads/ro/x", "x");
+    assert_eq!(clean::trash_files(&[(ro.parent().unwrap().into(), 1)], &c, "t").quarantined, 1);
+    assert_eq!(Config::default().quarantine_days, 30);
+    let id = quarantine::list()[0].id;
+    fs::set_permissions(quarantine::dir().join(id.to_string()).join("0"), fs::Permissions::from_mode(0o500)).unwrap();
+    quarantine::purge(id);
+    assert!(quarantine::list().is_empty());
+}
+
+#[test]
+fn uninstall_takes_the_app_and_only_its_own_files() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let app = h.app("Applications/Example.app", "com.example.app");
+    h.app("Applications/Example 2.app", "com.example.app2");
+    let mine = ["Library/Application Support/com.example.app/x", "Library/Caches/com.example.app/x", "Library/Preferences/com.example.app.plist", "Library/Containers/com.example.app/Data/x",
+        "Library/Preferences/ByHost/com.example.app.01234567-89AB-CDEF-0123-456789ABCDEF.plist", "Library/LaunchAgents/com.example.app.plist"].map(|p| h.put(p, "x"));
+    let not = ["Library/Application Support/com.example.app2/x", "Library/Preferences/com.example.app2.plist", "Library/Application Support/Example/x", "Library/Preferences/com.example.app.helper.plist", "Library/Group Containers/group.com.example.app/x"].map(|p| h.put(p, "x"));
+    let find = |id: &str| apps::list_in(&dir).into_iter().find(|a| a.bundle == id).unwrap_or_else(|| panic!("{id}"));
+    let a = find("com.example.app");
+    assert_eq!((a.kind, a.name.as_str()), (apps::Kind::App, "Example"));
+    assert_eq!(apps::leftovers(&a).len(), mine.len(), "{:?}", apps::leftovers(&a));
+    let c = Config::default();
+    assert!(apps::uninstall_in(&a, true, &Config { dry_run: true, ..Default::default() }, &dir).is_ok() && app.exists());
+    // not while it runs
+    let run = start(&app);
+    assert!(apps::uninstall_in(&a, true, &c, &dir).unwrap_err().contains("open") && app.exists());
+    drop(run);
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    // not when another app stands in its place, or when it is somewhere else
+    assert!(apps::uninstall_in(&apps::App { bundle: "com.example.old".into(), ..a.clone() }, true, &c, &dir).is_err());
+    assert!(apps::uninstall_in(&a, true, &c, &[PathBuf::from("/Applications")]).is_err() && app.exists());
+    // a second copy still needs the files
+    let copy = h.app("Applications/Copy.app", "com.example.app");
+    assert_eq!(apps::uninstall_in(&find("com.example.app"), true, &c, &dir).unwrap().removed, 1);
+    assert!(mine.iter().all(|p| p.exists()));
+    let left = find("com.example.app");
+    let rep = apps::uninstall_in(&left, true, &c, &dir).unwrap();
+    assert!(rep.errors.is_empty() && rep.removed == 1 + mine.len(), "{rep:?}");
+    assert!(!app.exists() && !copy.exists() && mine.iter().all(|p| !p.exists()) && not.iter().all(|p| p.exists()));
+    for b in quarantine::list() { assert_eq!(quarantine::restore(b.id).unwrap().kept, 0); }
+    assert!(app.join("Contents/MacOS/run").exists() && copy.exists() && mine.iter().all(|p| p.exists()));
+    // what an identifier must never reach
+    for id in ["", "example", "com.apple.mail", "../../Documents", "com.example/../.."] { assert!(apps::leftovers(&apps::App { bundle: id.into(), ..a.clone() }).is_empty(), "{id}"); }
+}
+
+#[test]
+fn apps_of_macos_are_not_offered() {
+    let _h = home();
+    let v = apps::list_in(&[PathBuf::from("/Applications"), PathBuf::from("/System/Applications")]);
+    assert!(!v.iter().any(|a| a.bundle == "com.apple.Safari" || a.path.starts_with("/System") && a.kind != apps::Kind::Admin), "{:?}", v.iter().map(|a| &a.path).collect::<Vec<_>>());
+}
+
+#[test]
+fn names_people_know() {
+    let h = home();
+    h.put("Library/Developer/CoreSimulator/Devices/AB-12/device.plist", r#"<plist version="1.0"><dict><key>name</key><string>iPhone 16 Pro</string><key>runtime</key><string>com.apple.CoreSimulator.SimRuntime.iOS-18-1</string></dict></plist>"#);
+    h.put("Library/Developer/CoreSimulator/Devices/device_set.plist", "x");
+    let f = scan_later(100);
+    let x = f.iter().find(|x| x.id == "simulators").unwrap();
+    assert_eq!(x.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["iPhone 16 Pro (iOS 18.1)"]);
+}
+
+#[test]
+fn startup_and_schedule() {
+    let h = home();
+    h.put("Library/LaunchAgents/com.example.agent.plist", r#"<plist version="1.0"><dict><key>Label</key><string>com.example.agent</string><key>ProgramArguments</key><array><string>/Applications/Example.app/Contents/MacOS/agent</string></array></dict></plist>"#);
+    h.put("Library/LaunchAgents/broken.plist", "not a list");
+    let v = startup::list();
+    assert!(v.len() == 1 && v[0].name == "Example" && v[0].enabled, "{v:?}");
+    assert_eq!(schedule::current(), schedule::Freq::Off);
+    for from in ["/Volumes/DocMac/DocMac.app/Contents/MacOS/docmac", "/private/var/folders/x/AppTranslocation/1/d/DocMac.app/Contents/MacOS/docmac"] { assert!(schedule::apply(schedule::Freq::Daily, Path::new(from)).is_err()); }
+    // what macOS gets to read
+    let p = h.h.join("t.plist");
+    schedule::plist_for(schedule::Freq::Weekly, Path::new("/Applications/A & B.app/x")).to_file_xml(&p).unwrap();
+    assert!(Command::new("plutil").arg("-lint").arg(&p).status().unwrap().success());
+}
+
+#[test]
+fn vet_reports_a_reason() {
+    let h = home();
+    let f = h.put("Downloads/x", "x");
+    let gate = Gate::new();
+    assert_eq!(gate.own_file(&f), Ok(()));
+    assert!(vet::never(Path::new("Library/Keychains")) && !vet::never(Path::new("Downloads/x")));
+    fs::remove_file(&f).unwrap();
+    assert!(gate.own_file(&f).is_err());
+}

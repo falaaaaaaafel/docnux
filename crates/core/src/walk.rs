@@ -37,6 +37,8 @@ pub fn usage(path: &Path) -> Usage {
 fn usage_md(path: &Path, md: &Metadata, dev: u64) -> Usage {
     if !md.is_dir() { return Usage::leaf(md); }
     let own = md.blocks() * 512;
+    #[cfg(target_os = "macos")]
+    if !crate::mac::access::may_enter(path) { return Usage { bytes: own, ..Usage::default() }; }
     let rd = match fs::read_dir(path) { Ok(r) => r, Err(_) => return Usage { bytes: own, ..Usage::default() } };
     let entries: Vec<_> = rd.flatten().collect();
     let mut u = entries
@@ -53,11 +55,14 @@ fn usage_md(path: &Path, md: &Metadata, dev: u64) -> Usage {
 }
 
 /// Visit every regular file below `root` (parallel). `skip_dir` prunes directories by name.
+/// On macOS an app or a library counts as one file, and nothing that is kept in the cloud is visited.
 pub fn for_each_file<F, S>(root: &Path, skip_dir: &S, f: &F)
 where
     F: Fn(&Path, &Metadata) + Sync,
     S: Fn(&str) -> bool + Sync,
 {
+    #[cfg(target_os = "macos")]
+    if !crate::mac::access::may_enter(root) || crate::mac::cloud::holds(root, &crate::mac::cloud::known()) { return; }
     if let Ok(md) = fs::symlink_metadata(root) { visit(root, &md, md.dev(), skip_dir, f); }
 }
 
@@ -75,6 +80,12 @@ where
         if m.is_dir() {
             if m.dev() != dev { return; }
             if skip_dir(&e.file_name().to_string_lossy()) { return; }
+        }
+        #[cfg(target_os = "macos")]
+        match crate::mac::step(&e.path(), &m) {
+            crate::mac::Step::Into => {}
+            crate::mac::Step::Whole => { f(&e.path(), &m); return; }
+            crate::mac::Step::Skip => return,
         }
         visit(&e.path(), &m, dev, skip_dir, f);
     });

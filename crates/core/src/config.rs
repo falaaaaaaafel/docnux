@@ -28,10 +28,12 @@ pub struct Config {
 }
 
 const LOOK: u32 = 2;
+/// DocMac always keeps what it removes for a while: there is no "off".
+pub const KEEP_DAYS: std::ops::RangeInclusive<u32> = if cfg!(target_os = "macos") { 1..=90 } else { 0..=90 };
 
 impl Default for Config {
     fn default() -> Self {
-        Config { dark: true, accent: 0, look: LOOK, reduce_motion: false, sound: true, schedule: 0, auto_clean: false, notify_gb: 2, dry_run: false, quarantine_days: 7, risk_auto: 0.25, dup_min_kb: 256,
+        Config { dark: true, accent: 0, look: LOOK, reduce_motion: false, sound: true, schedule: 0, auto_clean: false, notify_gb: 2, dry_run: false, quarantine_days: if cfg!(target_os = "macos") { 30 } else { 7 }, risk_auto: 0.25, dup_min_kb: 256,
                  artifact_days: 45, large_min_mb: 100, total_freed: 0, cleans: 0 }
     }
 }
@@ -44,6 +46,7 @@ impl Config {
         let mut c: Config = serde_json::from_str(s).ok()?;
         // 1.1 made orange the default and moved it to the front of the list, so a picked orange follows it
         if c.look < LOOK { if c.accent == 4 { c.accent = 0; } c.look = LOOK; }
+        c.quarantine_days = c.quarantine_days.max(*KEEP_DAYS.start());
         Some(c)
     }
     pub fn save(&self) {
