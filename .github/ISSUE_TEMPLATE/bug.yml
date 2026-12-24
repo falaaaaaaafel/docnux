@@ -18,7 +18,7 @@ body:
     attributes:
       label: Version
       description: The output of `docnux --version`
-      placeholder: docnux 1.0.1
+      placeholder: docnux 1.1.0
     validations: { required: true }
   - type: input
     id: system
