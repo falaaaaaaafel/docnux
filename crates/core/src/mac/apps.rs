@@ -189,6 +189,10 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     if mac::bundle_id(&a.path).unwrap_or_default() != a.bundle { return Err("the app changed since the list was made".into()); }
     if open(a, j.parts.iter().any(|p| p.by == By::Service)).ok_or("cannot tell which apps are open")? { return Err("Skipped because it is open. Quit it first".into()); }
     if j.reset { return Ok(()); }
+    // whoever puts another program in the place of this app later would have it started by the system
+    if let Some(s) = service::every(Path::new(service::DAEMONS)).iter().find(|s| s.uses(&a.path) && !j.parts.iter().any(|p| p.path == s.file)) {
+        return Err(format!("its background service {} has to go with it. Tick that too", s.label));
+    }
     // Homebrew removes everything the cask brought, and the question named one app
     if a.kind == Kind::Cask && casks.iter().filter(|(p, t)| **t == a.id && p.extension().is_some_and(|e| e == "app")).count() > 1 {
         return Err(format!("Homebrew would remove other apps with it. Remove them in Terminal: brew uninstall --cask {}", a.id));
@@ -219,10 +223,10 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
     }).collect();
     // agents in your own Library stop before their app moves, and start again when it stays
     let agents = |j: &Job| -> Vec<PathBuf> { j.parts.iter().filter(|p| p.path.starts_with(service::own())).map(|p| p.path.clone()).collect() };
-    let _stopped: Vec<Stopped> = some.iter().map(|i| agents(&jobs[*i])).filter(|v| !v.is_empty()).map(|v| Stopped::new(&v, paths::uid())).collect();
+    let mut stopped: Vec<(usize, Stopped)> = some.iter().map(|i| (*i, agents(&jobs[*i]))).filter(|(_, v)| !v.is_empty()).map(|(i, v)| (i, Stopped::new(&v, paths::uid()))).collect();
     let mut moved: HashMap<usize, Moved> = HashMap::new();
     if !need.is_empty() {
-        let all = if need.iter().any(|i| jobs[*i].parts.iter().any(|p| p.by == By::Installer || p.by == By::Shared)) || need.iter().any(|i| !jobs[*i].reset) { pkg::all() } else { vec![] };
+        let all = if need.iter().any(|i| jobs[*i].parts.iter().any(|p| p.by == By::Installer || p.by == By::Shared)) || need.iter().any(|i| !jobs[*i].reset) { pkg::all().unwrap_or_default() } else { Default::default() };
         let wants = need.iter().map(|i| {
             let j = &jobs[*i];
             Want { label: j.app.name.clone(), app: j.app.path.clone(), bundle: j.app.bundle.clone(), take: !j.reset && !brewed(j), paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
@@ -233,7 +237,8 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
         let r = match ask(&Request::Remove { uid: paths::uid(), wants }, &why) { Ok(Answer::Moved(v)) if v.len() == need.len() => Ok(v), Ok(_) => Err("no answer".to_string()), Err(e) => Err(e) };
         match r {
             Ok(v) => moved.extend(need.iter().copied().zip(v)),
-            Err(e) => moved.extend(need.iter().map(|i| (*i, Moved { note: e.clone(), ..Default::default() }))),
+            // it can have moved some of them before it ended
+            Err(e) => moved.extend(need.iter().map(|i| { let j = &jobs[*i]; (*i, if !j.reset && !brewed(j) && std::fs::symlink_metadata(&j.app.path).is_err() { Moved { ok: true, bytes: j.app.bytes, stayed: vec![e.clone()], ..Default::default() } } else { Moved { note: e.clone(), ..Default::default() } }) })),
         }
     }
     for i in some.iter().copied() {
@@ -244,6 +249,9 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
             if !brewed(j) { out[i] = Some(Done::no(j, app_management(&m.note))); continue; }
         }
         out[i] = Some(own_part(j, root, gate));
+    }
+    for (i, s) in &mut stopped {
+        for l in s.restart() { if let Some(d) = &mut out[*i] { d.note += &format!(". {l} starts again after you log in"); } }
     }
 }
 

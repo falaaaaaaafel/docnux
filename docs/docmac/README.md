@@ -12,7 +12,7 @@
 
 One scan shows what takes up space, rates every item by how likely you are to miss it, and picks only what is safe. Your own files go to a quarantine first, so you can put them back for 30 days.
 
-Free, open source, no account, no ads, no telemetry. It never asks for your administrator password.
+Free, open source, no account, no ads, no telemetry. It asks for an administrator only when you remove something that needs one, and then macOS asks, not DocMac.
 
 <img src="screens/smart.webp" alt="Smart Care: every finding in one list, and a receipt with the total">
 
@@ -75,7 +75,7 @@ The pictures use a made-up home folder.
 <td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept.</td>
 </tr>
 <tr>
-<td><img src="screens/apps.webp" alt="Uninstaller: apps by size, with the files one of them leaves behind"><br><b>Uninstaller</b><br>The app and the files it leaves in your Library, together to Quarantine.</td>
+<td><img src="screens/apps.webp" alt="Uninstaller: apps by size, with the files one of them leaves behind"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. [More below](#uninstalling).</td>
 <td><img src="screens/doctor.webp" alt="Mac Doctor: a score, and a list of checks"><br><b>Mac Doctor</b><br>Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing.</td>
 </tr>
 <tr>
@@ -84,9 +84,36 @@ The pictures use a made-up home folder.
 </tr>
 </table>
 
-There is also **Malware** (with ClamAV, if you install it), **Startup** (your launch agents), **Updates** (macOS and Homebrew, only listed) and **History**.
+**Picking many at once.** Tick rows one by one, or hold **Shift** and click to tick every row in between. **Select all** takes the whole list. The Uninstaller offers it only after you searched or filtered.
+
+There is also **Malware** (with ClamAV, if you install it), **Startup** (what apps run in the background, yours and system-wide), **Updates** (macOS and Homebrew, only listed) and **History**.
 
 Closing the window hides DocMac. It stays in the menu bar and in the Dock until you quit it with ⌘Q.
+
+## Uninstalling
+
+Pick one app or several. DocMac shows every file that belongs to them, and you can untick any of it:
+
+| Found through | Examples | Ticked |
+|---|---|---|
+| The identifier of the app, and of extensions inside it | Settings, caches, containers, shared containers | Yes |
+| The installer (`.pkg`) that brought it | Commands in `/usr/local/bin`, plug-ins, folders in `/Library` | Yes, unless another installer or Homebrew uses the file too |
+| Background services that start something from the app | Launch agents and daemons, helper tools | Yes |
+| Only the name | A folder called like the app | **No**, look first |
+
+Then one question lists all of them. Apps that are open are skipped, and DocMac tells you which. Everything goes to [Quarantine](#two-quarantines).
+
+- **Reset this app…** moves all data of an app away and keeps the app, so it starts like new.
+- **Leftovers** lists files of apps that are no longer on your Mac. DocMac never ticks these for you.
+- **Rarely used** shows apps you have not opened for six months, according to macOS.
+
+### When an administrator is needed
+
+Apps from the App Store or a `.pkg`, and files in `/Library`, belong to the system. For these, macOS shows its own question for a password, once for each cleanup. DocMac never sees the password, and nothing of DocMac keeps those rights afterwards.
+
+### Two quarantines
+
+What only an administrator may move goes to a second, locked Quarantine in `/Library/DocMac/Quarantine`. Its files cannot be opened or changed without that password. You find both on the **Quarantine** page. The locked one is never emptied by itself: after 30 days it is marked, and stays until you delete it.
 
 ## How it stays safe
 
@@ -98,7 +125,8 @@ The first rule: **when DocMac cannot tell, it leaves the file alone.**
 - **Nothing in the cloud.** iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing and similar folders are skipped wherever they are, because a file deleted there disappears from all your devices. That includes Desktop and Documents, if iCloud keeps them.
 - **Nothing that is in use, and nothing that changed.** Before each file goes, DocMac looks which apps run, which files are open, and whether anyone wrote to it since the scan.
 - **Whole or not at all.** Apps, photo libraries and other packages are never taken apart. If one file in a folder is locked, someone else's, or possibly a password, the whole folder stays.
-- **Only your home folder.** The one exception is an app you uninstall yourself. System folders are out of reach, because DocMac never has an administrator's rights.
+- **Only your home folder**, except when you uninstall. Then a list of allowed places applies, and system folders are not on it. macOS's own apps cannot be picked at all.
+- **The administrator part trusts nobody.** macOS runs it from a checked copy of DocMac that no other program can change. It looks at every path again, moves files instead of deleting them, and quits.
 - **Restoring never overwrites** a newer file. What cannot go back stays in Quarantine until you delete it yourself.
 
 > [!IMPORTANT]
@@ -106,8 +134,10 @@ The first rule: **when DocMac cannot tell, it leaves the file alone.**
 
 ## What it cannot do
 
-- **Apps that need an administrator** (for example from the App Store or a `.pkg`) are listed, but you have to move them to the Trash in Finder.
-- **Apps from Homebrew** are removed by Homebrew, so they cannot be restored from Quarantine. Their leftover files can.
+- **Apps from Homebrew** are removed by Homebrew, so they cannot be restored from Quarantine. Their leftover files can. If Homebrew needs your password, DocMac opens Terminal with the command, and you type it there.
+- **Drivers and system extensions** are not removed. Apps with one, such as a VPN or antivirus, often come with their own uninstaller. Use that first.
+- **macOS may say no** even to an administrator. Then turn on DocMac under **System Settings → Privacy & Security → App Management**.
+- **A service that you switched off** stays off after a restart, but its app can switch it on again.
 - **Google Drive and OneDrive can copy your Desktop or Documents** without leaving a mark that other apps can see. If you use that, a file you pick there yourself is also removed online. DocMac still puts it in Quarantine first.
 - **A sync program DocMac does not know** looks like any other folder. If yours is not skipped, please [report it](https://github.com/falaaaaaaafel/docnux/issues).
 - **Updates from Homebrew** are the ones Homebrew already knew about. DocMac does not run `brew update` for you.
@@ -164,6 +194,7 @@ Quit DocMac with ⌘Q and open it again. If DocMac is in the list twice, or came
 2. Restore what you still need from **Quarantine**.
 3. Quit DocMac and move it to the Trash.
 4. Settings and quarantined files are in `~/Library/Application Support/DocMac`. Delete that folder too, and `~/.local/bin/docmac` if you installed with the terminal.
+5. If you removed something that needed an administrator, also delete `/Library/DocMac` in Finder.
 </details>
 
 <details>

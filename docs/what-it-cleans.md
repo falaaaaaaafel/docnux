@@ -82,5 +82,5 @@ Every category Docnux knows, with the exact folders. A category appears only whe
 | Large & Old Files | Files over 100 MB (adjustable) in your home folder | Quarantine |
 | Duplicates | Files over 256 KB (adjustable) in Documents, Downloads, Pictures, Music, Videos and Desktop | Quarantine, one copy stays |
 | Media & Downloads | Old screenshots, installers, archives and downloads | Quarantine |
-| Space Lens | Any folder you open | Quarantine, for folders in your home |
+| Space Lens | Any folder you open | Quarantine, for files and folders in your home. Not for standard folders such as Documents. |
 | Uninstaller | Packages and Flatpak apps. Leftover folders are matched by exact name. | The package manager removes the app, leftovers go to Quarantine |

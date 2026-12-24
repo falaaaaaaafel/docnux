@@ -124,6 +124,36 @@ fn as_administrator() {
         let m = try_want(w);
         assert!(!m.ok && m.bytes == 0, "{m:?}");
     }
+    // a service that runs something from the app has to go with it, and the service of another app does not go at all
+    sudo(&["cp", &daemon, "/Library/LaunchDaemons/net.docmacother.tool.plist"]);
+    sudo(&["plutil", "-replace", "Label", "-string", "net.docmacother.tool", "/Library/LaunchDaemons/net.docmacother.tool.plist"]);
+    let other = "/Library/LaunchDaemons/net.docmacother.tool.plist";
+    let m = try_want(Want { paths: vec![other.into()], ..base.clone() });
+    assert!(!m.ok && m.stayed[0].contains("does not say") && there(other), "{m:?}");
+    let m = try_want(Want { paths: vec![tool.clone().into(), daemon.clone().into()], ..base.clone() });
+    assert!(m.ok && m.stayed.len() == 1 && m.stayed[0].contains("net.docmacother.tool needs it") && there(&tool) && !there(&daemon), "{m:?}");
+    let v = batches(Request::Restore { ids: vec![quarantine::list_in(Store::Locked)[0].id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && there(&daemon) && runs(HELPER), "{v:?}");
+    sudo(&["plutil", "-replace", "ProgramArguments", "-json", &format!(r#"["/bin/sh","-c","exec '{APP}/Contents/MacOS/run'"]"#), other]);
+    let m = try_want(Want { take: true, ..base.clone() });
+    assert!(!m.ok && m.note.contains("net.docmacother.tool has to go with it") && there(APP), "{m:?}");
+    let r = apps::remove_in(&[job.clone()], &Config::default(), &dirs, &ask).remove(0);
+    assert!(!r.ok && r.note.contains("net.docmacother.tool"), "{r:?}");
+    // a service that cannot go keeps the program it runs, and the app goes without it
+    let hold = fs::File::open(&daemon).unwrap();
+    sudo(&["plutil", "-replace", "AssociatedBundleIdentifiers", "-string", ID, other]);
+    let m = try_want(Want { take: true, paths: vec![daemon.clone().into(), other.into(), tool.clone().into()], ..base.clone() });
+    assert!(m.ok && m.stayed.len() == 2 && there(&daemon) && there(&tool) && runs(HELPER) && !there(other) && !there(APP), "{m:?}");
+    drop(hold);
+    let v = batches(Request::Restore { ids: vec![quarantine::list_in(Store::Locked)[0].id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && there(other) && there(APP), "{v:?}");
+    // but when that service runs the app itself, nothing goes
+    let hold = fs::File::open(other).unwrap();
+    let m = try_want(Want { take: true, paths: vec![daemon.clone().into(), other.into(), tool.clone().into()], ..base.clone() });
+    assert!(!m.ok && m.note.contains("in use") && there(&daemon) && there(&tool) && there(other) && there(APP) && runs(HELPER), "{m:?}");
+    drop(hold);
+    let _ = Command::new("sudo").args(["-n", "launchctl", "bootout", "system/net.docmacother.tool"]).output();
+    sudo(&["rm", other]);
     assert!(all.iter().all(|p| there(p)) && quarantine::list_in(Store::Locked).is_empty());
 
     // ---- not while it is open
@@ -145,12 +175,24 @@ fn as_administrator() {
     assert!(fs::read_dir(dir.join("items")).is_err() && fs::write(dir.join("journal.jsonl"), "x").is_err() && fs::write(dir.join("x"), "x").is_err());
     assert_eq!(quarantine::list().len(), 1);
 
-    // ---- and back
+    // ---- and back, also when someone tries to keep the batch for themselves
+    let list = fs::File::open(dir.join("journal.jsonl")).unwrap();
+    assert_eq!(unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&list), libc::LOCK_EX | libc::LOCK_NB) }, 0);
     let v = batches(Request::Restore { ids: vec![q[0].id] });
     assert!(v.len() == 1 && v[0].1.as_ref().is_ok_and(|r| r.kept == 0), "{v:?}");
     for p in &all { assert!(there(p), "{p} did not come back"); }
-    assert!(fs::metadata(&tool).unwrap().uid() == owner && quarantine::list_in(Store::Locked).is_empty());
+    assert!(fs::metadata(&tool).unwrap().uid() == owner && quarantine::list_in(Store::Locked).is_empty() && runs(HELPER));
     assert_eq!(fs::read_dir(Store::Locked.dir()).unwrap().count(), 0);
+
+    // ---- the service stays away while something else stands in the place of its app
+    assert!(apps::remove_in(&[job.clone()], &Config::default(), &dirs, &ask)[0].ok);
+    sudo(&["mkdir", "-p", &format!("{APP}/Contents/MacOS")]);
+    let id = quarantine::list_in(Store::Locked)[0].id;
+    let v = batches(Request::Restore { ids: vec![id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 2) && there(&tool) && !there(&daemon) && !runs(HELPER), "{v:?}");
+    sudo(&["rm", "-r", APP]);
+    let v = batches(Request::Restore { ids: vec![id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0 && r.done == 2) && all.iter().all(|p| there(p)) && runs(HELPER), "{v:?}");
 
     // ---- a taken place is not overwritten, and nothing is followed on the way back
     let vendor = "/Library/Application Support/DocMac Trial Vendor";

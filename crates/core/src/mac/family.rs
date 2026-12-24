@@ -33,6 +33,20 @@ pub fn below(x: &str, id: &str) -> bool { let (x, id) = (x.to_lowercase(), id.to
 /// `below`, for what belongs to an app. An identifier of two parts can be the name of a company, with other programs below it.
 fn part_of(x: &str, id: &str) -> bool { if id.matches('.').count() >= 2 { below(x, id) } else { x.eq_ignore_ascii_case(id) } }
 
+/// The first two parts are the same: com.example.app and com.example.helper. On sites that host the code of many people,
+/// the third has to be the same as well.
+pub fn same_maker(a: &str, b: &str) -> bool {
+    const HOSTS: &[&str] = &["com.github", "io.github", "com.gitlab", "io.gitlab", "org.gitlab", "net.sourceforge", "org.sourceforge", "com.googlecode", "com.electron", "org.electron", "com.wixtoolset", "com.google.code"];
+    let maker = |id: &str| -> Option<String> {
+        let c: Vec<String> = id.to_lowercase().split('.').map(String::from).collect();
+        let n = if HOSTS.contains(&c.get(..2)?.join(".").as_str()) { 3 } else { 2 };
+        (c.len() > n || c.len() == n && n == 2).then(|| c[..n].join(".")).filter(|m| usable(m) && m != "com.apple")
+    };
+    maker(a).is_some_and(|m| maker(b) == Some(m))
+}
+/// Does launchd start this for the app? It says so itself, in a file that only an administrator can change.
+pub fn starts_for(s: &Service, app: &Path, id: &str) -> bool { s.uses(app) || usable(id) && (part_of(&s.label, id) || s.of.iter().any(|i| i.eq_ignore_ascii_case(id))) }
+
 pub fn who(app: &Path) -> Who {
     let info = plist(&app.join("Contents/Info.plist")).unwrap_or_default();
     let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").trim().to_string();
@@ -44,7 +58,8 @@ pub fn who(app: &Path) -> Who {
     let mut inner: Vec<String> = bundles(&app.join("Contents"), 0).iter().filter_map(|b| bundle_id(b)).filter(|i| usable(&id) && part_of(i, &id) && !i.eq_ignore_ascii_case(&id)).collect();
     inner.sort();
     inner.dedup();
-    let helpers = info.get("SMPrivilegedExecutables").and_then(|v| v.as_dictionary()).map(|d| d.keys().cloned().collect()).unwrap_or_default();
+    // an app can write here what it likes, also the helper of another one
+    let helpers = info.get("SMPrivilegedExecutables").and_then(|v| v.as_dictionary()).map(|d| d.keys().filter(|h| service::valid(h) && same_maker(h, &id)).cloned().collect()).unwrap_or_default();
     Who { path: app.into(), id, inner, names, helpers }
 }
 
@@ -123,8 +138,8 @@ pub fn parts(me: &Who, rest: &[Who]) -> Vec<Part> {
     let mut v: Vec<(PathBuf, By)> = vec![];
 
     // what launchd starts for it
-    let mine = |s: &Service| s.program.as_ref().is_some_and(|p| p.starts_with(&me.path)) || (part_of(&s.label, &me.id) && !theirs(&s.label)) || s.of.iter().any(|i| i.eq_ignore_ascii_case(&me.id)) || me.helpers.contains(&s.label);
-    let also = |s: &Service| rest.iter().any(|o| s.program.as_ref().is_some_and(|p| p.starts_with(&o.path)) || o.helpers.contains(&s.label) || s.of.iter().any(|i| i.eq_ignore_ascii_case(&o.id)));
+    let mine = |s: &Service| starts_for(s, &me.path, if theirs(&s.label) { "" } else { &me.id }) || s.of.iter().any(|i| i.eq_ignore_ascii_case(&me.id)) || me.helpers.contains(&s.label);
+    let also = |s: &Service| rest.iter().any(|o| s.uses(&o.path) || o.helpers.contains(&s.label) || s.of.iter().any(|i| i.eq_ignore_ascii_case(&o.id)));
     for dir in [service::own(), service::AGENTS.into(), service::DAEMONS.into()] {
         for s in service::list(&dir).iter().filter(|s| mine(s)) {
             let by = if also(s) { By::Shared } else { By::Service };
@@ -159,7 +174,7 @@ pub fn parts(me: &Who, rest: &[Who]) -> Vec<Part> {
     }
 
     // what its installer wrote down
-    let all = pkg::all();
+    let all = pkg::all().unwrap_or_default();
     let mine = pkg::of(&me.path, &me.id, &all);
     let by = if pkg::also(&me.path, &mine) { By::Shared } else { By::Installer };
     v.extend(pkg::payload(&mine, &all).into_iter().map(|p| (p, by)));
@@ -258,6 +273,11 @@ mod tests {
         assert_eq!(id_of("Preferences", "com.example.app"), None);
         assert_eq!(id_of("Caches", "com.example.app.ShipIt").as_deref(), Some("com.example.app"));
         assert_eq!(id_of("HTTPStorages", "com.example.app.binarycookies").as_deref(), Some("com.example.app"));
+    }
+    #[test]
+    fn makers() {
+        assert!(same_maker("com.Example.app", "com.example.other.helper") && same_maker("com.example", "com.example.helper") && same_maker("com.github.me.app", "com.github.me.helper"));
+        for (a, b) in [("com.example.app", "com.other.app"), ("com.github.me.app", "com.github.you.app"), ("com.github.me", "com.github.me"), ("x", "x"), ("", ""), ("com.apple.a", "com.apple.b")] { assert!(!same_maker(a, b), "{a} {b}"); }
     }
     #[test]
     fn names_that_mean_something() {

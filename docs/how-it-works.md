@@ -96,7 +96,7 @@ Package and service names are checked against a strict pattern. Commands are sta
 
 ## The same on a Mac
 
-[DocMac](docmac/README.md) has no helper and stays in your home folder. Its data is in `~/Library/Application Support/DocMac`. Every file passes these checks right before it moves, in `crates/core/src/mac/vet.rs`:
+[DocMac](docmac/README.md) stays in your home folder, except when you uninstall an app. Its data is in `~/Library/Application Support/DocMac`. Every file passes these checks right before it moves, in `crates/core/src/mac/vet.rs`:
 
 1. The path is absolute, plain, inside your home folder, and does not lead through a link.
 2. It is not on the list of things that are never touched, whether written in upper or lower case.
@@ -107,6 +107,27 @@ Package and service names are checked against a strict pattern. Commands are sta
 7. Nobody changed it since the scan, unless it is a cache on the fixed list.
 
 If a check cannot be made, the answer is no. Files only ever move by a rename on the same disk that fails if the target exists, so nothing is copied or overwritten.
+
+### As administrator
+
+Uninstalling some apps, the locked Quarantine and services of the whole Mac need more rights. Nothing of DocMac is installed for that. Instead:
+
+```mermaid
+sequenceDiagram
+    participant App as DocMac (you)
+    participant macOS
+    participant Root as Copy of DocMac (administrator)
+    App->>macOS: one request, as a list of paths
+    macOS->>macOS: asks for a password
+    macOS->>Root: copies DocMac where only root can write,<br/>and compares its signature with the running one
+    Root->>Root: checks every path again
+    Root->>App: what moved, what stayed and why
+    macOS->>Root: deletes the copy
+```
+
+There are four requests: remove, restore, delete for good, and switch a service. The root side (`crates/core/src/mac/admin.rs`) does not believe the app. It works out for itself which files a package installed, refuses places that are not on [its list](docmac/what-it-cleans.md#where-the-administrator-part-may-go), never follows a link, and stops services before it moves them. If an app cannot be moved, its services start again.
+
+The locked Quarantine is `/Library/DocMac/Quarantine`. You can see what is in it, and only an administrator can open or change it.
 
 ## Linux Doctor checks
 
@@ -121,4 +142,4 @@ Disk space, `/boot`, inodes, read-only root, memory, swap, temperature, zombie p
 | [`crates/app`](../crates/app) | Window, tray icon, command line | `ui/app.slint`, `ui/pages.slint`, `src/lib.rs`, `src/cli.rs` |
 | [`crates/docmac`](../crates/docmac) | DocMac, the same app for macOS | `crates/core/src/mac`, `crates/app/src/mac.rs` |
 
-Tests are in `crates/core/tests`. `safety.rs` covers everything that must never be deleted, `mac_safety.rs` does so for DocMac. Interface colours are checked by `crates/app/tests/contrast.py`.
+Tests are in `crates/core/tests`. `safety.rs` covers everything that must never be deleted, `mac_safety.rs` does so for DocMac, and `mac_admin.rs` installs a real package and removes it as administrator, only on the Macs of GitHub. Interface colours are checked by `crates/app/tests/contrast.py`.

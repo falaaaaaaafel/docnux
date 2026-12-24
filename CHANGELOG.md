@@ -8,8 +8,18 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - Only a short, fixed list of caches is deleted at once. Everything else goes to Quarantine and can be restored for 30 days.
 - iPhone backups and Messages attachments are shown with their size, and never touched
 - Files in iCloud Drive, Dropbox, Google Drive and OneDrive are left alone
-- It never asks for an administrator password, and asks for Full Disk Access only when you want to look into a folder that needs it
+- The Uninstaller finds what an app left in your Library, in `/Library`, and what its `.pkg` installed. It shows why each file is listed, can reset an app, and lists files of apps that are gone.
+- macOS asks for an administrator only when you remove something that needs one. Those files go to a locked Quarantine.
+- It asks for Full Disk Access only when you want to look into a folder that needs it
 - An icon in the menu bar, a `docmac` command, and a scheduled scan that deletes nothing
+
+## Unreleased
+
+- Pick many at once: tick rows on every page, with **Shift** for all rows in between
+- The Uninstaller removes several apps with one question and one password. Apps that are open are skipped and listed.
+- Space Lens can move whole folders to Quarantine, except standard folders, synced folders and folders in use
+- Fixed: restoring a batch while its cleanup was still running could lose the files that came in last
+- Fixed: the Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
 
 ## 1.1.0
 

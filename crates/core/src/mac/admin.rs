@@ -5,7 +5,7 @@
 //! is what that copy does. It believes nothing that it is told: it looks at every place and every file again by itself.
 use super::live::Live;
 use super::service::{self, Stopped};
-use super::{bundle_id, pkg, sys, vet};
+use super::{bundle_id, family, pkg, sys, vet};
 use crate::quarantine::{self, Restored, Store};
 use crate::{paths, walk};
 use serde::{Deserialize, Serialize};
@@ -56,7 +56,7 @@ const COMMON: &[&str] = &["bin", "sbin", "lib", "lib64", "libexec", "include", "
     "ppds", "contents", "resources", "cups", "profiles", "diagnosticreports", "crashreporter"];
 /// Names in /Library that macOS or many apps use.
 const SHARED: &[&str] = &["apple", "docmac", "crashreporter", "diagnosticreports", "tokend", "script editor", "systempreferences", "colorsync", "iphoneos", "networkextension", "applepcs", "btserver", "ilifemediabrowser",
-    "macos", "objective-c", "screentimeagent", "xsan", "loginwindow.plist", "alf", "systemconfiguration", "audio", "opendirectory", "directoryservice", "fsck_hfs.log", "wifi", "colorsync profiles", "homebrew", "caps", "itunes", "ibooks", "garageband", "logic"];
+    "macos", "objective-c", "screentimeagent", "xsan", "loginwindow.plist", "alf", "systemconfiguration", "audio", "opendirectory", "directoryservice", "fsck_hfs.log", "wifi", "colorsync profiles", "homebrew", "caps", "itunes", "ibooks", "garageband", "logic", "logging", "org.cups.printers.plist"];
 
 /// May this place be emptied by an administrator? `installed` for what a package put there. Nothing here looks at the disk.
 pub fn place(p: &Path, installed: bool) -> bool {
@@ -155,11 +155,11 @@ fn run(json: &str) -> Result<Answer, String> {
     Ok(match req {
         Request::Remove { uid, wants } => {
             store()?;
-            let all = if wants.iter().any(|w| !w.pkgs.is_empty()) { pkg::all() } else { vec![] };
+            let all = if wants.iter().any(|w| !w.pkgs.is_empty()) { pkg::all().unwrap_or_default() } else { Default::default() };
             let live = Live::new();
             Answer::Moved(wants.iter().map(|w| remove(w, uid, &all, &live)).collect())
         }
-        Request::Restore { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, quarantine::restore_in(Store::Locked, id))).collect()) }
+        Request::Restore { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, restore(id))).collect()) }
         Request::Purge { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, purge(id))).collect()) }
         Request::Service { label, on } => {
             if !service::valid(&label) || !service::list(Path::new(service::DAEMONS)).iter().any(|s| s.label == label) { return Err("not a service that DocMac may switch".into()); }
@@ -169,9 +169,18 @@ fn run(json: &str) -> Result<Answer, String> {
     })
 }
 
+/// Services that come back run again, as they did before.
+fn restore(id: i64) -> Result<Restored, String> {
+    let files: Vec<PathBuf> = quarantine::list_in(Store::Locked).into_iter().filter(|b| b.id == id).flat_map(|b| b.entries).map(|e| e.orig).filter(|p| p.starts_with(service::DAEMONS) && !p.exists()).collect();
+    let r = quarantine::restore_in(Store::Locked, id)?;
+    let off = service::disabled("system");
+    for f in files { if service::read(&f).is_some_and(|s| !off.contains(&s.label)) { service::start(&f, 0); } }
+    Ok(r)
+}
+
 fn purge(id: i64) -> Result<Restored, String> {
     if !quarantine::purge_in(Store::Locked, id) { return Err("a cleanup is still using this batch".into()); }
-    if quarantine::list_in(Store::Locked).iter().any(|b| b.id == id) { Err("could not be deleted completely".into()) } else { Ok(Restored::default()) }
+    if std::fs::symlink_metadata(Store::Locked.batch(id)).is_ok() { Err("could not be deleted completely".into()) } else { Ok(Restored::default()) }
 }
 
 /// The locked Quarantine, and every folder above it, can only be changed by an administrator. Otherwise someone could
@@ -217,26 +226,64 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
     // only what the receipts say now, whatever the request says
     let mine: Vec<&pkg::Pkg> = pkg::of(&w.app, &w.bundle, all).into_iter().filter(|p| w.pkgs.contains(&p.id)).collect();
     let installed = pkg::payload(&mine, all);
-    let ok = |p: &PathBuf| place(p, false) || installed.contains(p);
-    let mut m = Moved { stayed: w.paths.iter().filter(|p| !ok(p)).map(|p| format!("{}: protected", p.display())).collect(), ..Default::default() };
-    let go: Vec<&PathBuf> = w.paths.iter().filter(|p| ok(p)).collect();
-    let files: Vec<PathBuf> = go.iter().filter(|p| p.starts_with(service::DAEMONS) || p.starts_with(service::AGENTS)).map(|p| p.to_path_buf()).collect();
-    let _stopped = Stopped::new(&files, uid);
+    let daemon = |p: &Path| p.starts_with(service::DAEMONS);
+    let services: Vec<service::Service> = w.paths.iter().filter(|p| daemon(p) || p.starts_with(service::AGENTS)).filter_map(|p| service::read(p)).collect();
+    let own = |s: &service::Service| family::starts_for(s, &w.app, &w.bundle) || family::same_maker(&s.label, &w.bundle);
+    let mut m = Moved::default();
+    let mut go: Vec<PathBuf> = vec![];
+    for p in &w.paths {
+        let known = installed.contains(p);
+        // what runs as administrator has to say itself that it is of this app
+        let fits = known || if p.starts_with(service::HELPERS) { p.file_name().is_some_and(|n| family::same_maker(&n.to_string_lossy(), &w.bundle)) || services.iter().any(|s| own(s) && s.uses(p)) }
+            else if daemon(p) || p.starts_with(service::AGENTS) { services.iter().any(|s| s.file == *p && own(s)) } else { true };
+        if !known && !place(p, false) { m.stayed.push(format!("{}: protected", p.display())); }
+        else if !fits { m.stayed.push(format!("{}: does not say that it belongs to this app", p.display())); }
+        else { go.push(p.clone()); }
+    }
+    // A service of the whole Mac must never outlive the program it runs: whoever puts a file in that place later would
+    // have it started by the system. So the service goes first, and without it the program stays.
+    let every = service::every(Path::new(service::DAEMONS));
+    let runs = |p: &Path, go: &[PathBuf]| every.iter().filter(|s| s.file != p && s.uses(p)).find(|s| !go.contains(&s.file)).map(|s| s.label.clone());
+    if w.take { if let Some(l) = runs(&w.app, &go) { return no(&format!("its background service {l} has to go with it. Tick that too")); } }
+    let held: Vec<(PathBuf, String)> = go.iter().filter_map(|p| Some((p.clone(), runs(p, &go)?))).collect();
+    for (p, l) in held { m.stayed.push(format!("{}: the background service {l} needs it", p.display())); go.retain(|x| *x != p); }
+
+    let files: Vec<PathBuf> = go.iter().filter(|p| daemon(p) || p.starts_with(service::AGENTS)).cloned().collect();
+    let mut stopped = Stopped::new(&files, uid);
     let mut b = quarantine::new_batch_in(Store::Locked, &w.label);
-    let mut take = |p: &Path| -> Result<u64, String> {
+    let take = |b: &mut quarantine::Batch, p: &Path| -> Result<u64, String> {
         vet(p, live)?;
         let n = walk::usage(p).bytes;
-        quarantine::stash(&mut b, p, n).map(|_| n)
+        quarantine::stash(b, p, n).map(|_| n)
     };
-    if w.take {
-        match take(&w.app) { Ok(n) => m.bytes += n, Err(e) => { quarantine::commit(&b); return no(&e); } }
+    let mut fail = None;
+    let (first, rest): (Vec<PathBuf>, Vec<PathBuf>) = go.into_iter().partition(|p| daemon(p));
+    // without its service a program can go, so one that stays keeps what it runs
+    let mut kept: Vec<&service::Service> = vec![];
+    for p in &first {
+        match take(&mut b, p) {
+            Ok(n) => m.bytes += n,
+            Err(e) => { kept.extend(every.iter().filter(|s| s.file == *p)); if w.take && kept.iter().any(|s| s.uses(&w.app)) { fail = Some(e); break; } m.stayed.push(format!("{}: {e}", p.display())); }
+        }
     }
-    for p in go { match take(p) { Ok(n) => m.bytes += n, Err(e) => m.stayed.push(format!("{}: {e}", p.display())) } }
-    // macOS should no longer think that it is installed. This is not worth a word when it fails
-    if w.take && m.stayed.is_empty() {
-        for p in &mine { for e in ["plist", "bom"] { let f = Path::new(pkg::RECEIPTS).join(format!("{}.{e}", p.id)); if f.is_file() && direct(&f).is_ok() { let _ = quarantine::stash(&mut b, &f, 0); } } }
+    if w.take && fail.is_none() { match take(&mut b, &w.app) { Ok(n) => m.bytes += n, Err(e) => fail = Some(e) } }
+    if let Some(e) = fail {
+        // all as it was: the services back in their places, and running
+        for p in &first { let _ = quarantine::unstash(&mut b, p); }
+        quarantine::commit(&b);
+        let off = stopped.restart();
+        return no(&if off.is_empty() { e } else { format!("{e}. {} starts again after a restart", off.join(", ")) });
+    }
+    for p in &rest {
+        if let Some(s) = kept.iter().find(|s| s.uses(p)) { m.stayed.push(format!("{}: the background service {} needs it", p.display(), s.label)); continue; }
+        match take(&mut b, p) { Ok(n) => m.bytes += n, Err(e) => m.stayed.push(format!("{}: {e}", p.display())) }
+    }
+    // macOS should no longer think that it is installed, once nothing of it is. This is not worth a word when it fails
+    if w.take {
+        for p in mine.iter().filter(|p| pkg::done(p)) { for e in ["plist", "bom"] { let f = Path::new(pkg::RECEIPTS).join(format!("{}.{e}", p.id)); if f.is_file() && direct(&f).is_ok() { let _ = quarantine::stash(&mut b, &f, 0); } } }
     }
     quarantine::commit(&b);
+    m.stayed.extend(stopped.restart().into_iter().map(|l| format!("{l}: starts again after a restart")));
     m.ok = w.take || b.entries.iter().any(|e| go_any(&w.paths, &e.orig)) || w.paths.is_empty();
     if !m.ok { m.note = m.stayed.first().cloned().unwrap_or_default(); }
     m

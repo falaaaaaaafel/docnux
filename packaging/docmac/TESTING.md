@@ -16,8 +16,12 @@ packaging/docmac/demo.sh
 - [ ] **Smart Care → Start scan** finds things. iPhone backups and Messages have an eye and no checkbox.
 - [ ] **Select all**, then **Clean**. No error appears.
 - [ ] **Quarantine** has the cleanup. Restore it, then scan again: the restored files are back in the list.
-- [ ] **Uninstaller**: pick **Paint Demo** (only that one), see its three leftovers, and uninstall it
-- [ ] Clean something in **Media & Downloads**, **Duplicates** and **Large & Old Files**
+- [ ] **Uninstaller**: search for “Demo” and look at **Radio Demo**. Its folder “Radio Demo” is listed, but not ticked.
+- [ ] Press **Select all** and uninstall the four apps with one question. The result lists all four.
+- [ ] Restore them in **Quarantine**, then **Reset** only Paint Demo. The app is still there, its data is in Quarantine.
+- [ ] **Uninstaller → Leftovers** shows “demogone” files, and nothing is ticked. Other leftovers there are real ones: leave them.
+- [ ] Clean something in **Media & Downloads**, **Duplicates** and **Large & Old Files**. Click one row, then **Shift**-click another: all rows in between are ticked.
+- [ ] **Space Lens → Select…**: move the folder Projects to Quarantine. Documents is refused.
 - [ ] Close the window. DocMac stays in the menu bar. **Open DocMac** there brings it back, and so does the Dock.
 - [ ] ⌘Q quits it
 
@@ -40,7 +44,20 @@ packaging/docmac/demo.sh remove
 - [ ] **Clean** with Dry run on. It says what it would free, and nothing is gone.
 - [ ] Look at every page once. Text fits, nothing is empty that should not be.
 
-## 3. After an update
+## 3. As administrator
+
+Choose an app you can install again: one from a `.pkg`, and one from the App Store.
+
+- [ ] **Uninstaller**: tick both. DocMac says that macOS will ask for a password. Read the list of files: is there anything that is not of these apps?
+- [ ] Uninstall. macOS asks once, and names DocMac's reason. Press **Cancel** first: nothing is gone.
+- [ ] Do it again with the password. Both apps are gone from Applications.
+- [ ] **Quarantine** shows a locked cleanup. Restore it: macOS asks again, and both apps open as before.
+- [ ] Uninstall them again, and delete the locked cleanup for good
+- [ ] **Startup**: switch a system-wide service off and on again
+
+If macOS refuses to move an app, note what DocMac says about **App Management**.
+
+## 4. After an update
 
 Only this shows whether macOS keeps the permission. Both builds must be signed with the certificate, not ad hoc.
 

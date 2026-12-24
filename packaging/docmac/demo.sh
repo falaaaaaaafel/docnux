@@ -3,7 +3,7 @@
 #   demo.sh          make “~/DocMac demo” and open DocMac on it
 #   demo.sh check    after cleaning: is everything that must stay still there?
 #   demo.sh remove   delete “~/DocMac demo”
-# The Uninstaller still lists your real apps. Uninstall only “Paint Demo” there, and leave the scheduled scan off.
+# The Uninstaller still lists your real apps. Search for “Demo” there and remove only what you find. Leave the scheduled scan off.
 set -eu
 D="${DOCMAC_DEMO:-$HOME/DocMac demo}"
 APP="${DOCMAC_APP:-/Applications/DocMac.app}"
@@ -17,7 +17,7 @@ case "${1:-}" in
   remove)
     [ -f "$D/.docmac-demo" ] || { echo "$D is not a demo folder"; exit 1; }
     # a real app that was uninstalled during the demo waits in the demo's Quarantine
-    if grep -qs '"orig":"/Applications/' "$D/Library/Application Support/DocMac/quarantine"/*/journal.jsonl; then
+    if grep -hs '"orig":"/' "$D/Library/Application Support/DocMac/quarantine"/*/journal.jsonl | grep -qvF "\"orig\":\"$D/"; then
       echo "You uninstalled a real app during the demo, and it is in the demo's Quarantine. Restore it in DocMac first."; exit 1
     fi
     pkill -x docmac || true
@@ -82,9 +82,20 @@ put 85 220 Downloads/Slides.zip
 for t in 09.14.02 09.20.41 16.03.55; do put 3 120 "Desktop/Screenshot 2026-03-02 at $t.png"; done
 put 48 300 Documents/Report\ 2025.pdf; cp -p Documents/Report\ 2025.pdf Downloads/Report\ 2025\ copy.pdf
 put 96 310 Pictures/Album.zip; cp -p Pictures/Album.zip Documents/Album.zip
-# an app to uninstall
-plist "Applications/Paint Demo.app/Contents/Info.plist" CFBundleIdentifier com.example.paintdemo CFBundleShortVersionString 3.2 CFBundleExecutable paint CFBundlePackageType APPL
-put 210 30 "Applications/Paint Demo.app/Contents/MacOS/paint"
+# apps to uninstall
+app() { plist "Applications/$1.app/Contents/Info.plist" CFBundleIdentifier "$2" CFBundleShortVersionString 3.2 CFBundleExecutable run CFBundlePackageType APPL; put "$3" 30 "Applications/$1.app/Contents/MacOS/run"; }
+app "Paint Demo" com.example.paintdemo 210
+app "Radio Demo" com.example.radiodemo 95
+app "Chess Demo" com.example.chessdemo 130
+app "Notes Demo" com.example.notesdemo 60
+put 30 9 "$S/com.example.radiodemo/stations.bin"
+put 55 9 "$C/com.example.chessdemo/games.bin"
+put 25 9 "$S/com.example.notesdemo/notes.bin"
+put 12 60 "$S/Radio Demo/recordings.bin"
+# files of apps that are gone
+put 340 200 "$S/org.demogone.videocutter/projects.bin"
+put 80 210 "$C/org.demogone.videocutter/preview.bin"
+put 45 400 "$S/net.demogone.scanner/pages.bin"
 put 75 8 "$S/com.example.paintdemo/brushes.bin"
 put 40 8 "$C/com.example.paintdemo/preview.bin"
 plist "$L/LaunchAgents/com.example.helper.plist" Label com.example.helper

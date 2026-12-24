@@ -27,7 +27,7 @@ impl Store {
     pub fn dir(self) -> PathBuf {
         match self { Store::Own => paths::app_data().join("quarantine"), Store::Locked => PathBuf::from("/Library/DocMac/Quarantine") }
     }
-    fn batch(self, id: i64) -> PathBuf { self.dir().join(id.to_string()) }
+    pub fn batch(self, id: i64) -> PathBuf { self.dir().join(id.to_string()) }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -63,7 +63,9 @@ fn exists(p: &Path) -> bool { std::fs::symlink_metadata(p).is_ok() }
 /// them runs in a terminal. Fails while someone else has it. The system lets go of it when the program ends.
 fn hold(d: &Path) -> Result<Option<Arc<std::fs::File>>, String> {
     use std::os::fd::AsRawFd;
-    let Ok(f) = std::fs::File::open(d.join("journal.jsonl")) else { return Ok(None) };
+    // everyone can open the journal of a locked batch, and could keep it that way. Its `items` are the administrator's
+    let what = if d.starts_with(Store::Locked.dir()) { "items" } else { "journal.jsonl" };
+    let Ok(f) = std::fs::File::open(d.join(what)) else { return Ok(None) };
     if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock { return Err("a cleanup is still using this batch".into()); }
     Ok(Some(Arc::new(f)))
 }
@@ -132,6 +134,15 @@ pub fn stash(b: &mut Batch, path: &Path, bytes: u64) -> Result<(), String> {
     }
 }
 
+/// Put one thing back at once, when the rest of its batch cannot go. It stays in the batch if that fails.
+#[cfg(target_os = "macos")]
+pub fn unstash(b: &mut Batch, path: &Path) -> Result<(), String> {
+    let Some(i) = b.entries.iter().position(|e| e.orig == path) else { return Ok(()) };
+    put_back(&b.dir().join(&b.entries[i].stored), path).map_err(|e| e.to_string())?;
+    b.entries.remove(i);
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 use crate::mac::sys::rename_new as rename;
 #[cfg(not(target_os = "macos"))]
@@ -189,10 +200,15 @@ pub fn restore_in(store: Store, id: i64) -> Result<Restored, String> {
     let mut b = load(store, &d).ok_or("this quarantine batch cannot be read")?;
     let mut r = Restored::default();
     let mut left = vec![];
-    for e in std::mem::take(&mut b.entries) {
+    let mut all = std::mem::take(&mut b.entries);
+    // A service of the whole Mac comes last, and only when all it may run is back. Otherwise the system would start
+    // whatever stands in the place of its program now
+    let service = |e: &Entry| store == Store::Locked && e.orig.starts_with("/Library/LaunchDaemons");
+    all.sort_by_key(service);
+    for e in all {
         let src = d.join(&e.stored);
         if !exists(&src) { continue; }
-        if put_back(&src, &e.orig).is_ok() { r.done += 1; } else { r.kept += 1; left.push(e); }
+        if !(service(&e) && left.iter().any(|l| !service(l))) && put_back(&src, &e.orig).is_ok() { r.done += 1; } else { r.kept += 1; left.push(e); }
     }
     if left.is_empty() && tidy(&d) { return Ok(r); }
     // what could not go back must not expire: it may be the only copy
@@ -207,7 +223,7 @@ fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
     if let Some(p) = orig.parent() {
         // an administrator makes no folders behind a link that someone else may have put there
         #[cfg(target_os = "macos")]
-        if paths::uid() == 0 && !p.ancestors().find(|a| exists(a)).is_some_and(|a| std::fs::canonicalize(a).is_ok_and(|c| c == a)) { return Err(io::ErrorKind::InvalidInput.into()); }
+        if paths::uid() == 0 { crate::mac::sys::make_dirs(p)?; }
         std::fs::create_dir_all(p)?;
     }
     match rename(src, orig) {

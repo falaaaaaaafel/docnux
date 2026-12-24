@@ -13,6 +13,8 @@ pub fn own() -> PathBuf { home().join("Library/LaunchAgents") }
 #[derive(Clone, Debug)]
 pub struct Service {
     pub file: PathBuf, pub label: String, pub program: Option<PathBuf>,
+    /// Everything it says about what to run, in lower case.
+    runs: Vec<String>,
     /// Identifiers of the apps that it says it belongs to.
     pub of: Vec<String>,
     /// Switched off inside its own file.
@@ -22,21 +24,33 @@ pub struct Service {
 pub fn read(file: &Path) -> Option<Service> {
     let d = plist(file)?;
     let label = d.get("Label")?.as_string()?.to_string();
-    let first = d.get("ProgramArguments").and_then(|a| a.as_array()).and_then(|a| a.first()).and_then(|a| a.as_string());
-    let program = d.get("Program").and_then(|x| x.as_string()).or(first).map(PathBuf::from);
+    let args: Vec<&str> = d.get("ProgramArguments").and_then(|a| a.as_array()).into_iter().flatten().filter_map(|a| a.as_string()).collect();
+    let program = d.get("Program").and_then(|x| x.as_string());
+    let env = d.get("EnvironmentVariables").and_then(|x| x.as_dictionary()).into_iter().flat_map(|e| e.values()).filter_map(|x| x.as_string());
+    let runs = program.into_iter().chain(args.iter().copied()).chain(env).map(str::to_lowercase).collect();
+    let program = program.or(args.first().copied()).map(PathBuf::from);
     let of = match d.get("AssociatedBundleIdentifiers") {
         Some(plist::Value::String(s)) => vec![s.clone()],
         Some(plist::Value::Array(a)) => a.iter().filter_map(|x| x.as_string().map(String::from)).collect(),
         _ => vec![],
     };
-    Some(Service { file: file.into(), label, program, of, off: d.get("Disabled").and_then(|x| x.as_boolean()) == Some(true) })
+    Some(Service { file: file.into(), label, program, runs, of, off: d.get("Disabled").and_then(|x| x.as_boolean()) == Some(true) })
 }
 
-/// Everything in `dir` that is not Apple's.
-pub fn list(dir: &Path) -> Vec<Service> {
-    std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "plist"))
-        .filter_map(|p| read(&p)).filter(|s| !s.label.starts_with("com.apple.")).collect()
+impl Service {
+    /// Does it run `p` or something in it, also as `sh -c "…"`? The disk takes upper and lower case for the same.
+    pub fn uses(&self, p: &Path) -> bool {
+        let p = p.to_string_lossy().trim_end_matches('/').to_lowercase();
+        !p.is_empty() && self.runs.iter().any(|r| r.match_indices(&p).any(|(i, _)| !r[i + p.len()..].starts_with(|c: char| c.is_alphanumeric() || "._-".contains(c))))
+    }
 }
+
+/// Everything in `dir`.
+pub fn every(dir: &Path) -> Vec<Service> {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "plist")).filter_map(|p| read(&p)).collect()
+}
+/// Everything in `dir` that is not Apple's.
+pub fn list(dir: &Path) -> Vec<Service> { every(dir).into_iter().filter(|s| !s.label.starts_with("com.apple.")).collect() }
 
 /// A name that launchd takes, and that cannot be mistaken for a path or an option.
 pub fn valid(label: &str) -> bool { !label.is_empty() && label.len() < 250 && !label.starts_with(['-', '.']) && !label.contains(['/', '\n', '\0']) }
@@ -49,23 +63,41 @@ pub fn launchctl(args: &[&str]) -> Result<(), String> {
     if o.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("launchctl failed").to_string()) }
 }
 
-/// Services that were stopped so that their files can move. Whatever is still in its place when this ends starts again.
-pub struct Stopped(Vec<(String, PathBuf)>);
+fn loaded(domain: &str, label: &str) -> bool { launchctl(&["print", &format!("{domain}/{label}")]).is_ok() }
+
+/// Load a service that is in its place, unless it is loaded. launchd may still be busy with ending it.
+pub fn start(file: &Path, uid: u32) -> bool {
+    let Some(s) = read(file).filter(|s| valid(&s.label)) else { return false };
+    let d = domain(file, uid);
+    for i in 0..5 {
+        if i > 0 { std::thread::sleep(Duration::from_millis(900)); }
+        if loaded(&d, &s.label) || launchctl(&["bootstrap", &d, &file.to_string_lossy()]).is_ok() { return true; }
+    }
+    false
+}
+
+/// Services that were stopped so that their files can move. Whatever is still in its place at the end starts again.
+pub struct Stopped { uid: u32, files: Vec<(String, PathBuf)> }
 impl Stopped {
     pub fn new(files: &[PathBuf], uid: u32) -> Stopped {
-        let v: Vec<(String, PathBuf)> = files.iter().filter_map(|f| {
+        let files: Vec<(String, PathBuf)> = files.iter().filter_map(|f| {
             let s = read(f).filter(|s| valid(&s.label) && !s.label.starts_with("com.apple."))?;
             let d = domain(f, uid);
-            // fails when it does not run, and then there is nothing to start again either
-            launchctl(&["bootout", &format!("{d}/{}", s.label)]).ok().map(|_| (d, f.clone()))
+            if !loaded(&d, &s.label) { return None; }
+            // launchd can answer that it is still busy, so look at what comes of it and not at the answer
+            let _ = launchctl(&["bootout", &format!("{d}/{}", s.label)]);
+            for _ in 0..20 { if !loaded(&d, &s.label) { break; } std::thread::sleep(Duration::from_millis(400)); }
+            Some((s.label, f.clone()))
         }).collect();
-        if !v.is_empty() { std::thread::sleep(Duration::from_millis(1200)); }
-        Stopped(v)
+        if !files.is_empty() { std::thread::sleep(Duration::from_millis(1200)); }
+        Stopped { uid, files }
+    }
+    /// The names of those that did not start again.
+    pub fn restart(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.files).into_iter().filter(|(_, f)| f.exists() && !start(f, self.uid)).map(|(l, _)| l).collect()
     }
 }
-impl Drop for Stopped {
-    fn drop(&mut self) { for (d, f) in &self.0 { if f.exists() { let _ = launchctl(&["bootstrap", d, &f.to_string_lossy()]); } } }
-}
+impl Drop for Stopped { fn drop(&mut self) { self.restart(); } }
 
 /// `launchctl print-disabled`: lines like `"com.example.agent" => disabled` (`=> true` before macOS 13).
 pub fn parse_disabled(s: &str) -> Vec<String> {
@@ -84,6 +116,14 @@ mod tests {
     fn disabled_services() {
         let s = "\tdisabled services = {\n\t\t\"com.example.a\" => disabled\n\t\t\"com.example.b\" => enabled\n\t\t\"com.example.c\" => true\n\t}\n\tlogin item associations = {\n\t}\n";
         assert_eq!(parse_disabled(s), ["com.example.a", "com.example.c"]);
+    }
+    #[test]
+    fn what_a_service_runs() {
+        let s = |runs: &[&str]| Service { file: PathBuf::new(), label: String::new(), program: None, runs: runs.iter().map(|r| r.to_lowercase()).collect(), of: vec![], off: false };
+        let app = Path::new("/Applications/Ex.app");
+        for r in ["/Applications/Ex.app/Contents/MacOS/d", "/applications/ex.app/x", "exec '/Applications/Ex.app' -d", "PATH=/bin:/Applications/Ex.app", "/System/Volumes/Data/Applications/Ex.app/x"] { assert!(s(&["/bin/sh", r]).uses(app), "{r}"); }
+        for r in ["/Applications/Ex.app2/x", "/Applications/Ex.app.old/x", "/Applications/Ex", "/bin/sh"] { assert!(!s(&[r]).uses(app), "{r}"); }
+        assert!(!s(&["/x"]).uses(Path::new("/")));
     }
     #[test]
     fn labels() { assert!(valid("com.example.helper") && !valid("-w") && !valid("a/b") && !valid("")); }

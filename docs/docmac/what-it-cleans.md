@@ -70,5 +70,17 @@ Something that changed after the scan stays, unless it is on the ⚡ list. Quara
 | Large & Old Files | Files over 100 MB (adjustable) in your home folder, not in Library | Quarantine |
 | Duplicates | Files over 256 KB (adjustable) in Documents, Downloads, Pictures, Music, Movies and Desktop | Quarantine, one copy stays |
 | Media & Downloads | Old screenshots, disk images, archives and downloads | Quarantine |
-| Space Lens | Any folder you open | Quarantine, for your own files |
-| Uninstaller | Apps in Applications. Leftovers are matched by the exact identifier of the app. | Quarantine. Homebrew removes its own apps. |
+| Space Lens | Any folder you open | Quarantine, for your own files and folders. Not for standard folders such as Documents and Library. |
+| Uninstaller | Apps in Applications, and [what belongs to them](README.md#uninstalling) | Quarantine, the locked one for what needs an administrator. Homebrew removes its own apps. |
+
+## Where the administrator part may go
+
+It is used only by the Uninstaller, the locked Quarantine, and the Startup page for services of the whole Mac.
+
+| Where | What |
+|---|---|
+| `/Applications` | The app you picked, never one of Apple's |
+| `/Library/Application Support`, `Caches`, `Logs`, `Preferences`, `LaunchAgents`, `LaunchDaemons`, `PrivilegedHelperTools` | Files and folders of that app. Never Apple's, and never a folder that many apps share. |
+| Other places in `/Library` such as `Fonts` and `Audio`, `/usr/local`, `/opt`, `/etc/paths.d` | Only files that the `.pkg` of that app wrote down, and that no other package or Homebrew uses |
+
+Everything else is refused, whatever the app asks for: `/System`, `/usr/bin`, `/etc`, `/Library/Keychains`, drivers, and the home folders of other people.

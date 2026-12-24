@@ -187,7 +187,47 @@ pub fn code_hash() -> Option<String> {
 
 /// Rename that fails when something already stands at `to`. For an administrator it also fails when a link is on the
 /// way, because someone else could have put it there.
-pub fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
+pub fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> { rename_with(from, to, unsafe { libc::geteuid() } == 0) }
+fn rename_with(from: &Path, to: &Path, no_links: bool) -> std::io::Result<()> {
     let (Some(a), Some(b)) = (cstr(from), cstr(to)) else { return Err(std::io::ErrorKind::InvalidInput.into()) };
-    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL | if libc::geteuid() == 0 { RENAME_NOFOLLOW_ANY } else { 0 }) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL | if no_links { RENAME_NOFOLLOW_ANY } else { 0 }) } == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+/// `create_dir_all` that never goes through a link, not even one that appears in the meantime.
+pub fn make_dirs(p: &Path) -> std::io::Result<()> {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+    let own = |fd: i32| if fd < 0 { Err(std::io::Error::last_os_error()) } else { Ok(unsafe { OwnedFd::from_raw_fd(fd) }) };
+    let mut at = own(unsafe { libc::open(c"/".as_ptr(), flags) })?;
+    for c in p.components() {
+        let n = match c { std::path::Component::RootDir => continue, std::path::Component::Normal(n) => cstr(Path::new(n)).ok_or(std::io::ErrorKind::InvalidInput)?, _ => return Err(std::io::ErrorKind::InvalidInput.into()) };
+        let open = || own(unsafe { libc::openat(at.as_raw_fd(), n.as_ptr(), flags) });
+        at = match open() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => { if unsafe { libc::mkdirat(at.as_raw_fd(), n.as_ptr(), 0o755) } != 0 { return Err(std::io::Error::last_os_error()); } open()? }
+            r => r?,
+        };
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn nothing_goes_through_a_link() {
+        let d = std::fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("docmac-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("real")).unwrap();
+        std::fs::write(d.join("real/x"), "x").unwrap();
+        std::os::unix::fs::symlink(d.join("real"), d.join("link")).unwrap();
+        assert!(rename_with(&d.join("link/x"), &d.join("y"), true).is_err() && rename_with(&d.join("real/x"), &d.join("link/y"), true).is_err() && d.join("real/x").exists());
+        rename_with(&d.join("real/x"), &d.join("y"), true).unwrap();
+        assert!(make_dirs(&d.join("link/a/b")).is_err() && make_dirs(&d.join("y/a")).is_err() && std::fs::read_dir(d.join("real")).unwrap().count() == 0);
+        make_dirs(&d.join("real/a/b")).unwrap();
+        make_dirs(&d.join("real/a/b")).unwrap();
+        // the link itself can move
+        rename_with(&d.join("link"), &d.join("real/a/link"), true).unwrap();
+        assert!(d.join("real/a/b").is_dir());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

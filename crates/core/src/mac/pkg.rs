@@ -3,7 +3,9 @@ use super::{admin, package};
 use crate::scan::run_cmd;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 pub struct Pkg { pub id: String, pub files: Vec<PathBuf> }
 
@@ -12,17 +14,35 @@ pub const RECEIPTS: &str = "/private/var/db/receipts";
 
 pub fn valid_id(id: &str) -> bool { !id.is_empty() && id.len() < 200 && !id.starts_with(['-', '.']) && id.chars().all(|c| c.is_alphanumeric() || ".-_ +".contains(c)) }
 
-/// Every package that is not from Apple.
-pub fn all() -> Vec<Pkg> {
-    let ids = run_cmd("/usr/sbin/pkgutil", &["--pkgs"]).unwrap_or_default();
-    let ids: Vec<&str> = ids.lines().filter(|i| valid_id(i) && !i.starts_with("com.apple.")).collect();
-    ids.into_par_iter().filter_map(|id| {
+/// Every package on this Mac. `None` when one of them cannot be read: then nobody knows which files are its own, so
+/// none may be taken for those of another package.
+pub fn all() -> Option<Arc<Vec<Pkg>>> {
+    static SEEN: Mutex<Option<((i64, i64), Arc<Vec<Pkg>>)>> = Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    // every installation changes this folder
+    let m = std::fs::metadata(RECEIPTS).ok()?;
+    let now = (m.mtime(), m.mtime_nsec());
+    if let Some((t, v)) = &*seen { if *t == now { return Some(v.clone()); } }
+    let v = Arc::new(read()?);
+    *seen = Some((now, v.clone()));
+    Some(v)
+}
+
+fn read() -> Option<Vec<Pkg>> {
+    let ids = run_cmd("/usr/sbin/pkgutil", &["--pkgs"])?;
+    let ids: Vec<&str> = ids.lines().filter(|l| !l.is_empty()).collect();
+    let v: Option<Vec<Option<Pkg>>> = ids.into_par_iter().map(|id| {
+        if id.starts_with('-') { return None; }
         let info = plist::Value::from_reader(std::io::Cursor::new(run_cmd("/usr/sbin/pkgutil", &["--pkg-info-plist", id])?)).ok()?.into_dictionary()?;
         let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").to_string();
-        if !matches!(text("volume").as_str(), "/" | "") { return None; }
+        if !matches!(text("volume").as_str(), "/" | "") { return Some(None); }
         let base = Path::new("/").join(text("install-location"));
-        Some(Pkg { id: id.into(), files: run_cmd("/usr/sbin/pkgutil", &["--files", id])?.lines().filter_map(|l| real(&base.join(l))).collect() })
-    }).collect()
+        let files = run_cmd("/usr/sbin/pkgutil", &["--files", id])?;
+        // Apple's own can have a hundred thousand files, and only the few in places like these matter
+        let apple = id.starts_with("com.apple.");
+        Some(Some(Pkg { id: id.into(), files: files.lines().filter_map(|l| real(&base.join(l))).filter(|f| !apple || admin::place(f, true)).collect() }))
+    }).collect();
+    Some(v?.into_iter().flatten().collect())
 }
 
 /// Receipts say /etc and /var, which are links. `None` for a path that is written in an odd way.
@@ -36,7 +56,7 @@ fn real(p: &Path) -> Option<PathBuf> {
 pub fn of<'a>(app: &Path, bundle: &str, all: &'a [Pkg]) -> Vec<&'a Pkg> {
     let id = bundle.to_lowercase();
     let named = |p: &str| id.matches('.').count() >= 2 && p.to_lowercase().strip_prefix(&id).is_some_and(|r| r.is_empty() || r.starts_with('.'));
-    all.iter().filter(|p| p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
+    all.iter().filter(|p| valid_id(&p.id) && !p.id.starts_with("com.apple.")).filter(|p| p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
 }
 
 /// Another app that is still here and came with the same packages. It may need the same files.
@@ -49,8 +69,12 @@ pub fn also(app: &Path, mine: &[&Pkg]) -> bool {
 /// only when everything in it came with them; otherwise its files are taken one by one.
 pub fn payload(mine: &[&Pkg], all: &[Pkg]) -> Vec<PathBuf> {
     let listed: HashSet<&Path> = mine.iter().flat_map(|p| p.files.iter().map(|f| f.as_path())).collect();
-    // every file of another package, and every folder that holds one
+    if listed.is_empty() { return vec![]; }
+    // every file of another package, and every folder that holds one. Names can be written in more than one way for the
+    // same file, so go by the file itself
     let others: HashSet<&Path> = all.iter().filter(|p| !mine.iter().any(|m| m.id == p.id)).flat_map(|p| p.files.iter().flat_map(|f| f.ancestors())).collect();
+    let others: HashSet<(u64, u64)> = others.into_par_iter().filter_map(inode).collect();
+    let free = |p: &Path| inode(p).is_some_and(|i| !others.contains(&i));
     let mut below: HashMap<&Path, Vec<&Path>> = HashMap::new();
     let mut tops = vec![];
     for f in &listed {
@@ -62,15 +86,19 @@ pub fn payload(mine: &[&Pkg], all: &[Pkg]) -> Vec<PathBuf> {
         if p.starts_with("/Applications") { continue; }
         let Ok(md) = std::fs::symlink_metadata(p) else { continue };
         let dir = md.is_dir();
-        if admin::place(p, true) && if dir { whole(p, &listed, &others) } else { !others.contains(p) && !homebrew(p) } { out.push(p.to_path_buf()); }
+        if admin::place(p, true) && free(p) && if dir { whole(p, &listed) } else { !homebrew(p) } { out.push(p.to_path_buf()); }
         else if dir { tops.extend(below.remove(p).unwrap_or_default()); }
     }
     out.sort();
     out
 }
 
-fn whole(dir: &Path, listed: &HashSet<&Path>, others: &HashSet<&Path>) -> bool {
-    if others.contains(dir) { return false; }
+fn inode(p: &Path) -> Option<(u64, u64)> { std::fs::symlink_metadata(p).ok().map(|m| (m.dev(), m.ino())) }
+
+/// Is none of its files on the Mac any more? Folders do not count, many packages list the same ones.
+pub fn done(p: &Pkg) -> bool { p.files.iter().all(|f| std::fs::symlink_metadata(f).map_or(true, |m| m.is_dir())) }
+
+fn whole(dir: &Path, listed: &HashSet<&Path>) -> bool {
     // a bundle is one thing, also when a program wrote something into it later
     if dir.file_name().is_some_and(package::by_name) { return true; }
     fn known(dir: &Path, listed: &HashSet<&Path>) -> bool {
