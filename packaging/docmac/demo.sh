@@ -74,9 +74,10 @@ plist "$L/Developer/Xcode/Archives/2026-02-11/Weather.xcarchive/Info.plist" Name
 put 1900 80 "$L/Developer/CoreSimulator/Devices/3B1F0C52-77C1-4B0E-9A5A-0D6E1C2F4A10/data/system.bin"
 plist "$L/Developer/CoreSimulator/Devices/3B1F0C52-77C1-4B0E-9A5A-0D6E1C2F4A10/device.plist" name "iPhone 16" runtime com.apple.CoreSimulator.SimRuntime.iOS-18-2
 # your own files, for the other pages
-put 1700 400 Movies/Trip\ to\ Bali.mov
-put 640 150 Downloads/Installer.dmg
-put 2300 260 Downloads/debian-12.iso
+i=0; for f in "Bali, sunrise" "Bali, rice fields" "Bali, the ferry" "Birthday" "Graduation"; do i=$((i + 1)); put $((256 - i * 17)) $((390 + i * 40)) "Movies/$f.mov"; done
+put 118 150 Downloads/Installer.dmg
+put 252 260 Downloads/debian-12.iso
+put 176 200 Downloads/Fonts.zip
 put 85 220 Downloads/Slides.zip
 for t in 09.14.02 09.20.41 16.03.55; do put 3 120 "Desktop/Screenshot 2026-03-02 at $t.png"; done
 put 48 300 Documents/Report\ 2025.pdf; cp -p Documents/Report\ 2025.pdf Downloads/Report\ 2025\ copy.pdf

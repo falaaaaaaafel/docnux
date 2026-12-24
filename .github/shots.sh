@@ -35,7 +35,7 @@ shot privacy 2 7 DOCNUX_AUTOSCAN=1
 shot lens 4 5
 CLICKS="1006,380" shot large 5 4
 CLICKS="1006,380" shot dupes 3 4
-CLICKS="540,200" shot apps 6 9
+CLICKS="540,200" shot apps 6 100
 CLICKS="750,516" shot grant 0 8 DOCNUX_AUTOSCAN=1
 shot startup 7 3
 shot monitor 8 8
