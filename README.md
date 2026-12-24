@@ -23,14 +23,14 @@ It is free, open source, and has no account, no ads and no telemetry.
 **Any distribution** (64-bit PC, from about 2022 on). Downloads 12 MB and installs to `/usr/local`:
 
 ```sh
-curl -fLO https://github.com/falaaaaaaafel/docnux/releases/download/v1.0.0/docnux-1.0.0-x86_64-linux.tar.gz && tar xf docnux-1.0.0-x86_64-linux.tar.gz && sudo ./docnux-1.0.0-x86_64-linux/install.sh
+curl -fLO https://github.com/falaaaaaaafel/docnux/releases/download/v1.0.1/docnux-1.0.1-x86_64-linux.tar.gz && tar xf docnux-1.0.1-x86_64-linux.tar.gz && sudo ./docnux-1.0.1-x86_64-linux/install.sh
 ```
 
 <details>
 <summary><b>Debian and Ubuntu package</b></summary>
 
 ```sh
-curl -fLO https://github.com/falaaaaaaafel/docnux/releases/download/v1.0.0/docnux_1.0.0_amd64.deb && sudo apt install ./docnux_1.0.0_amd64.deb
+curl -fLO https://github.com/falaaaaaaafel/docnux/releases/download/v1.0.1/docnux_1.0.1_amd64.deb && sudo apt install ./docnux_1.0.1_amd64.deb
 ```
 </details>
 
