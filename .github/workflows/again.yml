@@ -1,56 +1,29 @@
-# TEMPORARY: remove real apps that keep something running after they were quit
+# TEMPORARY: pictures of the Quarantine for the docs, with a DMG that was built already
 name: Again
 on:
   push:
     branches: ["claude/festive-darwin-otk2z4"]
-    paths: ["crates/core/**", ".github/workflows/again.yml"]
+    paths: [".github/workflows/again.yml"]
 permissions:
   contents: read
-concurrency:
-  group: again-${{ github.sha }}
-  cancel-in-progress: true
+  actions: read
 jobs:
   again:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    runs-on: macos-15-intel
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --no-self-update
-      - run: cargo test -p docnux-core --locked --no-run
-      - run: cargo test -p docnux-core --locked --test mac_halt -- --show-output
-        env:
-          DOCMAC_ROOT_TEST: 1
-      - if: ${{ !cancelled() }}
-        run: cargo test -p docnux-core --locked --test mac_admin as_administrator -- --show-output
-        env:
-          DOCMAC_ROOT_TEST: 1
-      - if: ${{ !cancelled() }}
-        run: |
-          for c in karabiner-elements microsoft-teams whatsapp google-chrome; do
-            brew install --cask "$c" >/dev/null 2>&1 || echo "$c was not installed"
-            rm -rf "$(brew --caskroom)/$c"   # so that they count as installed by hand
-          done
-          # nobody is here to answer whether to open what was downloaded
-          sudo xattr -dr com.apple.quarantine /Applications/*.app 2>/dev/null || true
-          ls -ld /Applications/Karabiner-Elements.app "/Applications/Microsoft Teams.app" /Applications/WhatsApp.app "/Applications/Google Chrome.app"
-      - if: ${{ !cancelled() }}
-        # say where it hangs, if it does
-        run: |
-          cargo test -p docnux-core --locked --test mac_admin real_apps -- --nocapture > out.txt 2>&1 & p=$!
-          for i in $(seq 48); do kill -0 $p 2>/dev/null || break; sleep 10; done
-          if kill -0 $p 2>/dev/null; then
-            t="$(pgrep -f 'out/mac_admin-' | tail -1)"
-            sample "$t" 2 -mayDie 2>&1 | sed -n 1,120p || true
-            ps -axo pid,ppid,stat,etime,comm | tail -60
-            sudo pkill -9 -f 'out/mac_admin-' || true; sudo pkill -9 -x open || true
-            echo "TIME IS UP"
-          fi
-          ok=0; wait $p || ok=$?
-          cat out.txt; exit $ok
-        timeout-minutes: 12
-        env:
-          DOCMAC_REAL_APPS: Karabiner-Elements,Microsoft Teams,WhatsApp,Google Chrome
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+          run-id: 51650632356
+          github-token: ${{ github.token }}
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: |
+          sed '/^shot smart /,$d' .github/shots.sh > "$RUNNER_TEMP/s.sh"
+          cat >> "$RUNNER_TEMP/s.sh" <<'S'
+          CLICKS="400,118 t:demo 764,166 1006,420 s:ask 792,577 s:busy 700,700 s:gone 84,608 700,760" shot held 6 60
+          shot quarantine 9 5
+          S
+          bash "$RUNNER_TEMP/s.sh"
