@@ -1044,6 +1044,7 @@ pub fn run(version: &'static str) {
     if let Ok(exe) = std::env::current_exe() { std::thread::spawn(move || schedule::migrate_legacy(&exe)); }
     let cfg = Config::load();
     let distro = distro::detect();
+    os::renderer();
     let ui = match MainWindow::new() { Ok(u) => u, Err(e) => { eprintln!("Failed to open window: {e}\nTry: SLINT_BACKEND=winit-software {0}, or CLI mode: {0} --scan", docnux_core::BIN); std::process::exit(1); } };
     let _tray = os::window(&ui);
     {

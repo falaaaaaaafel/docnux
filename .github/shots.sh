@@ -1,27 +1,17 @@
 # TEMPORARY: pictures of every page on a real Mac, printed into the log
 set -u
 T="$RUNNER_TEMP"
-cat > "$T/win.swift" <<'S'
-import Cocoa
-let a = CommandLine.arguments
-let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
-for w in l where (w[kCGWindowOwnerName as String] as? String) == "DocMac" || (w[kCGWindowOwnerName as String] as? String) == "docmac" {
-    let b = w[kCGWindowBounds as String] as! [String: Any]
-    print(w[kCGWindowNumber as String]!, w[kCGWindowLayer as String]!, b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!)
-}
-if a.count > 1 { for s in NSScreen.screens { print("screen", s.frame, s.backingScaleFactor) } }
-S
 cat > "$T/click.swift" <<'S'
 import Cocoa
 let a = CommandLine.arguments.dropFirst().compactMap { Double($0) }
 let p = CGPoint(x: a[0], y: a[1])
 for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(80000) }
 S
-swiftc -o "$T/win" "$T/win.swift"; swiftc -o "$T/click" "$T/click.swift"
-"$T/win" x; system_profiler SPDisplaysDataType | grep -i "resolution\|metal\|chipset"
+swiftc -o "$T/win" packaging/docmac/window.swift; swiftc -o "$T/click" "$T/click.swift"
+system_profiler SPDisplaysDataType | grep -i "resolution\|metal\|chipset"
 out() { echo "PNG-BEGIN $1"; base64 -i "$2" -b 4000; echo PNG-END; }
 time packaging/docmac/demo.sh
-sleep 6; "$T/win" x; pkill -x docmac; sleep 1
+sleep 6; "$T/win"; pkill -x docmac; sleep 1
 D="$HOME/DocMac demo"
 ~/.local/bin/docmac --version
 HOME="$D" "/Applications/DocMac.app/Contents/MacOS/docmac" --scan
@@ -32,10 +22,9 @@ shot() { # NAME PAGE WAIT env...
   sleep "$w"
   # CLICKS="x,y x,y": inside the window, below its title bar
   for c in ${CLICKS:-}; do
-    set -- $("$T/win" | awk '$2 == 0 { print $3, $4; exit }'); "$T/click" $(($1 + ${c%,*})) $(($2 + 28 + ${c#*,})); sleep 3
+    read -r _ x y _ < <("$T/win") || continue; "$T/click" $((x + ${c%,*})) $((y + 28 + ${c#*,})); sleep 3
   done
-  id=$("$T/win" | awk '$2 == 0 { print $1; exit }')
-  if [ -n "$id" ]; then screencapture -x -o -l"$id" "$T/$n.png" && out "$n" "$T/$n.png"; else echo "no window for $n"; fi
+  if id=$("$T/win"); then id=${id%% *}; screencapture -x -o -l"$id" "$T/$n.png" && out "$n" "$T/$n.png"; else echo "no window for $n"; fi
   [ "$n" != smart ] || { screencapture -x "$T/full.png"; out full "$T/full.png"; }
   ps -o %cpu=,rss= -p "$(pgrep -x docmac)"
   pkill -x docmac; sleep 0.7
@@ -61,3 +50,9 @@ defaults delete io.github.falaaaaaaafel.DocMac AppleLanguages
 defaults write -g AppleInterfaceStyle Dark
 shot updates 15 25
 packaging/docmac/demo.sh check
+defaults delete -g AppleInterfaceStyle
+# what a Mac with a graphics card uses: here it is imitated, so it takes long
+open -n -a /Applications/DocMac.app --env HOME="$D" --env SLINT_BACKEND=winit-femtovg
+for i in $(seq 1 40); do sleep 6; "$T/win" && break; done; echo "with OpenGL after $((i * 6)) s"
+sleep 20; if id=$("$T/win"); then screencapture -x -o -l"${id%% *}" "$T/gl.png" && out gl "$T/gl.png"; fi
+pkill -x docmac

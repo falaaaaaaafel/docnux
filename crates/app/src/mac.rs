@@ -13,6 +13,30 @@ pub fn full_disk() -> bool { access::refresh() }
 /// A closed window: DocMac stays in the menu bar.
 pub fn hidden() -> bool { MainThreadMarker::new().is_some_and(|m| NSApplication::sharedApplication(m).isHidden()) }
 
+/// Without a graphics card, as in a virtual machine, macOS imitates OpenGL and the window takes minutes to show.
+/// The processor draws it at once, so it does that whenever a card is not certain.
+pub fn renderer() {
+    if std::env::var_os("SLINT_BACKEND").is_some() || accelerated() { return; }
+    if let Err(e) = slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select() { eprintln!("renderer: {e}"); }
+}
+fn accelerated() -> bool {
+    use std::ffi::c_void;
+    #[link(name = "OpenGL", kind = "framework")]
+    unsafe extern "C" {
+        fn CGLQueryRendererInfo(displays: u32, info: *mut *mut c_void, count: *mut i32) -> i32;
+        fn CGLDescribeRenderer(info: *mut c_void, i: i32, property: i32, value: *mut i32) -> i32;
+        fn CGLDestroyRendererInfo(info: *mut c_void) -> i32;
+    }
+    const ACCELERATED: i32 = 73; // kCGLRPAccelerated
+    let (mut info, mut count) = (std::ptr::null_mut(), 0);
+    unsafe {
+        if CGLQueryRendererInfo(u32::MAX, &mut info, &mut count) != 0 || info.is_null() { return false; }
+        let found = (0..count).any(|i| { let mut v = 0; CGLDescribeRenderer(info, i, ACCELERATED, &mut v) == 0 && v != 0 });
+        CGLDestroyRendererInfo(info);
+        found
+    }
+}
+
 /// Open an app or a page of System Settings. Only these; nothing that comes from a file name.
 pub fn open_place(what: &str) {
     let args: &[&str] = match what {

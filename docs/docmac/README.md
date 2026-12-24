@@ -134,6 +134,18 @@ mkdir -p ~/.local/bin && ln -s /Applications/DocMac.app/Contents/MacOS/docmac ~/
 ## Questions
 
 <details>
+<summary><b>The window does not open, or stays blank</b></summary>
+
+DocMac draws with the graphics of your Mac, and with the processor in a virtual machine. Quit DocMac, then make it use the processor:
+
+```bash
+open /Applications/DocMac.app --env SLINT_BACKEND=winit-software
+```
+
+If that helps, please [open an issue](https://github.com/falaaaaaaafel/docnux/issues/new/choose) and name your Mac.
+</details>
+
+<details>
 <summary><b>“DocMac is damaged and can't be opened”</b></summary>
 
 The download is incomplete or was changed. Compare its checksum with `SHA256SUMS`, and download it again.

@@ -2,6 +2,7 @@
 use crate::*;
 
 pub fn init() {}
+pub fn renderer() {}
 pub fn before_scan() {}
 pub fn has_display() -> bool { std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some() }
 pub fn hidden() -> bool { false }

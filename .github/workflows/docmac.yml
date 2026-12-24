@@ -2,7 +2,7 @@ name: DocMac
 # Every push builds a DMG to try. Pushing a tag such as docmac-v1.0.0 also publishes it as a release.
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/festive-darwin-otk2z4"]
     tags: ["docmac-v*"]
   pull_request:
 permissions:
@@ -84,6 +84,8 @@ jobs:
           open /Applications/DocMac.app
           sleep 15
           pgrep -x docmac
+          # running is not enough: its window has to be on the screen
+          swift packaging/docmac/window.swift
           screencapture -x "$RUNNER_TEMP/screen.png"
           sips -Z 1400 "$RUNNER_TEMP/screen.png" >/dev/null
           echo "PNG-BEGIN screen"; base64 -i "$RUNNER_TEMP/screen.png" -b 200; echo "PNG-END"
