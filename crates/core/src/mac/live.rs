@@ -50,7 +50,7 @@ pub fn owner_runs(p: &Path, running: &Option<HashSet<String>>) -> bool {
     r.iter().any(|x| below(x, &o) || below(&o, x))
 }
 
-pub struct Now { pub at: Instant, pub running: Option<HashSet<String>>, pub open: Option<Vec<PathBuf>> }
+pub struct Now { pub at: Instant, pub running: Option<HashSet<String>>, pub open: Option<Vec<sys::Use>> }
 impl Now { pub fn look() -> Now { Now { running: running(), open: sys::open_paths(), at: Instant::now() } } }
 
 /// A picture of the running programs that is never more than a moment old. A cleanup can take minutes, and an app that
@@ -63,5 +63,7 @@ impl Live {
         if g.at.elapsed() > Duration::from_millis(1000) { *g = Now::look(); }
         f(&g)
     }
+    /// Look anew at once.
+    pub fn again(&self) { *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Now::look(); }
 }
 impl Default for Live { fn default() -> Self { Live::new() } }

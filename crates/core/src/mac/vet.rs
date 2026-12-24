@@ -1,7 +1,8 @@
 //! The last look at a path before it moves to Quarantine or is deleted. Every way out of DocMac passes through `vet`,
 //! and it refuses whatever it cannot fully check.
 use super::live::{Live, Now};
-use super::{cloud, package, sys};
+use super::sys::{How, Use};
+use super::{cloud, halt, package, sys};
 use crate::paths::{self, home};
 use std::fs;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
@@ -112,35 +113,44 @@ pub fn vet(p: &Path, own: bool, cloud_roots: &[PathBuf], live: &Live) -> Result<
     if protected(p) { return Err("protected".into()); }
     if cloud::holds(p, cloud_roots) { return Err("is kept in the cloud".into()); }
     if package::inside_one(p, &home()) { return Err("is part of an app or a library".into()); }
-    contents(p, &real, own, live)
+    look(p, &real, own, Some(paths::uid()), live, &|_| false)
 }
 
-/// The second half of `vet`, also used for an app the user asked to remove, which is not in the home folder.
-pub fn contents(p: &Path, real: &Path, own: bool, live: &Live) -> Result<Newest, String> { look(p, real, own, Some(paths::uid()), live) }
+/// The second half of `vet`, for an app the user asked to remove, which is not in the home folder. Programs that `but`
+/// names do not count.
+pub fn app(p: &Path, real: &Path, live: &Live, but: &dyn Fn(&Path) -> bool) -> Result<(), String> { look(p, real, false, Some(paths::uid()), live, &|u| reads_only(u) || but(&u.exe)).map(|_| ()) }
 
 /// The same for an administrator, who may move what belongs to someone else. `p` must not lead through a link.
-pub fn foreign(p: &Path, live: &Live) -> Result<(), String> { look(p, p, false, None, live).map(|_| ()) }
+pub fn foreign(p: &Path, app: bool, live: &Live) -> Result<(), String> { look(p, p, false, None, live, &|u| app && reads_only(u)).map(|_| ()) }
 
-fn look(p: &Path, real: &Path, own: bool, owner: Option<u32>, live: &Live) -> Result<Newest, String> {
+fn look(p: &Path, real: &Path, own: bool, owner: Option<u32>, live: &Live, but: &dyn Fn(&Use) -> bool) -> Result<Newest, String> {
     let md = fs::symlink_metadata(p).map_err(show)?;
     if md.file_type().is_symlink() { return Err("is a link".into()); }
     let dev = p.parent().and_then(|d| fs::symlink_metadata(d).ok()).ok_or("no parent folder")?.dev();
     let mut new = Newest::default();
     inside(p, &md, dev, own, owner, 0, &mut new)?;
     // last, because a large folder takes a while to walk through
-    live.with(|now| quiet(real, now)).map(|_| new)
+    live.with(|now| quiet(real, now, but)).map(|_| new)
 }
 
-pub const IN_USE: &str = "is in use";
+const IN_USE: &str = "is in use";
+/// Was it refused because a program uses it? That can pass in a moment.
+pub fn busy(e: &str) -> bool { e.starts_with(IN_USE) }
 
-/// No disk is mounted below `real`, and no program works there.
-fn quiet(real: &Path, now: &Now) -> Result<(), String> {
+/// Parts of macOS that look at the signature of an app and keep the file open for hours after the app was quit. They
+/// read the program and nothing else, and nobody can quit them. Only an administrator without the protection of macOS
+/// could put another program in these places.
+const READERS: &[&str] = &["/System/Library/PrivateFrameworks/TCC.framework/Support/tccd", "/System/Library/PrivateFrameworks/TCC.framework/Versions/A/Support/tccd", "/usr/sbin/securityd", "/usr/libexec/syspolicyd"];
+/// Is it one of those, and does it only read?
+pub fn reads_only(u: &Use) -> bool { u.how == How::Read && READERS.iter().any(|r| &*u.exe == Path::new(r)) }
+
+/// No disk is mounted below `real`, and no program works there, apart from the uses that `but` knows.
+pub fn quiet(real: &Path, now: &Now, but: &dyn Fn(&Use) -> bool) -> Result<(), String> {
     let mounts = sys::mounts().ok_or("cannot tell which disks are connected")?;
     if mounts.iter().any(|m| m.starts_with(real)) { return Err("contains a mounted disk".into()); }
     if now.running.is_none() { return Err("cannot tell which apps are open".into()); }
     let open = now.open.as_ref().ok_or("cannot tell which files are open")?;
-    if open.iter().any(|o| o.starts_with(real)) { return Err(IN_USE.into()); }
-    Ok(())
+    match open.iter().find(|u| u.path.starts_with(real) && !but(u)) { Some(u) => Err(format!("{IN_USE} by {}", halt::name(&u.exe))), None => Ok(()) }
 }
 
 /// Where `p` really is. A path that is written in an odd way, or that leads through a link, is refused.

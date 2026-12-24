@@ -13,6 +13,7 @@ pub mod admin;
 pub mod brew;
 pub mod cloud;
 pub mod family;
+pub mod halt;
 pub mod live;
 pub mod package;
 pub mod pkg;
@@ -72,7 +73,13 @@ impl Gate {
     }
 
     /// An app, or something it left behind.
-    pub fn app(&self, app: &Path) -> Result<(), String> { vet::contents(app, &std::fs::canonicalize(app).map_err(|e| e.to_string())?, false, &self.live).map(|_| ()) }
+    pub fn app(&self, app: &Path) -> Result<(), String> { self.app_but(app, &|_| false) }
+    /// The same, as if the programs that `but` names had ended already.
+    pub fn app_but(&self, app: &Path, but: &dyn Fn(&Path) -> bool) -> Result<(), String> { vet::app(app, &std::fs::canonicalize(app).map_err(|e| e.to_string())?, &self.live, but) }
+    /// Only whether other programs use the app. An administrator looks at its files.
+    pub fn app_users(&self, app: &Path, but: &dyn Fn(&Path) -> bool) -> Result<(), String> { let real = std::fs::canonicalize(app).map_err(|e| e.to_string())?; self.live.with(|now| vet::quiet(&real, now, &|u| vet::reads_only(u) || but(&u.exe))) }
+    /// Programs have ended since the last look.
+    pub fn again(&self) { self.live.again(); }
     pub fn leftover(&self, p: &Path) -> Result<(), String> { vet::vet(p, false, &self.clouds, &self.live).map(|_| ()) }
 
     fn closed(&self, f: &Finding, p: &Path) -> Result<(), String> {

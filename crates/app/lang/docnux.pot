@@ -268,6 +268,38 @@ msgid "macOS asks for an administrator password. DocMac never sees it."
 msgstr ""
 
 #: ui/app.slint
+msgid "DocMac stops these background programs first: {}."
+msgstr ""
+
+#: ui/app.slint
+msgid "Still open, and skipped unless it quits: {}"
+msgid_plural "Still open, and skipped unless they quit: {}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Asked to quit…"
+msgstr ""
+
+#: ui/app.slint
+msgid "Quit it"
+msgid_plural "Quit them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped."
+msgstr ""
+
+#: ui/app.slint
+msgid "Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers."
+msgstr ""
+
+#: ui/app.slint
+msgid "Show in Finder"
+msgstr ""
+
+#: ui/app.slint
 msgid "Empty Quarantine"
 msgstr ""
 

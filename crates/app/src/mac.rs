@@ -75,6 +75,27 @@ pub fn last_used(a: &apps::App) -> i64 { a.used }
 pub fn rarely_used(a: &apps::App) -> bool { a.idle }
 pub fn gone(all: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { apps::gone(all) }
 pub fn needs_admin(j: &Job) -> bool { apps::needs_admin(j) }
+/// What still runs of these apps.
+pub fn busy(jobs: &[Job]) -> uninst::Busy {
+    let mut b = uninst::Busy::default();
+    for j in jobs {
+        let name = || j.app.name.clone();
+        if apps::needs_finder(j) { b.finder.push(name()); continue; }
+        let Some(s) = apps::state(j) else { continue };
+        if s.sync { b.sync.push(name()); } else if s.open { b.open.push(name()); }
+        if !s.sync { b.helpers.extend(s.helpers); }
+    }
+    b.helpers.sort();
+    b.helpers.dedup();
+    b
+}
+/// Ask the apps that are open to quit. One that syncs files is for the user.
+pub fn quit(jobs: &[Job]) { for j in jobs { if !apps::needs_finder(j) && apps::state(j).is_some_and(|s| s.open && !s.sync) { apps::quit(j); } } }
+/// Show the apps that only Finder can remove.
+pub fn reveal(jobs: &[Job]) {
+    let v: Vec<PathBuf> = jobs.iter().filter(|j| apps::needs_finder(j)).map(|j| j.app.path.clone()).collect();
+    if !v.is_empty() { let _ = std::process::Command::new("/usr/bin/open").arg("-R").args(v).status(); }
+}
 /// Restore batches of the locked Quarantine, or delete them for good. macOS asks for the password.
 pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> {
     use docnux_core::mac::admin::{self, Answer, Request};

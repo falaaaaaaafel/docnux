@@ -14,3 +14,4 @@ libc = "0.2"
 # DocMac only
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = { version = "1.11", default-features = false }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication"] }

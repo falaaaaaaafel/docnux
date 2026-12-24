@@ -1546,3 +1546,33 @@ msgstr "Menunggu macOS…"
 #: ui/pages.slint
 msgid "Delete {}…"
 msgstr "Hapus {}…"
+
+#: ui/app.slint
+msgid "DocMac stops these background programs first: {}."
+msgstr "DocMac menghentikan program latar belakang ini dulu: {}."
+
+#: ui/app.slint
+msgid "Still open, and skipped unless it quits: {}"
+msgid_plural "Still open, and skipped unless they quit: {}"
+msgstr[0] "Masih terbuka, dan dilewati kalau tidak ditutup: {}"
+
+#: ui/app.slint
+msgid "Asked to quit…"
+msgstr "Sudah diminta tutup…"
+
+#: ui/app.slint
+msgid "Quit it"
+msgid_plural "Quit them"
+msgstr[0] "Tutup"
+
+#: ui/app.slint
+msgid "Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped."
+msgstr "Menyinkronkan file dan masih berjalan: {}. Tutup dari menunya sendiri kalau sudah selesai. Kalau tidak, aplikasi ini dilewati."
+
+#: ui/app.slint
+msgid "Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers."
+msgstr "Punya ekstensi sistem yang hanya bisa dihapus Finder, jadi dilewati: {}. Pindahkan aplikasinya ke Trash lewat Finder, lalu kembali ke sini untuk sisanya."
+
+#: ui/app.slint
+msgid "Show in Finder"
+msgstr "Tampilkan di Finder"

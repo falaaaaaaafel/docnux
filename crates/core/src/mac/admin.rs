@@ -5,7 +5,7 @@
 //! is what that copy does. It believes nothing that it is told: it looks at every place and every file again by itself.
 use super::live::Live;
 use super::service::{self, Stopped};
-use super::{bundle_id, family, pkg, sys, vet};
+use super::{bundle_id, family, halt, pkg, sys, vet};
 use crate::quarantine::{self, Restored, Store};
 use crate::{paths, walk};
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,9 @@ pub struct Want {
     pub paths: Vec<PathBuf>,
     /// Packages whose files may be among `paths`.
     pub pkgs: Vec<String>,
+    /// Helpers of the app that may be stopped. Only the user's side can see whether a program has windows.
+    #[serde(default)]
+    pub stop: Vec<PathBuf>,
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -202,15 +205,15 @@ fn direct(p: &Path) -> Result<(), String> {
 }
 
 /// Look at all of `p`, and wait a moment for programs that are just ending.
-fn vet(p: &Path, live: &Live) -> Result<(), String> {
+fn vet(p: &Path, app: bool, live: &Live) -> Result<(), String> {
     direct(p)?;
     let link = std::fs::symlink_metadata(p).map_err(|e| e.to_string())?.file_type().is_symlink();
     if link { return Ok(()); } // the link itself moves, never what it points at
     let mut r = Ok(());
     for i in 0..6 {
         if i > 0 { std::thread::sleep(Duration::from_millis(1100)); }
-        r = vet::foreign(p, live);
-        if !r.as_ref().is_err_and(|e: &String| e == vet::IN_USE) { break; }
+        r = vet::foreign(p, app, live);
+        if !r.as_ref().is_err_and(|e: &String| vet::busy(e)) { break; }
     }
     r
 }
@@ -223,6 +226,7 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         if !here { return no("no longer exists"); }
         if bundle_id(&w.app).unwrap_or_default() != w.bundle { return no("the app changed since the list was made"); }
     }
+    if w.take && halt::extension(&w.app) { return no("has a system extension that only Finder can remove"); }
     // only what the receipts say now, whatever the request says
     let mine: Vec<&pkg::Pkg> = pkg::of(&w.app, &w.bundle, all).into_iter().filter(|p| w.pkgs.contains(&p.id)).collect();
     let installed = pkg::payload(&mine, all);
@@ -250,9 +254,17 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
 
     let files: Vec<PathBuf> = go.iter().filter(|p| daemon(p) || p.starts_with(service::AGENTS)).cloned().collect();
     let mut stopped = Stopped::new(&files, uid);
+    // the user's side has stopped the helpers of an app that it moves itself
+    let mut halted = halt::Halted::default();
+    if w.take {
+        match halt::stop(&w.app, uid, &w.stop) {
+            Ok(h) => { halted = h; live.again(); }
+            Err(e) => { let off = stopped.restart(); return no(&(e + &later(&off))); }
+        }
+    }
     let mut b = quarantine::new_batch_in(Store::Locked, &w.label);
     let take = |b: &mut quarantine::Batch, p: &Path| -> Result<u64, String> {
-        vet(p, live)?;
+        vet(p, w.take && p == w.app, live)?;
         let n = walk::usage(p).bytes;
         quarantine::stash(b, p, n).map(|_| n)
     };
@@ -271,9 +283,9 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         // all as it was: the services back in their places, and running
         for p in &first { let _ = quarantine::unstash(&mut b, p); }
         quarantine::commit(&b);
-        let off = stopped.restart();
-        let mut e = e;
-        if !off.is_empty() { e += &format!(". {} starts again after a restart", off.join(", ")); }
+        let mut off = stopped.restart();
+        off.extend(halted.restart());
+        let mut e = e + &later(&off);
         if !b.entries.is_empty() { e += ". Its background service is in the locked Quarantine, restore it there"; }
         return no(&e);
     }
@@ -291,6 +303,7 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
     if !m.ok { m.note = m.stayed.first().cloned().unwrap_or_default(); }
     m
 }
+fn later(off: &[String]) -> String { if off.is_empty() { String::new() } else { format!(". {} starts again after a restart", off.join(", ")) } }
 fn go_any(paths: &[PathBuf], p: &Path) -> bool { paths.iter().any(|x| x == p) }
 
 #[cfg(test)]

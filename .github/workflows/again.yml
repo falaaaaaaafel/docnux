@@ -1,27 +1,41 @@
-# TEMPORARY: look with the DMG of an earlier run who keeps an app in use
+# TEMPORARY: remove real apps that keep something running after they were quit
 name: Again
 on:
   push:
     branches: ["claude/festive-darwin-otk2z4"]
-    paths: [".github/workflows/again.yml", ".github/probe.py"]
+    paths: ["crates/core/**", ".github/workflows/again.yml"]
 permissions:
   contents: read
-  actions: read
+concurrency:
+  group: again
+  cancel-in-progress: true
 jobs:
   again:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel]
+        runner: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: DocMac
-          path: dist
-          run-id: 51634636561
-          github-token: ${{ github.token }}
-      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
-      - run: python3 -u .github/probe.py karabiner-elements microsoft-teams
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo test -p docnux-core --locked --no-run
+      - run: cargo test -p docnux-core --locked --test mac_halt -- --show-output
+        env:
+          DOCMAC_ROOT_TEST: 1
+      - if: always()
+        run: cargo test -p docnux-core --locked --test mac_admin as_administrator -- --show-output
+        env:
+          DOCMAC_ROOT_TEST: 1
+      - if: always()
+        run: |
+          for c in karabiner-elements microsoft-teams whatsapp google-chrome; do
+            brew install --cask "$c" >/dev/null 2>&1 || echo "$c was not installed"
+            rm -rf "$(brew --caskroom)/$c"   # so that they count as installed by hand
+          done
+          ls -ld /Applications/Karabiner-Elements.app "/Applications/Microsoft Teams.app" /Applications/WhatsApp.app "/Applications/Google Chrome.app"
+      - if: always()
+        run: cargo test -p docnux-core --locked --test mac_admin real_apps -- --nocapture
+        env:
+          DOCMAC_REAL_APPS: Karabiner-Elements,Microsoft Teams,WhatsApp,Google Chrome

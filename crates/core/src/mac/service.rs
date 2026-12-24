@@ -1,6 +1,7 @@
 //! Background programs that launchd starts: the agents in your own Library, and the agents and services of the whole Mac.
 use super::plist;
 use crate::paths::{self, home};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -66,14 +67,30 @@ pub fn launchctl(args: &[&str]) -> Result<(), String> {
 fn loaded(domain: &str, label: &str) -> bool { launchctl(&["print", &format!("{domain}/{label}")]).is_ok() }
 
 /// Load a service that is in its place, unless it is loaded. launchd may still be busy with ending it.
-pub fn start(file: &Path, uid: u32) -> bool {
-    let Some(s) = read(file).filter(|s| valid(&s.label)) else { return false };
-    let d = domain(file, uid);
+pub fn start(file: &Path, uid: u32) -> bool { read(file).filter(|s| valid(&s.label)).is_some_and(|s| start_in(&domain(file, uid), &s.label, file)) }
+pub fn start_in(d: &str, label: &str, file: &Path) -> bool {
     for i in 0..5 {
         if i > 0 { std::thread::sleep(Duration::from_millis(900)); }
-        if loaded(&d, &s.label) || launchctl(&["bootstrap", &d, &file.to_string_lossy()]).is_ok() { return true; }
+        if loaded(d, label) || launchctl(&["bootstrap", d, &file.to_string_lossy()]).is_ok() { return true; }
     }
     false
+}
+
+/// What launchd runs in a domain right now, by process. This also has the programs that an app registered from inside
+/// itself, which have no file in a Library folder.
+pub fn running(domain: &str) -> HashMap<i32, String> { parse_running(&crate::scan::run_cmd("/bin/launchctl", &["print", domain]).unwrap_or_default()) }
+/// The block `services = {`, with lines of a process, the last status and a name. 0 is one that does not run.
+pub fn parse_running(s: &str) -> HashMap<i32, String> {
+    s.lines().skip_while(|l| l.trim() != "services = {").skip(1).take_while(|l| l.trim() != "}").filter_map(|l| {
+        let mut f = l.split_whitespace();
+        let (pid, _, label) = (f.next()?.parse::<i32>().ok()?, f.next()?, f.next()?);
+        (pid > 0 && f.next().is_none()).then(|| (pid, label.to_string()))
+    }).collect()
+}
+/// The file that launchd read a service from, if there is one.
+pub fn file_of(domain: &str, label: &str) -> Option<PathBuf> {
+    let s = crate::scan::run_cmd("/bin/launchctl", &["print", &format!("{domain}/{label}")])?;
+    s.lines().find_map(|l| l.trim().strip_prefix("path = ")).map(PathBuf::from).filter(|p| p.is_absolute() && p.is_file())
 }
 
 /// Services that were stopped so that their files can move. Whatever is still in its place at the end starts again.
@@ -116,6 +133,11 @@ mod tests {
     fn disabled_services() {
         let s = "\tdisabled services = {\n\t\t\"com.example.a\" => disabled\n\t\t\"com.example.b\" => enabled\n\t\t\"com.example.c\" => true\n\t}\n\tlogin item associations = {\n\t}\n";
         assert_eq!(parse_disabled(s), ["com.example.a", "com.example.c"]);
+    }
+    #[test]
+    fn running_services() {
+        let s = "gui/501 = {\n\ttype = login\n\tservices = {\n\t\t       0      - \tcom.example.idle\n\t\t     812      0 \torg.example.agent\n\t\t     900     (pe) \tcom.example.b\n\t}\n\tunmanaged processes = {\n\t\t     7      - \tx\n\t}\n}\n";
+        assert_eq!(parse_running(s), HashMap::from([(812, "org.example.agent".into()), (900, "com.example.b".into())]));
     }
     #[test]
     fn what_a_service_runs() {

@@ -5,6 +5,7 @@ use std::os::macos::fs::MetadataExt;
 use std::os::raw::{c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 // sys/stat.h
 const UF_IMMUTABLE: u32 = 0x2;
@@ -25,6 +26,12 @@ const IOPOL_MATERIALIZE_DATALESS_FILES_OFF: c_int = 1;
 const PROC_PIDFDVNODEPATHINFO: c_int = 2;
 #[repr(C)]
 struct FdPath { file: [u64; 3], node: libc::vnode_info_path }
+// sys/fcntl.h
+const FWRITE: u32 = 2;
+// `proc_bsdshortinfo`, which macOS tells about the processes of others as well
+const PROC_PIDT_SHORTBSDINFO: c_int = 13;
+#[repr(C)]
+struct ShortInfo { pid: u32, ppid: u32, pgid: u32, status: u32, comm: [u8; 16], flags: u32, uid: u32, gid: u32, ruid: u32, rgid: u32, svuid: u32, svgid: u32, rfu: u32 }
 
 // sys/codesign.h
 const CS_OPS_CDHASH: u32 = 5;
@@ -154,26 +161,51 @@ fn node_path(n: &libc::vnode_info_path) -> Option<PathBuf> {
     (!c.is_empty()).then(|| PathBuf::from(OsStr::from_bytes(c.to_bytes())))
 }
 
+/// The program behind a process.
+pub fn program(pid: i32) -> Option<PathBuf> {
+    let mut buf = vec![0u8; 4096];
+    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr() as *mut c_void, buf.len() as u32) };
+    (n > 0).then(|| PathBuf::from(OsStr::from_bytes(&buf[..n as usize])))
+}
+
+/// The user a process runs as.
+pub fn owner(pid: i32) -> Option<u32> {
+    let mut i: ShortInfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<ShortInfo>() as c_int;
+    (unsafe { libc::proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &mut i as *mut _ as *mut c_void, size) } == size).then_some(i.uid)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How { /// It is the program that runs
+    Runs, /// Its working folder
+    Dir, Read, Write }
+/// A file or folder that a program uses.
+#[derive(Clone, Debug)]
+pub struct Use { pub path: PathBuf, pub exe: Arc<Path>, pub how: How }
+
 /// Files and folders that your other running programs have open or work in. Programs of the system and of other users
 /// do not show theirs, and are left out.
-pub fn open_paths() -> Option<Vec<PathBuf>> {
+pub fn open_paths() -> Option<Vec<Use>> {
     let me = std::process::id() as i32;
     // reading our own list must work, or an empty answer for the others would mean nothing
     fds(me)?;
     let mut v = vec![];
     for p in processes()?.iter().filter(|p| p.pid != me) {
+        let exe: Arc<Path> = Arc::from(p.exe.as_path());
         for f in fds(p.pid).unwrap_or_default().iter().filter(|f| f.proc_fdtype == libc::PROX_FDTYPE_VNODE as u32) {
             let mut i: FdPath = unsafe { std::mem::zeroed() };
             let size = std::mem::size_of::<FdPath>() as c_int;
-            if unsafe { libc::proc_pidfdinfo(p.pid, f.proc_fd, PROC_PIDFDVNODEPATHINFO, &mut i as *mut _ as *mut c_void, size) } == size { v.extend(node_path(&i.node)); }
+            if unsafe { libc::proc_pidfdinfo(p.pid, f.proc_fd, PROC_PIDFDVNODEPATHINFO, &mut i as *mut _ as *mut c_void, size) } == size {
+                // the first half of the first number is `fi_openflags`
+                let how = if i.file[0] as u32 & FWRITE != 0 { How::Write } else { How::Read };
+                v.extend(node_path(&i.node).map(|path| Use { path, exe: exe.clone(), how }));
+            }
         }
         let mut i: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
         let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as c_int;
-        if unsafe { libc::proc_pidinfo(p.pid, libc::PROC_PIDVNODEPATHINFO, 0, &mut i as *mut _ as *mut c_void, size) } == size { v.extend(node_path(&i.pvi_cdir)); }
-        v.push(p.exe.clone());
+        if unsafe { libc::proc_pidinfo(p.pid, libc::PROC_PIDVNODEPATHINFO, 0, &mut i as *mut _ as *mut c_void, size) } == size { v.extend(node_path(&i.pvi_cdir).map(|path| Use { path, exe: exe.clone(), how: How::Dir })); }
+        v.push(Use { path: p.exe.clone(), exe, how: How::Runs });
     }
-    v.sort();
-    v.dedup();
     Some(v)
 }
 

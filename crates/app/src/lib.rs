@@ -56,6 +56,8 @@ struct State {
     dup_timer: Timer,
     mon_timer: Timer,
     toast_timer: Timer,
+    ask_timer: Timer,                         // looks what still runs of the apps in the question
+    ask_ticks: u32,
     grant_timer: Timer,                       // watches for Full Disk Access while the user is in System Settings
     dup_prog: Arc<dupes::Progress>,
     snd: sound::Sound,
@@ -945,6 +947,8 @@ fn wire(ui: &MainWindow) {
         if matches!(&what, Ask::Delete(v) if v.is_empty()) || matches!(&what, Ask::Uninstall(v) | Ask::Gone(v) if v.is_empty()) { return; }
         ask(ui, st, kind, &name, what);
     }); });
+    a.on_ask_quit(|| { ctx(uninst::quit); });
+    a.on_ask_reveal(|| { ctx(|_, st| uninst::reveal(st)); });
     a.on_ask_no(|| { ctx(|ui, st| { st.pending = None; ui.global::<AppState>().set_ask_open(false); }); });
     a.on_ask_yes(|| { ctx(|ui, st| {
         ui.global::<AppState>().set_ask_open(false);
@@ -1031,6 +1035,7 @@ fn ask(ui: &MainWindow, st: &mut State, kind: i32, name: &str, what: Ask) {
     a.set_ask_lines(model(lines.into_iter().map(|(n, b)| RLine { name: ss(n), value: ss(fmt::bytes(b)), on: false }).collect()));
     a.set_ask_admin(admin); a.set_ask_kind(kind); a.set_ask_open(true);
     st.pending = Some(what);
+    uninst::watch(ui, st);
 }
 
 fn sync_settings(a: &AppState, c: &Config) {
@@ -1105,7 +1110,7 @@ pub fn run(version: &'static str) {
     ST.with(|s| *s.borrow_mut() = Some(State {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
-        sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(),
+        sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
         dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], dup_at: 0, lens_at: 0, large_at: 0, media_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
         large: vec![], large_checked: vec![], apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,

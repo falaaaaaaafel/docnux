@@ -53,13 +53,15 @@ fn install(work: &Path) {
     let a = APP.trim_start_matches('/');
     put(&format!("{a}/Contents/Info.plist"), &format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{ID}</string><key>CFBundleExecutable</key><string>run</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0</string></dict></plist>"#));
     put(&format!("{a}/Contents/MacOS/run"), "#!/bin/sh\nsleep 1\n");
+    put(&format!("{a}/Contents/MacOS/tool"), "");
+    fs::copy(std::env::current_exe().unwrap(), root.join(format!("{a}/Contents/MacOS/tool"))).unwrap();
     put(&format!("Library/LaunchDaemons/{HELPER}.plist"), &format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>{HELPER}</string><key>ProgramArguments</key><array><string>/Library/PrivilegedHelperTools/{HELPER}</string><string>--ignored</string><string>--exact</string><string>sleeper</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>"#));
     put(&format!("Library/PrivilegedHelperTools/{HELPER}"), "");
     fs::copy(std::env::current_exe().unwrap(), root.join(format!("Library/PrivilegedHelperTools/{HELPER}"))).unwrap();
     put("Library/Application Support/DocMac Trial Data/deep/x", "x");
     put("usr/local/bin/docmactrial", "#!/bin/sh\n");
     put("usr/local/docmactrial/share/x", "x");
-    for p in [format!("{a}/Contents/MacOS/run"), format!("Library/PrivilegedHelperTools/{HELPER}"), "usr/local/bin/docmactrial".into()] { fs::set_permissions(root.join(p), fs::Permissions::from_mode(0o755)).unwrap(); }
+    for p in [format!("{a}/Contents/MacOS/run"), format!("{a}/Contents/MacOS/tool"), format!("Library/PrivilegedHelperTools/{HELPER}"), "usr/local/bin/docmactrial".into()] { fs::set_permissions(root.join(p), fs::Permissions::from_mode(0o755)).unwrap(); }
     let pkg = work.join("trial.pkg");
     // without this, macOS may put the app over another copy of it somewhere else
     let parts = work.join("parts.plist");
@@ -116,7 +118,7 @@ fn as_administrator() {
     // ---- the administrator believes nothing it is told
     let me = docnux_core::paths::uid();
     let try_want = |w: Want| match ask(&Request::Remove { uid: me, wants: vec![w] }, "") { Ok(Answer::Moved(v)) => v[0].clone(), x => panic!("{x:?}") };
-    let base = Want { label: "t".into(), app: APP.into(), bundle: ID.into(), take: false, paths: vec![], pkgs: vec!["org.docmactrial.pkg".into()] };
+    let base = Want { label: "t".into(), app: APP.into(), bundle: ID.into(), take: false, paths: vec![], pkgs: vec!["org.docmactrial.pkg".into()], stop: vec![] };
     // a folder of someone who is no administrator, with a link in it that leads into the system
     fs::create_dir_all(h.join("trap")).unwrap();
     fs::write(h.join("trap/x"), "x").unwrap();
@@ -171,6 +173,25 @@ fn as_administrator() {
     assert!(runs(HELPER), "the service has to start again when its app stays");
     drop(hold);
 
+    // ---- its helpers are stopped, also one that belongs to the system, but only those that the user's side saw
+    let tool_in = format!("{APP}/Contents/MacOS/tool");
+    let mut mine = Command::new(&tool_in).args(["--ignored", "--exact", "sleeper"]).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let m = try_want(Want { take: true, paths: vec![daemon.clone().into(), tool.clone().into()], ..base.clone() });
+    assert!(!m.ok && m.note.contains("is open") && there(APP) && runs(HELPER) && mine.try_wait().unwrap().is_none(), "{m:?}");
+    let inner = work.join("org.docmactrial.app.inner.plist");
+    fs::write(&inner, format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>org.docmactrial.app.inner</string><key>ProgramArguments</key><array><string>{tool_in}</string><string>--ignored</string><string>--exact</string><string>sleeper</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>"#)).unwrap();
+    sudo(&["chown", "root:wheel", inner.to_str().unwrap()]);
+    sudo(&["launchctl", "bootstrap", "system", inner.to_str().unwrap()]);
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let s = apps::state(&job).unwrap();
+    assert!(!s.open && s.admin && s.helpers.len() == 1, "{s:?}");
+    let r = apps::remove_in(&[job.clone()], &Config::default(), &dirs, &ask).remove(0);
+    assert!(r.ok && !there(APP) && !runs("org.docmactrial.app.inner") && mine.wait().is_ok(), "{r:?}");
+    let v = batches(Request::Restore { ids: vec![quarantine::list_in(Store::Locked)[0].id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && all.iter().all(|p| there(p)), "{v:?}");
+    fs::create_dir_all(&own).unwrap();
+
     // ---- all of it goes, into a place that only an administrator can open
     let owner = fs::metadata(&tool).unwrap().uid();
     let r = apps::remove_in(&[job.clone()], &Config::default(), &dirs, &ask).remove(0);
@@ -223,4 +244,32 @@ fn as_administrator() {
     assert!(ask(&Request::Remove { uid: me, wants: vec![Want { take: true, ..base }] }, "").unwrap_err().contains("changed by others") && there(APP));
     sudo(&["chmod", "755", "/Library/DocMac"]);
     let _ = fs::remove_dir_all(&h);
+}
+
+/// Real apps that keep something running after they were quit. DOCMAC_REAL_APPS names them, separated by commas.
+#[test]
+fn real_apps() {
+    let Ok(names) = std::env::var("DOCMAC_REAL_APPS") else { return };
+    access::force(true);
+    let mut bad = vec![];
+    for n in names.split(',') {
+        let path = PathBuf::from(format!("/Applications/{n}.app"));
+        let app = apps::describe(path.clone(), &Default::default()).unwrap_or_else(|| panic!("{n} is not here"));
+        let parts = apps::parts(&app).into_iter().filter(|p| p.on).collect();
+        let job = Job { app, parts, reset: false };
+        println!("== {n}: {:?}, {} files, needs a password: {}", job.app.kind, job.parts.len(), apps::needs_admin(&job));
+        assert!(Command::new("open").arg("-g").arg(&path).status().unwrap().success());
+        std::thread::sleep(std::time::Duration::from_secs(20));
+        println!("   open:    {:?}", apps::state(&job));
+        let t = std::time::Instant::now();
+        while apps::state(&job).is_some_and(|s| s.open) && t.elapsed().as_secs() < 40 { apps::quit(&job); std::thread::sleep(std::time::Duration::from_secs(4)); }
+        println!("   quit after {:.0} s: {:?}", t.elapsed().as_secs_f32(), apps::state(&job));
+        let r = apps::remove_in(&[job.clone()], &Config::default(), &[PathBuf::from("/Applications")], &ask).remove(0);
+        println!("   {:.0} s: {r:?}", t.elapsed().as_secs_f32());
+        if !r.ok || there(path.to_str().unwrap()) { bad.push(n.to_string()); }
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let left = Command::new("ps").args(["-axo", "comm="]).output().unwrap();
+        for l in String::from_utf8_lossy(&left.stdout).lines().filter(|l| l.starts_with(&*path.to_string_lossy())) { println!("   still runs: {l}"); }
+    }
+    assert!(bad.is_empty(), "these did not go: {bad:?}");
 }

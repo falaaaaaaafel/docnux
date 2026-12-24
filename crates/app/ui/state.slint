@@ -219,6 +219,13 @@ export global AppState {
     in-out property <string> ask-name: "";
     in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one
     in-out property <bool> ask-admin: false;   // macOS will ask for the password of an administrator
+    // what still runs of the apps it is about (macOS)
+    in-out property <string> ask-running: "";
+    in-out property <int> ask-running-count: 0;
+    in-out property <bool> ask-quitting: false;
+    in-out property <string> ask-sync: "";
+    in-out property <string> ask-helpers: "";
+    in-out property <string> ask-finder: "";
 
     // what was done and what was not, with the reason
     in-out property <bool> result-open: false;
@@ -298,6 +305,8 @@ export global AppState {
     callback ask(int, string, string);   // kind, id, display name
     callback ask-yes();
     callback ask-no();
+    callback ask-quit();
+    callback ask-reveal();
     callback mal-run();
     callback upd-refresh();
     callback doctor-run();

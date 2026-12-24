@@ -55,6 +55,17 @@ component Dialog inherits Rectangle {
     }
 }
 
+// Something in a dialog that the user can do first, with a button for it when there is one.
+component Hint inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 12px;
+    Rectangle { border-radius: Theme.r-ctl; border-width: 1px; border-color: Theme.line;
+        HorizontalLayout { padding: 12px; spacing: 12px; cross-axis-alignment: center;
+            Text { text: root.text; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+            @children
+        } }
+}
+
 // Slides in from the edge it is attached to, solid from the first frame.
 component Drawer inherits Rectangle {
     in property <bool> open;
@@ -270,6 +281,16 @@ export component MainWindow inherits Window {
             text: @tr("Homebrew removes {n} of them, which cannot be restored." | "Homebrew removes {n} of them, which cannot be restored." % AppState.app-brew); }
         if AppState.ask-admin && !AppState.dry-run : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: @tr("macOS asks for an administrator password. DocMac never sees it."); }
+        if AppState.ask-helpers != "" && !AppState.dry-run : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
+            text: @tr("DocMac stops these background programs first: {}.", AppState.ask-helpers); }
+        if AppState.ask-running != "" : Hint {
+            text: @tr("Still open, and skipped unless it quits: {}" | "Still open, and skipped unless they quit: {}" % AppState.ask-running-count, AppState.ask-running);
+            Btn { text: AppState.ask-quitting ? @tr("Asked to quit…") : @tr("Quit it" | "Quit them" % AppState.ask-running-count); enabled: !AppState.ask-quitting; clicked => { AppState.ask-quit(); } } }
+        if AppState.ask-sync != "" : Hint {
+            text: @tr("Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped.", AppState.ask-sync); }
+        if AppState.ask-finder != "" : Hint {
+            text: @tr("Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers.", AppState.ask-finder);
+            Btn { text: @tr("Show in Finder"); clicked => { AppState.ask-reveal(); } } }
         if AppState.ask-lines.length > 1 : Rectangle { height: 16px; }
         if AppState.ask-lines.length > 1 : Rectangle { height: min(AppState.ask-lines.length, 8) * 32px + 8px; border-radius: 8px; background: Theme.control; clip: true;
             ListView { x: 12px; y: 4px; width: parent.width - 16px; height: parent.height - 8px;

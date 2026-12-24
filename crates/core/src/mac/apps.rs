@@ -1,5 +1,5 @@
 //! Uninstaller: the apps in Applications, and what they leave behind.
-use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, live, package, pkg, service::{self, Stopped}, sys, vet, Gate};
+use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, halt::{self, Halted}, live, package, pkg, service::{self, Stopped}, sys, vet, Gate};
 use super::uninstall::{By, Done, Job, Part};
 use super::{config::Config, distro::Distro, fmt, paths, quarantine, walk};
 use rayon::prelude::*;
@@ -138,7 +138,35 @@ pub fn gone_at(apps: &[App], now: i64) -> Vec<(App, Vec<Part>)> {
 }
 
 /// Does removing it need an administrator password?
-pub fn needs_admin(j: &Job) -> bool { (!j.reset && j.app.kind == Kind::Admin) || j.parts.iter().any(|p| p.admin) }
+pub fn needs_admin(j: &Job) -> bool { by_admin(j) || j.parts.iter().any(|p| p.admin) }
+
+/// Does an administrator have to move the app itself? Also when a helper of it runs that only an administrator can stop.
+fn by_admin(j: &Job) -> bool { !j.reset && (j.app.kind == Kind::Admin || j.app.kind == Kind::App && state(j).is_some_and(|s| s.admin)) }
+
+/// What the ticked services run. They are stopped before their files move.
+fn services(j: &Job) -> Vec<PathBuf> { j.parts.iter().filter(|p| p.by == By::Service).flat_map(|p| [Some(p.path.clone()), service::read(&p.path).and_then(|s| s.program)]).flatten().collect() }
+/// What runs of the app right now. `None` when macOS does not say, or when there is no app.
+pub fn state(j: &Job) -> Option<halt::State> {
+    let (a, s) = (&j.app, services(j));
+    if a.kind == Kind::Gone { None } else { halt::look(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)) }
+}
+/// Ask the app to quit, as ⌘Q does.
+pub fn quit(j: &Job) {
+    let (a, s) = (&j.app, services(j));
+    if a.kind != Kind::Gone { halt::quit(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)); }
+}
+
+const FINDER: &str = "Skipped because it has a system extension that only Finder can remove. Move the app to the Trash in Finder, then look for its leftovers here";
+/// Can only Finder remove the app completely?
+pub fn needs_finder(j: &Job) -> bool { !j.reset && j.app.kind != Kind::Gone && halt::extension(&j.app.path) }
+
+const OPEN: &str = "Skipped because it is open. Quit it first";
+const SYNC: &str = "Skipped because it syncs files and is still running. Quit it from its menu when it is done";
+/// Is it only helpers that run, which DocMac may stop?
+fn closed(j: &Job) -> Result<(), String> {
+    let s = state(j).ok_or("cannot tell which apps are open")?;
+    if s.sync { Err(SYNC.into()) } else if s.open { Err(OPEN.into()) } else { Ok(()) }
+}
 
 /// Remove the apps, or only the parts of a job that is a reset. Apps that are open are left alone.
 pub fn remove(jobs: Vec<Job>, cfg: &Config, _: &Distro) -> Vec<Done> { remove_in(&jobs, cfg, &dirs(), &|r, why| admin::call(r, why)) }
@@ -158,6 +186,8 @@ pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<
     let mut later = vec![];
     for (i, j) in jobs.iter().enumerate().filter(|(_, j)| brewed(j)) {
         if out[i].is_some() { continue; }
+        // these start again if the app is still there afterwards
+        let _halted = match halt::stop(&j.app.path, paths::uid(), &[]) { Ok(h) => h, Err(e) => { out[i] = Some(Done::no(j, e)); continue; } };
         if brew::asks(&j.app.id) || !ours(&j.app.path) { later.push(i); continue; }
         match brew::uninstall(&j.app.id) { Ok(()) => {}, Err(e) if e == brew::PASSWORD => later.push(i), Err(e) => out[i] = Some(Done::no(j, e)) }
     }
@@ -188,7 +218,8 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     // what is there now must still be the app that was picked
     if std::fs::symlink_metadata(&a.path).is_err() { return Err("no longer exists".into()); }
     if mac::bundle_id(&a.path).unwrap_or_default() != a.bundle { return Err("the app changed since the list was made".into()); }
-    if open(a, j.parts.iter().any(|p| p.by == By::Service)).ok_or("cannot tell which apps are open")? { return Err("Skipped because it is open. Quit it first".into()); }
+    if needs_finder(j) { return Err(FINDER.into()); }
+    closed(j)?;
     if j.reset { return Ok(()); }
     // whoever puts another program in the place of this app later would have it started by the system
     if let Some(s) = service::every(Path::new(service::DAEMONS)).iter().find(|s| s.uses(&a.path) && !j.parts.iter().any(|p| p.path == s.file)) {
@@ -198,39 +229,43 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     if a.kind == Kind::Cask && casks.iter().filter(|(p, t)| **t == a.id && p.extension().is_some_and(|e| e == "app")).count() > 1 {
         return Err(format!("Homebrew would remove other apps with it. Remove them in Terminal: brew uninstall --cask {}", a.id));
     }
-    // look before anything of it moves. An administrator looks again by itself
-    if a.kind == Kind::App { gate.app(&a.path).or_else(|e| if e == vet::IN_USE && j.parts.iter().any(|p| p.by == By::Service) { Ok(()) } else { Err(e) })?; }
-    Ok(())
-}
-
-/// Is the app open? With `services`, something of it that runs in the background does not count: that is stopped first.
-fn open(a: &App, services: bool) -> Option<bool> {
-    if services {
-        let exe = mac::plist(&a.path.join("Contents/Info.plist")).and_then(|d| Some(a.path.join("Contents/MacOS").join(d.get("CFBundleExecutable")?.as_string()?)));
-        if let Some(exe) = exe { return Some(sys::processes()?.iter().any(|p| p.exe == exe)); }
-    }
-    let r = live::running()?;
-    Some((!a.bundle.is_empty() && r.contains(&a.bundle.to_lowercase())) || r.contains(&a.name.to_lowercase()))
+    // look before anything of it moves, and before anyone types a password. An administrator looks again by itself, and
+    // sees more. Its helpers and its ticked services do not count, because they are stopped first
+    let real = std::fs::canonicalize(&a.path).map_err(|e| e.to_string())?;
+    let services = services(j);
+    let but = |exe: &Path| exe.starts_with(&real) || services.iter().any(|s| s == exe);
+    if a.kind == Kind::App { gate.app_but(&a.path, &but) } else { gate.app_users(&a.path, &but) }
 }
 
 /// Move what is left to move of these jobs: first with the administrator, then the rest. When the administrator part of
 /// an app fails, nothing else of that app is touched.
 fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, ask: Ask) {
     let brewed = |j: &Job| j.app.kind == Kind::Cask && !j.reset;
+    let root: HashMap<usize, bool> = some.iter().map(|i| (*i, by_admin(&jobs[*i]))).collect();
     let need: Vec<usize> = some.iter().copied().filter(|i| {
         let j = &jobs[*i];
         // Homebrew may have taken them already
-        (!j.reset && j.app.kind == Kind::Admin) || j.parts.iter().any(|p| p.admin && std::fs::symlink_metadata(&p.path).is_ok())
+        root[i] || j.parts.iter().any(|p| p.admin && std::fs::symlink_metadata(&p.path).is_ok())
     }).collect();
     // agents in your own Library stop before their app moves, and start again when it stays
     let agents = |j: &Job| -> Vec<PathBuf> { j.parts.iter().filter(|p| p.path.starts_with(service::own())).map(|p| p.path.clone()).collect() };
     let mut stopped: Vec<(usize, Stopped)> = some.iter().map(|i| (*i, agents(&jobs[*i]))).filter(|(_, v)| !v.is_empty()).map(|(i, v)| (i, Stopped::new(&v, paths::uid()))).collect();
+    // An administrator stops the helpers of the apps it moves, once the password is there. The others stop now
+    let mut halted: Vec<(usize, Halted)> = vec![];
+    for i in some.iter().copied().filter(|i| !root[i]) {
+        let j = &jobs[i];
+        if j.app.kind == Kind::Gone || brewed(j) { continue; }
+        match halt::stop(&j.app.path, paths::uid(), &[]) { Ok(h) => halted.push((i, h)), Err(e) => out[i] = Some(Done::no(j, e)) }
+    }
+    gate.again();
+    let some: Vec<usize> = some.iter().copied().filter(|i| out[*i].is_none()).collect();
+    let need: Vec<usize> = need.into_iter().filter(|i| out[*i].is_none()).collect();
     let mut moved: HashMap<usize, Moved> = HashMap::new();
     if !need.is_empty() {
         let all = if need.iter().any(|i| jobs[*i].parts.iter().any(|p| p.by == By::Installer || p.by == By::Shared)) || need.iter().any(|i| !jobs[*i].reset) { pkg::all().unwrap_or_default() } else { Default::default() };
         let wants = need.iter().map(|i| {
             let j = &jobs[*i];
-            Want { label: j.app.name.clone(), app: j.app.path.clone(), bundle: j.app.bundle.clone(), take: !j.reset && !brewed(j), paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
+            Want { label: j.app.name.clone(), app: j.app.path.clone(), bundle: j.app.bundle.clone(), take: root[i], stop: if root[i] { halt::helpers(&j.app.path) } else { vec![] }, paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
                 pkgs: if j.reset { vec![] } else { pkg::of(&j.app.path, &j.app.bundle, &all).iter().map(|p| p.id.clone()).collect() } }
         }).collect();
         let names: Vec<&str> = need.iter().map(|i| jobs[*i].app.name.as_str()).collect();
@@ -239,17 +274,20 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
         match r {
             Ok(v) => moved.extend(need.iter().copied().zip(v)),
             // it can have moved some of them before it ended
-            Err(e) => moved.extend(need.iter().map(|i| { let j = &jobs[*i]; (*i, if !j.reset && !brewed(j) && std::fs::symlink_metadata(&j.app.path).is_err() { Moved { ok: true, bytes: j.app.bytes, stayed: vec![e.clone()], ..Default::default() } } else { Moved { note: e.clone(), ..Default::default() } }) })),
+            Err(e) => moved.extend(need.iter().map(|i| { let j = &jobs[*i]; (*i, if root[i] && std::fs::symlink_metadata(&j.app.path).is_err() { Moved { ok: true, bytes: j.app.bytes, stayed: vec![e.clone()], ..Default::default() } } else { Moved { note: e.clone(), ..Default::default() } }) })),
         }
     }
     for i in some.iter().copied() {
         let j = &jobs[i];
-        let root = moved.remove(&i);
-        if let Some(m) = root.as_ref().filter(|m| !m.ok) {
+        let m = moved.remove(&i);
+        if let Some(m) = m.as_ref().filter(|m| !m.ok) {
             // the app itself is gone already when Homebrew removed it, so go on with the rest
             if !brewed(j) { out[i] = Some(Done::no(j, app_management(&m.note))); continue; }
         }
-        out[i] = Some(own_part(j, root, gate));
+        out[i] = Some(own_part(j, m, root[&i], gate));
+    }
+    for (i, h) in &mut halted {
+        for l in h.restart() { if let Some(d) = &mut out[*i] { d.note += &format!(". {l} starts again after you log in"); } }
     }
     for (i, s) in &mut stopped {
         for l in s.restart() { if let Some(d) = &mut out[*i] { d.note += &format!(". {l} starts again after you log in"); } }
@@ -258,11 +296,19 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
 
 fn app_management(e: &str) -> String { if e.starts_with("macOS does not allow it") { "macOS does not allow it. Turn on DocMac in System Settings > Privacy & Security > App Management".into() } else { e.into() } }
 
+/// A program that was just stopped can still hold a file for a moment.
+fn patient(gate: &Gate, look: impl Fn() -> Result<(), String>) -> Result<(), String> {
+    for _ in 0..4 {
+        match look() { Err(e) if vet::busy(&e) => { std::thread::sleep(Duration::from_millis(700)); gate.again(); } r => return r }
+    }
+    look()
+}
+
 /// The part that needs no administrator: the app, unless it moved already, and what it keeps in the home folder.
-fn own_part(j: &Job, root: Option<Moved>, gate: &Gate) -> Done {
+fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
     let a = &j.app;
     // typing a password takes a while, and the app may have been opened again
-    if root.is_none() && a.path.exists() && open(a, j.parts.iter().any(|p| p.by == By::Service)) != Some(false) { return Done::no(j, "Skipped because it is open. Quit it first"); }
+    if !by_admin && a.kind != Kind::Gone && a.path.exists() { if let Err(e) = closed(j) { return Done::no(j, e); } }
     let mut stayed: Vec<String> = vec![];
     let (mut freed, mut held) = (0, 0);
     if let Some(m) = &root { stayed.extend(m.stayed.iter().cloned()); if !m.ok && m.stayed.is_empty() { stayed.push(m.note.clone()); } freed += m.bytes; held += m.bytes; }
@@ -270,14 +316,14 @@ fn own_part(j: &Job, root: Option<Moved>, gate: &Gate) -> Done {
     match a.kind {
         _ if j.reset => {}
         Kind::Cask => freed += a.bytes,
-        Kind::App if root.is_none() => {
-            if let Err(e) = gate.app(&a.path).and_then(|_| quarantine::stash(&mut b, &a.path, a.bytes)) { quarantine::commit(&b); return Done::no(j, app_management(&e)); }
+        Kind::App if !by_admin => {
+            if let Err(e) = patient(gate, || gate.app(&a.path)).and_then(|_| quarantine::stash(&mut b, &a.path, a.bytes)) { quarantine::commit(&b); return Done::no(j, app_management(&e)); }
             freed += a.bytes; held += a.bytes;
         }
         _ => {}
     }
     for p in j.parts.iter().filter(|p| !p.admin && std::fs::symlink_metadata(&p.path).is_ok()) {
-        match gate.leftover(&p.path).and_then(|_| quarantine::stash(&mut b, &p.path, p.bytes)) {
+        match patient(gate, || gate.leftover(&p.path)).and_then(|_| quarantine::stash(&mut b, &p.path, p.bytes)) {
             Ok(()) => { freed += p.bytes; held += p.bytes; }
             Err(e) => stayed.push(format!("{}: {e}", p.path.display())),
         }

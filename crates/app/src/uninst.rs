@@ -196,6 +196,45 @@ pub fn reset_job(st: &State) -> Option<Job> {
     (!parts.is_empty()).then_some(Job { app, parts, reset: true })
 }
 
+/// What still runs of the apps in the question.
+#[derive(Clone, Default)]
+pub struct Busy { pub open: Vec<String>, pub sync: Vec<String>, pub helpers: Vec<String>, pub finder: Vec<String> }
+
+fn asked(st: &State) -> Vec<Job> { match &st.pending { Some(Ask::Uninstall(v)) => v.clone(), Some(Ask::Reset(j)) => vec![j.clone()], _ => vec![] } }
+
+/// Keep the question up to date while it is open: an app can be quit, or opened, in the meantime.
+pub fn watch(ui: &MainWindow, st: &mut State) {
+    show_busy(ui, Busy::default());
+    ui.global::<AppState>().set_ask_quitting(false);
+    st.ask_ticks = 0;
+    if !ui.global::<AppState>().get_mac() || asked(st).is_empty() { st.ask_timer.stop(); return; }
+    look_busy(st);
+    st.ask_timer.start(TimerMode::Repeated, Duration::from_millis(1500), || { ctx(|ui, st| {
+        let a = ui.global::<AppState>();
+        if !a.get_ask_open() { st.ask_timer.stop(); return; }
+        // an app that asks about unsaved work can take long, so it can be asked again
+        st.ask_ticks += 1;
+        if st.ask_ticks > 4 { a.set_ask_quitting(false); }
+        look_busy(st);
+    }); });
+}
+fn look_busy(st: &State) {
+    let jobs = asked(st);
+    std::thread::spawn(move || { let b = os::busy(&jobs); post(move |ui, _| if ui.global::<AppState>().get_ask_open() { show_busy(ui, b); }); });
+}
+fn show_busy(ui: &MainWindow, b: Busy) {
+    let a = ui.global::<AppState>();
+    a.set_ask_running_count(b.open.len() as i32);
+    a.set_ask_running(ss(b.open.join(", "))); a.set_ask_sync(ss(b.sync.join(", "))); a.set_ask_helpers(ss(b.helpers.join(", "))); a.set_ask_finder(ss(b.finder.join(", ")));
+}
+pub fn quit(ui: &MainWindow, st: &mut State) {
+    ui.global::<AppState>().set_ask_quitting(true);
+    st.ask_ticks = 0;
+    let jobs = asked(st);
+    std::thread::spawn(move || os::quit(&jobs));
+}
+pub fn reveal(st: &State) { let jobs = asked(st); std::thread::spawn(move || os::reveal(&jobs)); }
+
 /// Takes the jobs themselves: the list can be read anew while the question is open.
 pub fn run(ui: &MainWindow, st: &mut State, jobs: Vec<Job>, verb: &'static str) {
     let a = ui.global::<AppState>();

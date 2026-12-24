@@ -24,6 +24,10 @@ pub fn rarely_used(_: &apps::App) -> bool { false }
 pub fn gone(_: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { vec![] }
 /// The package manager asks for the password itself, as it always did.
 pub fn needs_admin(_: &Job) -> bool { false }
+/// An app that is open is skipped, and the list of results says so.
+pub fn busy(_: &[Job]) -> uninst::Busy { uninst::Busy::default() }
+pub fn quit(_: &[Job]) {}
+pub fn reveal(_: &[Job]) {}
 pub fn locked(_: &[i64], _: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> { Ok(vec![]) }
 
 /// Name, tray icon and language of the window. The result has to live as long as the window.
