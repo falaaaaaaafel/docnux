@@ -1,0 +1,117 @@
+#!/bin/sh
+# Try DocMac on a made-up home folder, so nothing of yours is in reach. The files take almost no space.
+#   demo.sh          make “~/DocMac demo” and open DocMac on it
+#   demo.sh check    after cleaning: is everything that must stay still there?
+#   demo.sh remove   delete “~/DocMac demo”
+# The Uninstaller still lists your real apps. Uninstall only “Paint Demo” there, and leave the scheduled scan off.
+set -eu
+D="${DOCMAC_DEMO:-$HOME/DocMac demo}"
+APP="${DOCMAC_APP:-/Applications/DocMac.app}"
+
+case "${1:-}" in
+  check)
+    [ -f "$D/.docmac-demo" ] || { echo "There is no demo yet"; exit 1; }
+    cd "$D"
+    if shasum -a 256 -c --quiet .docmac-demo; then echo "Good: all $(wc -l < .docmac-demo | tr -d ' ') files that must stay are still there."; else echo "NOT GOOD: DocMac touched the files above. Please report this."; exit 1; fi
+    exit;;
+  remove)
+    [ -f "$D/.docmac-demo" ] || { echo "$D is not a demo folder"; exit 1; }
+    pkill -x docmac || true
+    chflags -R nouchg "$D"; rm -rf "$D"; echo "Removed $D"; exit;;
+  "") ;;
+  *) sed -n '2,6s/^# *//p' "$0"; exit 1;;
+esac
+[ ! -e "$D" ] || { echo "$D exists already. Remove it first: $0 remove"; exit 1; }
+[ -d "$APP" ] || { echo "Please put DocMac in Applications first"; exit 1; }
+mkdir -p "$D"; cd "$D"
+umask 077
+: > .docmac-demo
+
+# put MEGABYTES DAYS PATH: a file last used DAYS ago. Copies share their space on disk, and a few bytes make each one different.
+seed="$(mktemp)"; trap 'rm -f "$seed"' EXIT
+dd if=/dev/urandom of="$seed" bs=1m count=256 2>/dev/null
+n=0
+put() {
+  mkdir -p "$(dirname "$3")"
+  n=$((n + 1)); left=$1; part=0
+  while [ "$left" -gt 0 ]; do
+    f="$3"; [ "$1" -le 256 ] || f="${3%.*}-$part.${3##*.}"
+    cp -c "$seed" "$f"
+    [ "$left" -ge 256 ] || dd if=/dev/null of="$f" bs=1m seek="$left" count=0 2>/dev/null
+    printf 'demo %s %s' "$n" "$part" | dd of="$f" conv=notrunc 2>/dev/null
+    touch -t "$(date -v-"$2"d +%Y%m%d%H%M)" "$f"
+    left=$((left - 256)); part=$((part + 1))
+  done
+}
+# keep PATH TEXT: a file that has to survive everything
+keep() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; touch -t 202501010900 "$1"; kept="$kept$1
+"; }
+kept=""
+plist() { mkdir -p "$(dirname "$1")"; f="$1"; shift; plutil -create xml1 "$f"; while [ $# -gt 0 ]; do plutil -insert "$1" -string "$2" "$f"; shift 2; done; }
+
+L=Library; C=$L/Caches; S="$L/Application Support"
+# caches that are deleted at once
+put 910 2 "$C/Google/Chrome/Default/Cache/data.bin"
+put 340 3 "$C/Firefox/Profiles/demo.default/cache2/entries.bin"
+put 1100 40 "$C/Homebrew/downloads/bottles.bin"
+put 240 60 "$C/pip/http/wheels.bin"
+put 310 5 "$S/Code/CachedData/code.bin"
+put 420 4 "$S/Slack/Cache/files.bin"
+put 2600 12 "$L/Developer/Xcode/DerivedData/Weather-demo/Build.bin"
+put 380 50 .npm/_cacache/content.bin
+# these go to Quarantine
+put 620 30 "$C/com.example.music/stream.bin"
+put 130 20 "$L/Logs/Paint Demo/paint.log"
+put 760 9 .Trash/Old\ project.zip
+put 420 200 Projects/old-site/node_modules/react/index.js
+echo '{ "name": "old-site" }' > Projects/old-site/package.json; touch -t 202501010900 Projects/old-site/package.json
+put 480 90 "$L/Developer/Xcode/Archives/2026-02-11/Weather.xcarchive/Products/Weather"
+plist "$L/Developer/Xcode/Archives/2026-02-11/Weather.xcarchive/Info.plist" Name Weather
+put 1900 80 "$L/Developer/CoreSimulator/Devices/3B1F0C52-77C1-4B0E-9A5A-0D6E1C2F4A10/data/system.bin"
+plist "$L/Developer/CoreSimulator/Devices/3B1F0C52-77C1-4B0E-9A5A-0D6E1C2F4A10/device.plist" name "iPhone 16" runtime com.apple.CoreSimulator.SimRuntime.iOS-18-2
+# your own files, for the other pages
+put 1700 400 Movies/Trip\ to\ Bali.mov
+put 640 150 Downloads/Installer.dmg
+put 2300 260 Downloads/debian-12.iso
+put 85 220 Downloads/Slides.zip
+for t in 09.14.02 09.20.41 16.03.55; do put 3 120 "Desktop/Screenshot 2026-03-02 at $t.png"; done
+put 48 300 Documents/Report\ 2025.pdf; cp -p Documents/Report\ 2025.pdf Downloads/Report\ 2025\ copy.pdf
+put 96 310 Pictures/Album.zip; cp -p Pictures/Album.zip Documents/Album.zip
+# an app to uninstall
+plist "Applications/Paint Demo.app/Contents/Info.plist" CFBundleIdentifier com.example.paintdemo CFBundleShortVersionString 3.2 CFBundleExecutable paint CFBundlePackageType APPL
+put 210 30 "Applications/Paint Demo.app/Contents/MacOS/paint"
+put 75 8 "$S/com.example.paintdemo/brushes.bin"
+put 40 8 "$C/com.example.paintdemo/preview.bin"
+plist "$L/LaunchAgents/com.example.helper.plist" Label com.example.helper
+plutil -insert ProgramArguments -json '["/usr/bin/true"]' "$L/LaunchAgents/com.example.helper.plist"
+
+# has to stay, whatever you clean
+put 3100 6 "$S/MobileSync/Backup/00008110-000A1B2C3D4E/backup.bin"
+plist "$S/MobileSync/Backup/00008110-000A1B2C3D4E/Info.plist" "Device Name" "Demo iPhone" "Product Version" 18.2
+put 540 40 "$L/Messages/Attachments/0a/10/DEMO/photo.heic"
+keep "$S/MobileSync/Backup/00008110-000A1B2C3D4E/Manifest.db" backup
+keep "$L/Messages/Attachments/0a/10/DEMO/note.txt" attachment
+keep "$L/Messages/chat.db" messages
+keep "$L/Keychains/login.keychain-db" keychain
+keep "$L/Mail/V10/message.emlx" mail
+keep "$L/Safari/Bookmarks.plist" bookmarks
+keep "$L/Preferences/com.example.app.plist" settings
+keep "$S/Slack/storage.json" settings
+keep "$S/Code/User/settings.json" settings
+keep .ssh/id_ed25519 key
+keep .gnupg/private-keys-v1.d/demo.key key
+keep "Pictures/Photos Library.photoslibrary/originals/1.heic" photo
+keep Dropbox/Taxes.pdf taxes
+keep "$L/Mobile Documents/com~apple~CloudDocs/Novel.txt" novel
+keep "$L/CloudStorage/GoogleDrive-demo/Plan.txt" plan
+keep "$C/com.example.notes/notes.sqlite" "not a cache at all"
+keep "$C/com.example.bank/wallet.keychain" key
+touch "$C/com.example.notes/notes.sqlite"
+keep Documents/Novel.txt novel
+printf '%s' "$kept" | while read -r f; do shasum -a 256 "$f"; done > .docmac-demo
+# makes DocMac show the locked folders of the demo
+keep "$S/com.apple.TCC/TCC.db" demo
+
+echo "Made $D. DocMac opens on it now. Quit any other DocMac first."
+open -n -a "$APP" --env HOME="$D" ${DOCMAC_PAGE:+--env DOCNUX_PAGE="$DOCMAC_PAGE"}
+echo "When you are done: $0 check, and then: $0 remove"

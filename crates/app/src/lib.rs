@@ -112,6 +112,7 @@ fn file_icon(name: &str) -> i32 {
         "mp3" | "flac" | "wav" | "ogg" | "m4a" | "opus" | "aac" => ic::MUSIC_NOTE,
         "zip" | "tar" | "gz" | "xz" | "zst" | "7z" | "rar" | "bz2" | "tgz" => ic::FOLDER_ZIP,
         "iso" | "img" | "appimage" | "deb" | "rpm" | "run" | "flatpak" | "snap" | "pkg" => ic::INSTALL_DESKTOP,
+        "dmg" | "mpkg" | "xip" | "ipsw" if cfg!(target_os = "macos") => ic::INSTALL_DESKTOP,
         "pdf" => ic::PICTURE_AS_PDF,
         "rs" | "py" | "js" | "ts" | "c" | "cpp" | "h" | "go" | "java" | "sh" | "json" | "toml" | "yaml" | "yml" | "html" | "css" => ic::CODE,
         "db" | "sqlite" | "sql" | "gguf" | "bin" | "safetensors" => ic::DATABASE,
