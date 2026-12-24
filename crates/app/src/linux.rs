@@ -7,6 +7,7 @@ pub fn has_display() -> bool { std::env::var_os("DISPLAY").is_some() || std::env
 pub fn hidden() -> bool { false }
 pub fn full_disk() -> bool { true }
 pub fn open_place(_: &str) {}
+pub fn frame(_: &MainWindow) {}
 pub fn heat(s: &monitor::Snapshot) -> String { s.temp.map_or(String::new(), |t| format!("{:.0} °C", t)) }
 pub fn app_kind(a: &apps::App) -> &'static str { if a.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" } }
 pub fn app_way(_: &apps::App) -> i32 { 0 }

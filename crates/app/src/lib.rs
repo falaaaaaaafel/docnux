@@ -541,6 +541,7 @@ fn retheme(ui: &MainWindow, st: &mut State, f: impl Fn(&Theme)) {
     let t = ui.global::<Theme>();
     t.set_motion(false);
     f(&t);
+    os::frame(ui);
     st.motion_timer.start(TimerMode::SingleShot, Duration::from_millis(60), || { ctx(|ui, st| ui.global::<Theme>().set_motion(!st.cfg.reduce_motion)); });
 }
 
@@ -1061,6 +1062,7 @@ pub fn run(version: &'static str) {
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     wire(&ui);
+    post(|ui, _| os::frame(ui)); // once the window is there
     ctx(|ui, st| { set_disk(ui, st); receipt(ui, st); });
     std::thread::spawn(move || { quarantine::purge_old(qd); });
     if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }

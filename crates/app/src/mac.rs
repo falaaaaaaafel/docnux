@@ -2,7 +2,7 @@
 use crate::*;
 use docnux_core::mac::access;
 use objc2::MainThreadMarker;
-use objc2_app_kit::NSApplication;
+use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSWindowStyleMask};
 
 /// Before anything reads a file.
 pub fn init() { docnux_core::mac::init(); }
@@ -25,6 +25,21 @@ pub fn open_place(what: &str) {
     };
     let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").args(args).status(); });
+}
+
+/// The title bar takes the colours of the app, not those of the Mac.
+pub fn frame(ui: &MainWindow) {
+    let Some(m) = MainThreadMarker::new() else { return };
+    let t = ui.global::<Theme>();
+    let c = t.get_bg().to_argb_u8();
+    let part = |v: u8| v as f64 / 255.0;
+    let bg = NSColor::colorWithSRGBRed_green_blue_alpha(part(c.red), part(c.green), part(c.blue), 1.0);
+    let look = NSAppearance::appearanceNamed(unsafe { if t.get_dark() { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } });
+    for w in NSApplication::sharedApplication(m).windows().iter().filter(|w| w.styleMask().contains(NSWindowStyleMask::Titled)) {
+        w.setAppearance(look.as_deref());
+        w.setTitlebarAppearsTransparent(true);
+        w.setBackgroundColor(Some(&bg));
+    }
 }
 
 pub fn heat(s: &monitor::Snapshot) -> String { s.heat.map_or(String::new(), |h| h.label().into()) }
