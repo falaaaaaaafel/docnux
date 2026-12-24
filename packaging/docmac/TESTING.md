@@ -17,7 +17,7 @@ packaging/docmac/demo.sh
 - [ ] **Select all**, then **Clean**. No error appears.
 - [ ] **Quarantine** has the cleanup. Restore it, then scan again: the restored files are back in the list.
 - [ ] **Uninstaller**: search for “Demo” and look at **Radio Demo**. Its folder “Radio Demo” is listed, but not ticked.
-- [ ] Press **Select all** and uninstall the four apps with one question. If one is open, a list says which was skipped.
+- [ ] Press **Select all** and uninstall the four apps with one question
 - [ ] Restore them in **Quarantine**, then **Reset** only Paint Demo. The app is still there, its data is in Quarantine.
 - [ ] **Uninstaller → Leftovers** shows “demogone” files, and nothing is ticked. Other leftovers there are real ones: leave them.
 - [ ] Clean something in **Media & Downloads**, **Duplicates** and **Large & Old Files**. Click one row, then **Shift**-click another: all rows in between are ticked.
@@ -51,6 +51,9 @@ Choose an app you can install again: one from a `.pkg`, and one from the App Sto
 - [ ] **Uninstaller**: tick both. DocMac says that macOS will ask for a password. Read the list of files: is there anything that is not of these apps?
 - [ ] Uninstall. macOS asks once, and names DocMac's reason. Press **Cancel** first: nothing is gone.
 - [ ] Do it again with the password. Both apps are gone from Applications.
+- [ ] Open an app you can install again, and choose it. The question says that it is open. The button quits it, and the line disappears.
+- [ ] Choose one that keeps something running after you quit it, such as Microsoft Teams. The question names what DocMac stops, and nothing of it runs afterwards.
+- [ ] If you have an app with a system extension, such as Little Snitch: tick it, and the question says that only Finder can remove it. Press **Cancel**.
 - [ ] **Quarantine** shows a locked cleanup. Restore it: macOS asks again, and both apps open as before.
 - [ ] Uninstall them again, and delete the locked cleanup for good
 - [ ] **Startup**: switch a system-wide service off and on again

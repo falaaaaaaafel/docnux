@@ -101,11 +101,26 @@ Pick one app or several. DocMac shows every file that belongs to them, and you c
 | Background services that start something from the app | Launch agents and daemons, helper tools | Yes |
 | Only the name | A folder called like the app | **No**, look first |
 
-Then one question lists all of them. Apps that are open are skipped, and DocMac tells you which. An app stays too when a system-wide service that starts it cannot go with it. Everything goes to [Quarantine](#two-quarantines).
+Then one question lists all of them, with their files. An app stays when a system-wide service that starts it cannot go with it. Everything goes to [Quarantine](#two-quarantines).
 
 - **Reset this app…** moves all data of an app away and keeps the app, so it starts like new.
 - **Leftovers** lists files of apps that are no longer on your Mac. DocMac never ticks these for you.
 - **Rarely used** shows apps you have not opened for six months, according to macOS.
+
+### When something still runs
+
+An app cannot move while a program uses it. DocMac looks before macOS asks for a password, and says who it is:
+
+| What runs | What DocMac does |
+|---|---|
+| The app itself | Offers a button to quit it, like ⌘Q, so it can still ask about unsaved work. If it stays open, it is skipped. |
+| Its helpers, menu bar parts and background programs | Names them, then stops them for you. One that does not listen is ended after 10 seconds. If the app is not removed after all, its background programs start again. |
+| An app that syncs files, such as Google Drive or Dropbox | Leaves it alone. Quit it from its own menu when it is done. |
+| Another program that has a file of the app open | Names it, and skips the app |
+
+Some parts of macOS read an app to check its signature, and keep it open for hours. Only these few do not count.
+
+**Apps with a system extension**, such as Little Snitch or a VPN, are skipped while macOS uses the extension, because only Finder can take it out. Use the uninstaller of the app if it has one, or move the app to the Trash in Finder. Then look under **Leftovers** for what it left behind.
 
 ### When an administrator is needed
 
@@ -135,7 +150,7 @@ The first rule: **when DocMac cannot tell, it leaves the file alone.**
 ## What it cannot do
 
 - **Apps from Homebrew** are removed by Homebrew, so they cannot be restored from Quarantine. Their leftover files can. If Homebrew needs your password, DocMac opens Terminal with the command, and you type it there.
-- **Drivers and system extensions** are not removed. Apps with one, such as a VPN or antivirus, often come with their own uninstaller. Use that first.
+- **Drivers and system extensions** are not removed, and an app whose system extension is in use is [skipped](#when-something-still-runs)
 - **macOS may say no** even to an administrator. Then turn on DocMac under **System Settings → Privacy & Security → App Management**.
 - **A service that you switched off** stays off after a restart, but its app can switch it on again.
 - **Google Drive and OneDrive can copy your Desktop or Documents** without leaving a mark that other apps can see. If you use that, a file you pick there yourself is also removed online. DocMac still puts it in Quarantine first.

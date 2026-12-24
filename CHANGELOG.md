@@ -9,6 +9,7 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - iPhone backups and Messages attachments are shown with their size, and never touched
 - Files in iCloud Drive, Dropbox, Google Drive and OneDrive are left alone
 - The Uninstaller finds what an app left in your Library, in `/Library`, and what its `.pkg` installed. It shows why each file is listed, can reset an app, and lists files of apps that are gone.
+- Helpers that an app leaves running are stopped before it moves, and an app that is open gets a button to quit it. When something else uses the app, DocMac names it.
 - macOS asks for an administrator only when you remove something that needs one. Those files go to a locked Quarantine.
 - It asks for Full Disk Access only when you want to look into a folder that needs it
 - An icon in the menu bar, a `docmac` command, and a scheduled scan that deletes nothing
@@ -18,6 +19,16 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - Pick many at once: tick rows on every page, with **Shift** for all rows in between
 - The Uninstaller removes several apps with one question and one password. Apps that are open are skipped and listed.
 - Space Lens can move whole folders to Quarantine, except standard folders, synced folders and folders in use
+- With Quarantine turned off, the pages now say that files are deleted for good, and Docnux asks first
+- Fixed: pressing Move twice in Duplicates, with other ticks the second time, could remove every copy of a file. Each copy is now checked right before it goes, and the lists wait until the move is done.
+- Fixed: uninstalling with pacman or dnf also removed dependencies that nothing else needed, without naming them. They stay now. On Arch they show up as unused packages in the next scan.
+- Fixed: removing a Flatpak could take the settings of the same app from a package
+- Fixed: when one package could not be removed, the message was the same for all of them. The others now go, and each one that stays has its own reason.
+- Fixed: a file that changed after the scan could still be moved
+- Fixed: what you had unticked was ticked again after a cleanup
+- Fixed: **Select all**, **Select safe** and **Clear** on one page also changed the ticks on the others
+- Fixed: Large & Old Files listed files that were already in Quarantine
+- Fixed: a cleanup in Quarantine was shown as deleted, also when part of it could not be
 - Fixed: restoring a batch while its cleanup was still running could lose the files that came in last
 - Fixed: the Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
 

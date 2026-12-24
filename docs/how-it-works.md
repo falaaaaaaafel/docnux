@@ -77,7 +77,7 @@ Files on the same disk are moved. Files on another disk are copied with their pe
 | Request | What it runs |
 |---|---|
 | Delete | Removes paths strictly inside 14 fixed folders such as `/var/cache/apt/archives` and `/var/log` |
-| Remove packages | `pacman`, `apt-get`, `dnf`, `zypper`, `apk` or `xbps-remove`. With apt, dnf and zypper it asks first what else would go, and refuses if anything would. |
+| Remove packages | `pacman`, `apt-get`, `dnf`, `zypper`, `apk` or `xbps-remove`. It asks first what else would go, and leaves a package that would take others along. Dependencies that are not needed any more stay until you pick them. |
 | Trim the journal | `journalctl --vacuum-size` |
 | Docker | `docker image prune -f` and `docker builder prune -f` |
 | Flatpak, Snap | `flatpak uninstall --unused`, `snap remove --revision` for disabled revisions |
