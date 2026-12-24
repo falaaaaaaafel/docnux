@@ -24,7 +24,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo test -p docnux-core --locked
   build:
-    runs-on: macos-15
+    # makes the app for both kinds of Mac, and waits less often for a free runner than Apple silicon
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Tag matches the version
@@ -90,7 +91,7 @@ jobs:
           pkill -x docmac
   shots: # TEMPORARY, for the pictures in the docs
     needs: build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
