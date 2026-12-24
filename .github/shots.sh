@@ -28,7 +28,7 @@ HOME="$D" "/Applications/DocMac.app/Contents/MacOS/docmac" --scan
 shot() { # NAME PAGE WAIT env...
   n=$1 p=$2 w=$3; shift 3
   e=""; for x in "$@"; do e="$e --env $x"; done
-  open -n -a DocMac --env HOME="$D" --env DOCNUX_PAGE=$p $e
+  open -n -a /Applications/DocMac.app --env HOME="$D" --env DOCNUX_PAGE=$p $e
   sleep "$w"
   # CLICKS="x,y x,y": inside the window, below its title bar
   for c in ${CLICKS:-}; do

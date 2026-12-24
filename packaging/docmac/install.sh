@@ -40,7 +40,7 @@ main() {
 
   bin="$HOME/.local/bin/docmac"
   if [ -L "$bin" ] || [ ! -e "$bin" ]; then mkdir -p "$HOME/.local/bin"; ln -sf "$to/Contents/MacOS/docmac" "$bin"; fi
-  echo "DocMac $VERSION is in $dir. Open it from there, or with: open -a DocMac"
+  echo "DocMac $VERSION is in $dir. Open it from there, or with: open \"$to\""
   echo "For the terminal: ~/.local/bin/docmac --scan"
 }
 main

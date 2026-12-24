@@ -81,7 +81,7 @@ jobs:
       - run: ~/.local/bin/docmac --version && ~/.local/bin/docmac --scan
       - name: It opens and stays open
         run: |
-          open -a DocMac
+          open /Applications/DocMac.app
           sleep 15
           pgrep -x docmac
           screencapture -x "$RUNNER_TEMP/screen.png"
