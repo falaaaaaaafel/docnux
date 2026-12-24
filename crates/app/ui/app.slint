@@ -61,7 +61,7 @@ component Hint inherits VerticalLayout {
     padding-top: 12px;
     Rectangle { border-radius: Theme.r-ctl; border-width: 1px; border-color: Theme.line;
         HorizontalLayout { padding: 12px; spacing: 12px; cross-axis-alignment: center;
-            Text { text: root.text; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+            Text { text: root.text; font-size: 14px; line-height-factor: 1.2; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
             @children
         } }
 }
@@ -258,24 +258,27 @@ export component MainWindow inherits Window {
     }
 
     // ---- confirmation for what cannot be undone ----
-    Dialog { width: 100%; height: 100%; open: AppState.ask-open; dismiss => { AppState.ask-no(); }
+    Dialog { width: 100%; height: 100%; w: AppState.ask-kind == 2 || AppState.ask-kind == 5 ? 520px : 440px; open: AppState.ask-open; dismiss => { AppState.ask-no(); }
         Text { font-size: 18px; font-weight: 500; color: Theme.text; wrap: word-wrap;
             text: AppState.ask-kind == 0 ? @tr("Empty Quarantine?")
-                : AppState.ask-kind == 1 ? (AppState.ask-lines.length > 1 ? @tr("Delete {n} cleanup for good?" | "Delete {n} cleanups for good?" % AppState.ask-lines.length) : @tr("Delete “{}” for good?", AppState.ask-name))
-                : AppState.ask-kind == 2 ? (AppState.ask-lines.length > 1 ? @tr("Uninstall {n} app?" | "Uninstall {n} apps?" % AppState.ask-lines.length) : @tr("Uninstall {}?", AppState.ask-name))
+                : AppState.ask-kind == 1 ? (AppState.ask-count > 1 ? @tr("Delete {n} cleanup for good?" | "Delete {n} cleanups for good?" % AppState.ask-count) : @tr("Delete “{}” for good?", AppState.ask-name))
+                : AppState.ask-kind == 2 ? (AppState.ask-count > 1 ? @tr("Uninstall {n} app?" | "Uninstall {n} apps?" % AppState.ask-count) : @tr("Uninstall {}?", AppState.ask-name))
                 : AppState.ask-kind == 4 ? @tr("Reset {}?", AppState.ask-name)
-                : AppState.ask-kind == 5 ? (AppState.ask-lines.length > 1 ? @tr("Remove the leftovers of {n} app?" | "Remove the leftovers of {n} apps?" % AppState.ask-lines.length) : @tr("Remove the leftovers of {}?", AppState.ask-name))
+                : AppState.ask-kind == 5 ? (AppState.ask-count > 1 ? @tr("Remove the leftovers of {n} app?" | "Remove the leftovers of {n} apps?" % AppState.ask-count) : @tr("Remove the leftovers of {}?", AppState.ask-name))
+                : AppState.ask-kind == 6 ? @tr("Delete {n} item for good?" | "Delete {n} items for good?" % AppState.ask-count)
                 : @tr("End {}?", AppState.ask-name); }
         Rectangle { height: 8px; }
         Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: AppState.ask-kind == 0 ? @tr("This permanently deletes {}. You will not be able to restore anything.", AppState.ask-name)
                 : AppState.ask-kind == 1 ? @tr("You will not be able to restore these items.")
+                : AppState.ask-kind == 6 ? @tr("Quarantine is off in Settings, so you will not be able to restore them.")
                 : AppState.ask-kind == 3 ? @tr("Unsaved work in this program may be lost.")
                 : AppState.dry-run ? @tr("Dry run is on, so nothing will be removed.")
                 : AppState.ask-kind == 4 ? @tr("Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new.")
                 : AppState.ask-kind == 5 ? @tr("The files move to Quarantine, where you can restore them.")
                 : AppState.mac && AppState.app-brew > 0 && AppState.app-brew == AppState.app-count ? @tr("Homebrew removes the app, so it cannot be restored from Quarantine.")
                 : AppState.mac ? (AppState.app-left && AppState.app-left-count > 0 ? @tr("The app and its leftover files move to Quarantine." | "The apps and their leftover files move to Quarantine." % AppState.app-count) : @tr("The app moves to Quarantine. Its settings stay where they are." | "The apps move to Quarantine. Their settings stay where they are." % AppState.app-count))
+                : AppState.app-left && AppState.app-left-count > 0 && AppState.q-days == 0 ? @tr("The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good." | "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good." % AppState.app-count)
                 : AppState.app-left && AppState.app-left-count > 0 ? @tr("The app is removed and its leftover files move to Quarantine." | "The apps are removed and their leftover files move to Quarantine." % AppState.app-count) : @tr("The app is removed. Its settings stay where they are." | "The apps are removed. Their settings stay where they are." % AppState.app-count); }
         if AppState.ask-kind == 2 && !AppState.dry-run && AppState.app-brew > 0 && AppState.app-brew < AppState.app-count : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: @tr("Homebrew removes {n} of them, which cannot be restored." | "Homebrew removes {n} of them, which cannot be restored." % AppState.app-brew); }
@@ -289,19 +292,20 @@ export component MainWindow inherits Window {
         if AppState.ask-sync != "" : Hint {
             text: @tr("Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped.", AppState.ask-sync); }
         if AppState.ask-finder != "" : Hint {
-            text: @tr("Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers.", AppState.ask-finder);
+            text: @tr("Skipped, because only Finder can remove its system extension: {}. Move it to the Trash there, then come back for its leftovers.", AppState.ask-finder);
             Btn { text: @tr("Show in Finder"); clicked => { AppState.ask-reveal(); } } }
         if AppState.ask-lines.length > 1 : Rectangle { height: 16px; }
-        if AppState.ask-lines.length > 1 : Rectangle { height: min(AppState.ask-lines.length, 8) * 32px + 8px; border-radius: 8px; background: Theme.control; clip: true;
+        if AppState.ask-lines.length > 1 : Rectangle { height: min(min(AppState.ask-lines.length, 8) * 32px, max(72px, root.height - (AppState.ask-running != "" || AppState.ask-sync != "" || AppState.ask-finder != "" ? 620px : 360px))) + 8px; border-radius: 8px; background: Theme.control; clip: true;
             ListView { x: 12px; y: 4px; width: parent.width - 16px; height: parent.height - 8px;
                 for l in AppState.ask-lines : HorizontalLayout { height: 32px; spacing: 12px; padding-right: 12px; cross-axis-alignment: center;
-                    Text { text: l.name; font-size: 14px; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                    if l.on : Rectangle { width: 4px; }
+                    Text { text: l.name; font-size: l.on ? 13px : 14px; color: l.on ? Theme.text-2 : Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
                     Figure { text: l.value; strong: false; } }
             } }
         Rectangle { height: 24px; }
         HorizontalLayout { spacing: 8px; alignment: end;
             Btn { text: @tr("Cancel"); kind: BtnKind.secondary; clicked => { AppState.ask-no(); } }
-            Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : AppState.ask-kind == 3 ? @tr("End process") : AppState.ask-kind == 4 ? @tr("Reset") : @tr("Remove"); clicked => { AppState.ask-yes(); } }
+            Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 || AppState.ask-kind == 6 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : AppState.ask-kind == 3 ? @tr("End process") : AppState.ask-kind == 4 ? @tr("Reset") : @tr("Remove"); clicked => { AppState.ask-yes(); } }
         }
     }
 

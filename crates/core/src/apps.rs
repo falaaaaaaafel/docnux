@@ -87,7 +87,8 @@ pub fn leftovers(a: &App) -> Vec<(PathBuf, u64)> {
         let Ok(rd) = std::fs::read_dir(&b) else { continue };
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
-            let hit = norm(&n) == key || (a.kind == Kind::Flatpak && n == a.id);
+            // a Flatpak has its own folder. The one with its plain name is that of the same app from a package
+            let hit = if a.kind == Kind::Flatpak { n == a.id } else { norm(&n) == key };
             if hit && !SHARED.contains(&n.to_lowercase().as_str()) { let p = e.path(); let s = walk::usage(&p).bytes; out.push((p, s)); }
         }
     }
@@ -132,6 +133,21 @@ fn runs(files: &[PathBuf], running: &[PathBuf]) -> bool {
     files.iter().filter(|p| is_file(p)).any(|f| running.contains(f) || running.contains(&real(f)))
 }
 
+/// Is the package still there? When its package manager does not say, the answer is yes.
+fn installed(d: &Distro, name: &str) -> bool {
+    match d.pkg {
+        Pkg::Pacman => run_cmd("pacman", &["-Qq", "--", name]).is_some(),
+        Pkg::Apt => run_cmd("dpkg-query", &["-W", "-f=${db:Status-Status}\n", "--", name]).is_some_and(|o| o.lines().any(|l| l == "installed")),
+        Pkg::Dnf | Pkg::Zypper => run_cmd("rpm", &["-q", "--", name]).is_some(),
+        _ => true,
+    }
+}
+/// Why `name` stayed, from the answer of the helper: a reason of its own, or the one for all of them.
+fn reason(r: &proto::Response, name: &str) -> String {
+    let own = r.errors.iter().find_map(|e| e.strip_prefix(name)?.strip_prefix(": "));
+    own.or(Some(r.message.as_str()).filter(|m| !m.is_empty())).unwrap_or("not removed").to_string()
+}
+
 /// Remove the apps and move their leftovers to Quarantine. One transaction for each package manager, so there is one
 /// question for a password at most.
 pub fn remove(jobs: Vec<Job>, cfg: &Config, d: &Distro) -> Vec<Done> {
@@ -144,8 +160,9 @@ pub fn remove(jobs: Vec<Job>, cfg: &Config, d: &Distro) -> Vec<Done> {
     }).collect();
     let names: Vec<String> = jobs.iter().zip(&out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg).map(|(j, _)| j.app.id.clone()).collect();
     if !names.is_empty() {
-        let r = proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names }).and_then(|r| if r.ok { Ok(()) } else { Err(r.message) });
-        if let Err(e) = r { for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg) { *o = Some(Done::no(j, e.clone())); } }
+        let r = proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names }).unwrap_or_else(|e| proto::Response { message: e, ..Default::default() });
+        // some can be gone although not all of it went well
+        if !r.ok { for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg) { if installed(d, &j.app.id) { *o = Some(Done::no(j, reason(&r, &j.app.id))); } } }
     }
     for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Flatpak) {
         if let Err(e) = uninstall_flatpak(&j.app.id) { *o = Some(Done::no(j, e)); }
@@ -178,6 +195,11 @@ mod tests {
         std::os::unix::fs::symlink(&me, &l).unwrap();
         assert!(runs(&[l.clone()], &r));
         std::fs::remove_file(&l).unwrap();
+    }
+    #[test]
+    fn each_package_has_its_own_reason() {
+        let r = proto::Response { message: "all".into(), errors: vec!["gimp-data: needs it".into(), "gimp: other".into()], ..Default::default() };
+        assert!(reason(&r, "gimp") == "other" && reason(&r, "gimp-data") == "needs it" && reason(&r, "x") == "all" && reason(&Default::default(), "x") == "not removed");
     }
     #[test]
     fn dry_run_removes_nothing() {

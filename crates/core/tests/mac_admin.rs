@@ -190,7 +190,9 @@ fn as_administrator() {
     assert!(r.ok && !there(APP) && !runs("org.docmactrial.app.inner") && mine.wait().is_ok(), "{r:?}");
     let v = batches(Request::Restore { ids: vec![quarantine::list_in(Store::Locked)[0].id] });
     assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && all.iter().all(|p| there(p)), "{v:?}");
-    fs::create_dir_all(&own).unwrap();
+    // the cache went into the other Quarantine, and is needed again below
+    let id = quarantine::list()[0].id;
+    assert!(quarantine::restore(id).is_ok_and(|r| r.kept == 0) && own.exists() && quarantine::list().is_empty());
 
     // ---- all of it goes, into a place that only an administrator can open
     let owner = fs::metadata(&tool).unwrap().uid();
@@ -250,7 +252,6 @@ fn as_administrator() {
 #[test]
 fn real_apps() {
     let Ok(names) = std::env::var("DOCMAC_REAL_APPS") else { return };
-    access::force(true);
     let mut bad = vec![];
     for n in names.split(',') {
         let path = PathBuf::from(format!("/Applications/{n}.app"));

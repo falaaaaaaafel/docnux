@@ -24,18 +24,19 @@ jobs:
       - run: cargo test -p docnux-core --locked --test mac_halt -- --show-output
         env:
           DOCMAC_ROOT_TEST: 1
-      - if: always()
+      - if: ${{ !cancelled() }}
         run: cargo test -p docnux-core --locked --test mac_admin as_administrator -- --show-output
         env:
           DOCMAC_ROOT_TEST: 1
-      - if: always()
+      - if: ${{ !cancelled() }}
         run: |
           for c in karabiner-elements microsoft-teams whatsapp google-chrome; do
             brew install --cask "$c" >/dev/null 2>&1 || echo "$c was not installed"
             rm -rf "$(brew --caskroom)/$c"   # so that they count as installed by hand
           done
           ls -ld /Applications/Karabiner-Elements.app "/Applications/Microsoft Teams.app" /Applications/WhatsApp.app "/Applications/Google Chrome.app"
-      - if: always()
+      - if: ${{ !cancelled() }}
         run: cargo test -p docnux-core --locked --test mac_admin real_apps -- --nocapture
+        timeout-minutes: 9
         env:
           DOCMAC_REAL_APPS: Karabiner-Elements,Microsoft Teams,WhatsApp,Google Chrome

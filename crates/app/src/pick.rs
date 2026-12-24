@@ -38,9 +38,24 @@ pub fn tick_copies(group: &[Option<usize>], on: &mut [bool], span: impl Iterator
     all
 }
 
+/// The ticked copies, each with the copies of its group that have no tick.
+pub fn duplicates(rows: &[(usize, Option<(PathBuf, u64)>)], on: &[bool]) -> Vec<clean::Duplicate> {
+    let mut stays = std::collections::HashMap::<usize, Vec<PathBuf>>::new();
+    for ((g, f), on) in rows.iter().zip(on) { if let (Some((p, _)), false) = (f, on) { stays.entry(*g).or_default().push(p.clone()); } }
+    rows.iter().zip(on).filter(|(_, on)| **on).filter_map(|((g, f), _)| f.as_ref().map(|(p, b)| clean::Duplicate { path: p.clone(), bytes: *b, stays: stays.get(g).cloned().unwrap_or_default() })).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_copy_knows_what_stays() {
+        let f = |g: usize, p: &str| (g, Some((PathBuf::from(p), 7)));
+        let v = duplicates(&[(0, None), f(0, "/a"), f(0, "/b"), f(0, "/c"), (1, None), f(1, "/d"), f(1, "/e")], &[false, true, false, true, false, false, true]);
+        let got: Vec<(&str, Vec<&str>)> = v.iter().map(|d| (d.path.to_str().unwrap(), d.stays.iter().map(|p| p.to_str().unwrap()).collect())).collect();
+        assert_eq!(got, [("/a", vec!["/b"]), ("/c", vec!["/b"]), ("/e", vec!["/d"])]);
+    }
 
     #[test]
     fn shift_takes_everything_in_between() {

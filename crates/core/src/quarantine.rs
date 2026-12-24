@@ -237,26 +237,26 @@ fn put_back(src: &Path, orig: &Path) -> io::Result<()> {
     }
 }
 
-/// Delete a batch for good. False while a cleanup still uses it.
-pub fn purge(id: i64) -> bool { purge_in(Store::Own, id) }
-pub fn purge_in(store: Store, id: i64) -> bool {
+/// Delete a batch for good. `Err` while a cleanup still uses it, or when something of it is still there afterwards.
+pub fn purge(id: i64) -> Result<(), String> { purge_in(Store::Own, id) }
+pub fn purge_in(store: Store, id: i64) -> Result<(), String> {
     let d = store.batch(id);
-    let Ok(_held) = hold(&d) else { return false };
-    let _ = guard::remove(&d);
-    true
+    let Ok(_held) = hold(&d) else { return Err("a cleanup is still using this batch".into()) };
+    let r = guard::remove(&d);
+    if exists(&d) { Err(format!("could not be deleted completely{}", r.err().map_or(String::new(), |e| format!(": {e}")))) } else { Ok(()) }
 }
 
 pub fn purge_old(days: u32) -> u64 { purge_old_at(days, fmt::now()) }
 
-/// `purge_old`, with the clock as a parameter for tests.
+/// `purge_old`, with the clock as a parameter for tests. What is in Quarantine although it is turned off, such as a
+/// folder from Space Lens, stays for a day.
 pub fn purge_old_at(days: u32, now: i64) -> u64 {
-    let cutoff = now - days as i64 * 86400;
+    let cutoff = now - days.max(1) as i64 * 86400;
     let mut freed = 0;
     for b in list() {
         if b.id >= cutoff { if cfg!(target_os = "macos") { let _ = std::fs::remove_file(b.dir().join("expires")); } continue; }
         if cfg!(target_os = "macos") && !due(&b.dir(), now) { continue; }
-        freed += b.entries.iter().map(|e| e.bytes).sum::<u64>();
-        purge(b.id);
+        if purge(b.id).is_ok() { freed += b.entries.iter().map(|e| e.bytes).sum::<u64>(); }
     }
     freed
 }

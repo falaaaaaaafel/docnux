@@ -202,6 +202,12 @@ msgid "Remove the leftovers of {}?"
 msgstr ""
 
 #: ui/app.slint
+msgid "Delete {n} item for good?"
+msgid_plural "Delete {n} items for good?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
 msgid "End {}?"
 msgstr ""
 
@@ -211,6 +217,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "You will not be able to restore these items."
+msgstr ""
+
+#: ui/app.slint
+msgid "Quarantine is off in Settings, so you will not be able to restore them."
 msgstr ""
 
 #: ui/app.slint
@@ -242,6 +252,12 @@ msgstr[1] ""
 #: ui/app.slint
 msgid "The app moves to Quarantine. Its settings stay where they are."
 msgid_plural "The apps move to Quarantine. Their settings stay where they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good."
+msgid_plural "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -292,7 +308,7 @@ msgid "Syncs files and is still running: {}. Quit it from its own menu when it i
 msgstr ""
 
 #: ui/app.slint
-msgid "Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers."
+msgid "Skipped, because only Finder can remove its system extension: {}. Move it to the Trash there, then come back for its leftovers."
 msgstr ""
 
 #: ui/app.slint
@@ -574,6 +590,10 @@ msgid "Caches that apps make again are deleted. The rest goes to Quarantine."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Quarantine is off in Settings, so everything is deleted for good."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Safe and system items are deleted. The rest goes to Quarantine."
 msgstr ""
 
@@ -666,6 +686,10 @@ msgid "Dry run, nothing is moved"
 msgstr ""
 
 #: ui/pages.slint
+msgid "To delete"
+msgstr ""
+
+#: ui/pages.slint
 msgid "To Quarantine"
 msgstr ""
 
@@ -674,11 +698,19 @@ msgid "What you pick is listed here."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Quarantine is off in Settings, so files are deleted for good."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Files move to Quarantine, where you can restore them."
 msgstr ""
 
 #: ui/pages.slint
 msgid "Move"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Delete {}…"
 msgstr ""
 
 #: ui/pages.slint
@@ -691,6 +723,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Scanning…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Moving…"
 msgstr ""
 
 #: ui/pages.slint
@@ -976,6 +1012,10 @@ msgid "Loading apps…"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Quarantine is off in Settings, so leftovers are deleted for good."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Leftovers move to Quarantine."
 msgstr ""
 
@@ -1172,10 +1212,6 @@ msgid "Deleted for good after"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Delete {}…"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Empty…"
 msgstr ""
 
@@ -1236,7 +1272,7 @@ msgid "Keep in Quarantine"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Items are deleted for good right away"
+msgid "Items are deleted for good right away. Only what you move in Space Lens stays for a day"
 msgstr ""
 
 #: ui/pages.slint

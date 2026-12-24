@@ -135,8 +135,11 @@ pub fn largest(roots: &[PathBuf], min_bytes: u64, n: usize, now: i64) -> Vec<Big
     let skip = |name: &str| matches!(name, "proc" | "sys" | "dev" | "Trash" | "node_modules")
         // what apps keep for themselves is not a forgotten file
         || (cfg!(target_os = "macos") && (name == "Library" || name.starts_with('.')));
+    // what waits in Quarantine is on its way out already
+    let held = crate::quarantine::dir();
     for r in roots {
         walk::for_each_file(r, &skip, &|p, md| {
+            if p.starts_with(&held) { return; }
             // a folder here is an app or a library, which counts as one file
             let b = if md.is_dir() { walk::usage(p).bytes } else { md.blocks() * 512 };
             if b < min_bytes { return; }

@@ -7,14 +7,14 @@ use crate::quarantine;
 use crate::risk::{tier, Tier};
 use crate::scan::{Finding, GuardMode, Hold, Target};
 use rayon::prelude::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 #[derive(Default, Debug, Clone)]
 pub struct Report { pub freed: u64, pub removed: usize, pub quarantined: u64, pub errors: Vec<String>, pub dry_run: bool }
 
-fn validate(f: &Finding, p: &std::path::Path) -> Result<(), String> {
+fn validate(f: &Finding, p: &Path) -> Result<(), String> {
     match f.guard {
         GuardMode::Child => guard::validate_child(p, &f.roots),
         GuardMode::Under => guard::validate_under(p, &f.roots),
@@ -109,7 +109,7 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
     rep
 }
 
-/// Move what was picked in Space Lens, which can be whole folders. Those always stop in Quarantine first.
+/// Move what was picked in Space Lens, which can be whole folders. It always stops in Quarantine first.
 pub fn trash_picked(nodes: &[crate::lens::Node], seen: i64, cfg: &Config, label: &str) -> Report {
     let (mut go, mut no) = (vec![], vec![]);
     for n in nodes {
@@ -119,7 +119,7 @@ pub fn trash_picked(nodes: &[crate::lens::Node], seen: i64, cfg: &Config, label:
         match ok { Ok(()) => go.push((n.path.clone(), n.bytes)), Err(e) => no.push(format!("{}: {e}", n.path.display())) }
     }
     let keep = Config { quarantine_days: cfg.quarantine_days.max(1), ..cfg.clone() };
-    let mut rep = trash_seen(&go, seen, if nodes.iter().any(|n| n.is_dir) { &keep } else { cfg }, label);
+    let mut rep = trash_seen(&go, seen, &keep, label);
     rep.errors.extend(no);
     rep
 }
@@ -127,24 +127,50 @@ pub fn trash_picked(nodes: &[crate::lens::Node], seen: i64, cfg: &Config, label:
 /// Move arbitrary user files (duplicates, large files) to quarantine.
 pub fn trash_files(paths: &[(PathBuf, u64)], cfg: &Config, label: &str) -> Report { trash_seen(paths, i64::MAX, cfg, label) }
 
-/// Did the file change after `seen`, when the list was made? Docnux goes by the size alone.
-pub fn changed(_p: &std::path::Path, _seen: i64) -> bool {
+/// Did the file change after `seen`, when the list was made?
+pub fn changed(p: &Path, seen: i64) -> bool {
     #[cfg(target_os = "macos")]
-    return std::fs::symlink_metadata(_p).map_or(true, |m| crate::mac::vet::written(&m) > _seen);
+    let at = crate::mac::vet::written;
+    // the second one also moves when another file with an old date takes the place
     #[cfg(not(target_os = "macos"))]
-    false
+    let at = |m: &std::fs::Metadata| { use std::os::unix::fs::MetadataExt; m.mtime().max(m.ctime()) };
+    std::fs::symlink_metadata(p).map_or(true, |m| at(&m) > seen)
+}
+const CHANGED: &str = "changed since the scan";
+
+/// `trash_files`, for a list that was made at `seen`. A file that changed since then stays.
+pub fn trash_seen(paths: &[(PathBuf, u64)], seen: i64, cfg: &Config, label: &str) -> Report { trash_if(paths, seen, cfg, label, &|_| Ok(())) }
+
+/// One of several files with the same content, and those that are to stay.
+#[derive(Clone, Debug)]
+pub struct Duplicate { pub path: PathBuf, pub bytes: u64, pub stays: Vec<PathBuf> }
+
+/// Move duplicates. Right before each of them goes, one of the others has to be there still, as the scan saw it.
+pub fn trash_duplicates(v: &[Duplicate], seen: i64, cfg: &Config, label: &str) -> Report {
+    let ok = |p: &Path, bytes: u64| crate::dupes::intact(p, bytes) && !changed(p, seen);
+    let list: Vec<(PathBuf, u64)> = v.iter().map(|d| (d.path.clone(), d.bytes)).collect();
+    trash_if(&list, seen, cfg, label, &|i| {
+        let d = &v[i];
+        if !ok(&d.path, d.bytes) { return Err(CHANGED.into()); }
+        if !d.stays.iter().any(|s| *s != d.path && ok(s, d.bytes)) { return Err("the copy that was to stay is gone or changed, so this one stays".into()); }
+        Ok(())
+    })
 }
 
-/// `trash_files`, for a list that was made at `_seen`. DocMac leaves a file that changed since.
-pub fn trash_seen(paths: &[(PathBuf, u64)], _seen: i64, cfg: &Config, label: &str) -> Report {
+/// `also` is asked about each place in the list right before it goes.
+fn trash_if(paths: &[(PathBuf, u64)], seen: i64, cfg: &Config, label: &str, also: &dyn Fn(usize) -> Result<(), String>) -> Report {
     let mut rep = Report { dry_run: cfg.dry_run, ..Default::default() };
     let mut b = quarantine::new_batch(label);
+    let held = quarantine::dir();
     #[cfg(target_os = "macos")]
     let gate = crate::mac::Gate::new();
-    for (p, bytes) in paths {
-        let ok = guard::validate_under(p, &[crate::paths::home()]);
+    for (i, (p, bytes)) in paths.iter().enumerate() {
+        let ok = guard::validate_under(p, &[crate::paths::home()]).and_then(|_| if p.starts_with(&held) || held.starts_with(p) { Err("is part of the Quarantine".into()) } else { Ok(()) });
         #[cfg(target_os = "macos")]
-        let ok = ok.and_then(|_| gate.own_file(p, _seen));
+        let ok = ok.and_then(|_| gate.own_file(p, seen));
+        #[cfg(not(target_os = "macos"))]
+        let ok = ok.and_then(|_| if changed(p, seen) { Err(CHANGED.into()) } else { Ok(()) });
+        let ok = ok.and_then(|_| also(i));
         if let Err(e) = ok { rep.errors.push(format!("{}: {}", p.display(), e)); continue; }
         if cfg.dry_run { rep.freed += bytes; rep.removed += 1; continue; }
         let keep = cfg.quarantine_days > 0 || cfg!(target_os = "macos");

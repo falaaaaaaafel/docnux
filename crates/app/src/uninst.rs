@@ -15,6 +15,8 @@ pub struct Page {
     /// Ticked apps, by key. They stay ticked while a search hides them.
     picked: HashSet<String>,
     parts: HashMap<String, Vec<Part>>,
+    /// Files that the user ticked or left out, by app. The list is made anew after every removal.
+    chosen: HashMap<(String, PathBuf), bool>,
     looking: HashSet<String>,
     /// The app whose files are listed in the drawer.
     open: Option<App>,
@@ -25,6 +27,12 @@ fn list<'a>(ui: &MainWindow, p: &'a Page) -> &'a [App] { if ui.global::<AppState
 fn picked<'a>(ui: &MainWindow, p: &'a Page) -> Vec<&'a App> { list(ui, p).iter().filter(|x| p.picked.contains(&x.key())).collect() }
 /// Do the leftovers go along? Of an app that is gone there is nothing else.
 fn with_parts(ui: &MainWindow) -> bool { let a = ui.global::<AppState>(); a.get_app_left() || a.get_app_view() == GONE }
+impl Page {
+    fn keep(&mut self, k: String, mut v: Vec<Part>) {
+        for f in &mut v { if let Some(on) = self.chosen.get(&(k.clone(), f.path.clone())) { f.on = *on; } }
+        self.parts.insert(k, v);
+    }
+}
 fn on(p: &Page, app: &App) -> Vec<Part> { p.parts.get(&app.key()).into_iter().flatten().filter(|x| x.on).cloned().collect() }
 
 pub fn open(ui: &MainWindow, st: &mut State) { if st.apps.all.is_empty() && !ui.global::<AppState>().get_apps_busy() { load(ui, st); } }
@@ -42,7 +50,7 @@ pub fn load(ui: &MainWindow, st: &mut State) {
         post(move |ui, st| {
             let p = &mut st.apps;
             p.all = all; p.parts.clear(); p.looking.clear();
-            p.gone = rest.map(|v| v.into_iter().map(|(app, parts)| { p.parts.insert(app.key(), parts); app }).collect());
+            p.gone = rest.map(|v| v.into_iter().map(|(app, parts)| { p.keep(app.key(), parts); app }).collect());
             let there: HashSet<String> = p.all.iter().chain(p.gone.iter().flatten()).map(|x| x.key()).collect();
             p.picked.retain(|k| there.contains(k));
             let a = ui.global::<AppState>();
@@ -126,7 +134,7 @@ fn look(ui: &MainWindow, st: &mut State) {
     std::thread::spawn(move || {
         for x in want {
             let parts = apps::parts(&x);
-            post(move |ui, st| { let k = x.key(); if st.apps.looking.remove(&k) { st.apps.parts.insert(k, parts); show(ui, st); } });
+            post(move |ui, st| { let k = x.key(); if st.apps.looking.remove(&k) { st.apps.keep(k, parts); show(ui, st); } });
         }
     });
 }
@@ -178,8 +186,11 @@ pub fn toggle_part(ui: &MainWindow, st: &mut State, i: i32) {
     let Some(k) = st.apps.open.as_ref().map(|x| x.key()) else { return };
     let Some(f) = st.apps.parts.get_mut(&k).and_then(|v| v.get_mut(i as usize)) else { return };
     f.on = !f.on;
-    // a tick here means that it should go
-    if f.on { ui.global::<AppState>().set_app_left(true); }
+    let on = f.on;
+    let path = f.path.clone();
+    st.apps.chosen.insert((k, path), on);
+    // that switch is for all apps, so one tick does not turn it on
+    if on && !with_parts(ui) { toast(ui, st, "Ticked, but leftovers only go along while “Remove leftovers too” is on"); }
     show(ui, st);
 }
 
@@ -207,7 +218,7 @@ pub fn watch(ui: &MainWindow, st: &mut State) {
     show_busy(ui, Busy::default());
     ui.global::<AppState>().set_ask_quitting(false);
     st.ask_ticks = 0;
-    if !ui.global::<AppState>().get_mac() || asked(st).is_empty() { st.ask_timer.stop(); return; }
+    if !ui.global::<AppState>().get_mac() || st.cfg.dry_run || asked(st).is_empty() { st.ask_timer.stop(); return; }
     look_busy(st);
     st.ask_timer.start(TimerMode::Repeated, Duration::from_millis(1500), || { ctx(|ui, st| {
         let a = ui.global::<AppState>();
@@ -225,8 +236,10 @@ fn look_busy(st: &State) {
 fn show_busy(ui: &MainWindow, b: Busy) {
     let a = ui.global::<AppState>();
     a.set_ask_running_count(b.open.len() as i32);
-    a.set_ask_running(ss(b.open.join(", "))); a.set_ask_sync(ss(b.sync.join(", "))); a.set_ask_helpers(ss(b.helpers.join(", "))); a.set_ask_finder(ss(b.finder.join(", ")));
+    a.set_ask_running(ss(names(&b.open))); a.set_ask_sync(ss(names(&b.sync))); a.set_ask_helpers(ss(names(&b.helpers))); a.set_ask_finder(ss(names(&b.finder)));
 }
+/// The first few, and how many more there are.
+fn names(v: &[String]) -> String { if v.len() > 5 { format!("{}, +{}", v[..4].join(", "), v.len() - 4) } else { v.join(", ") } }
 pub fn quit(ui: &MainWindow, st: &mut State) {
     ui.global::<AppState>().set_ask_quitting(true);
     st.ask_ticks = 0;

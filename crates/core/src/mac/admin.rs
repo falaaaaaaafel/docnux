@@ -181,10 +181,7 @@ fn restore(id: i64) -> Result<Restored, String> {
     Ok(r)
 }
 
-fn purge(id: i64) -> Result<Restored, String> {
-    if !quarantine::purge_in(Store::Locked, id) { return Err("a cleanup is still using this batch".into()); }
-    if std::fs::symlink_metadata(Store::Locked.batch(id)).is_ok() { Err("could not be deleted completely".into()) } else { Ok(Restored::default()) }
-}
+fn purge(id: i64) -> Result<Restored, String> { quarantine::purge_in(Store::Locked, id).map(|_| Restored::default()) }
 
 /// The locked Quarantine, and every folder above it, can only be changed by an administrator. Otherwise someone could
 /// put a link in its place and have files moved to wherever they like.

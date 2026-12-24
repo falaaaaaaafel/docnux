@@ -74,7 +74,7 @@ component RulePage inherits Page {
         meta: AppState.scan-state >= 2 ? [{ name: @tr("Selected"), value: @tr("{} of {}", root.sel-count, root.rows.length - root.held) }, { name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
         stamp: AppState.flash != "" ? @tr("Freed {}", AppState.flash) : "";
         total: AppState.scan-state == 0 ? "–" : AppState.scan-state == 1 ? AppState.found-text : root.sel-text; total-label: AppState.scan-state == 1 ? @tr("Found") : @tr("Total");
-        note: AppState.scan-state == 2 && AppState.mac ? @tr("Caches that apps make again are deleted. The rest goes to Quarantine.") : AppState.scan-state == 2 ? @tr("Safe and system items are deleted. The rest goes to Quarantine.") : AppState.scan-state == 0 ? @tr("The scan only reads.") : "";
+        note: AppState.scan-state == 2 && AppState.mac ? @tr("Caches that apps make again are deleted. The rest goes to Quarantine.") : AppState.scan-state == 2 ? (AppState.q-days == 0 ? @tr("Quarantine is off in Settings, so everything is deleted for good.") : @tr("Safe and system items are deleted. The rest goes to Quarantine.")) : AppState.scan-state == 0 ? @tr("The scan only reads.") : "";
         busy: root.busy; progress: AppState.scan-state == 1 ? AppState.progress : -1; busy-text: AppState.scan-state == 3 ? @tr("Cleaning…") : @tr("Scanning, {}%", Math.round(AppState.progress * 100));
         icon: AppState.scan-state == 0 ? Ic.search : -1; enabled: AppState.scan-state == 0 || root.sel-count > 0;
         button: AppState.scan-state == 0 ? @tr("Start scan") : root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
@@ -104,14 +104,15 @@ export component PrivacyPage inherits RulePage {
 component QReceipt inherits Receipt {
     in property <int> n; in property <string> sum; in property <bool> found; in property <string> scan-label;
     callback scan(); callback move();
-    title: AppState.dry-run ? @tr("Dry run, nothing is moved") : @tr("To Quarantine");
+    property <bool> for-good: AppState.q-days == 0;
+    title: AppState.dry-run ? @tr("Dry run, nothing is moved") : root.for-good ? @tr("To delete") : @tr("To Quarantine");
     lines: AppState.lines; count: root.found ? AppState.line-count : 0;
     empty: root.found ? @tr("Nothing selected") : @tr("What you pick is listed here.");
     meta: root.found ? [{ name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
     total: root.found ? root.sum : "–";
-    note: root.found ? @tr("Files move to Quarantine, where you can restore them.") : @tr("The scan only reads.");
+    note: !root.found ? @tr("The scan only reads.") : root.for-good ? @tr("Quarantine is off in Settings, so files are deleted for good.") : @tr("Files move to Quarantine, where you can restore them.");
     icon: root.found ? -1 : Ic.search; enabled: !root.found || root.n > 0;
-    button: !root.found ? root.scan-label : root.n == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", root.sum) : @tr("Move {}", root.sum);
+    button: !root.found ? root.scan-label : root.n == 0 ? (root.for-good ? @tr("Delete") : @tr("Move")) : AppState.dry-run ? @tr("Simulate {}", root.sum) : root.for-good ? @tr("Delete {}…", root.sum) : @tr("Move {}", root.sum);
     act => { if root.found { root.move(); } else { root.scan(); } }
 }
 
@@ -121,7 +122,7 @@ component FilePage inherits Page {
     in property <string> empty-text; in property <string> none-text; in property <string> scan-label;
     in property <string> sel-text; in property <int> sel-count;
     callback scan(); callback toggle(int); callback all(bool); callback clean();
-    again: root.rows.length > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy; redo => { root.scan(); }
+    again: root.rows.length > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy && !AppState.moving; redo => { root.scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if root.rows.length > 0 : PickBar { width: root.lw; n: root.sel-count; all(on) => { root.all(on); } }
         if root.rows.length > 0 : Line { width: root.lw; }
@@ -137,7 +138,7 @@ component FilePage inherits Page {
         if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.done && !root.busy ? root.none-text : root.empty-text; }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: root.sel-count; sum: root.sel-text; found: root.rows.length > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy; busy-text: @tr("Scanning…");
+        n: root.sel-count; sum: root.sel-text; found: root.rows.length > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy || AppState.moving; busy-text: root.busy ? @tr("Scanning…") : @tr("Moving…");
         scan => { root.scan(); } move => { root.clean(); } }
 }
 
@@ -181,7 +182,7 @@ component DupItem inherits Rectangle {
 
 export component DupesPage inherits Page {
     title: @tr("Duplicates"); sub: AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
-    again: AppState.dupes.length > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy; redo => { AppState.dupes-scan(); }
+    again: AppState.dupes.length > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if AppState.dupes.length > 0 : PickBar { width: root.lw; n: AppState.dupe-sel-count; all(on) => { AppState.dupes-all(on); } }
         if AppState.dupes.length > 0 : Line { width: root.lw; }
@@ -191,8 +192,8 @@ export component DupesPage inherits Page {
             text: AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupes.length > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy;
-        busy-text: AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
+        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupes.length > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
+        busy-text: !AppState.dupe-busy ? @tr("Moving…") : AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
         scan => { AppState.dupes-scan(); } move => { AppState.dupes-clean(); } }
 }
 
@@ -295,7 +296,7 @@ export component AppsPage inherits Page {
         lines: AppState.lines; count: root.n > 0 ? AppState.line-count : 0; empty: root.gone ? @tr("Pick what you no longer need.") : @tr("Pick apps to see what goes with them.");
         option: root.n > 0 && AppState.app-left-count > 0 && !root.gone ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
         busy: AppState.apps-busy || AppState.app-working; busy-text: AppState.app-working ? @tr("Removing…") : @tr("Loading apps…"); danger: true; total: root.n == 0 ? "–" : AppState.app-looking ? "…" : AppState.app-sum;
-        note: root.n == 0 ? "" : AppState.app-looking ? @tr("Looking for leftovers…") : !AppState.mac ? (AppState.app-left-count == 0 ? @tr("No leftover files found.") : @tr("Leftovers move to Quarantine."))
+        note: root.n == 0 ? "" : AppState.app-looking ? @tr("Looking for leftovers…") : !AppState.mac ? (AppState.app-left-count == 0 ? @tr("No leftover files found.") : AppState.q-days == 0 ? @tr("Quarantine is off in Settings, so leftovers are deleted for good.") : @tr("Leftovers move to Quarantine."))
             : AppState.app-admin > 0 ? @tr("Moves to Quarantine. macOS asks for an administrator password.") : AppState.app-brew == root.n ? @tr("Homebrew removes the app. Leftovers move to Quarantine.") : @tr("Everything moves to Quarantine, where you can restore it.");
         button: root.gone ? @tr("Remove…") : root.n > 1 ? @tr("Uninstall {}…", root.n) : @tr("Uninstall…"); enabled: root.n > 0 && !AppState.app-looking; act => { AppState.ask(root.gone ? 5 : 2, "", AppState.app-name); } }
 }
@@ -419,7 +420,7 @@ export component SettingsPage inherits Page {
             }
             SetGroup { title: @tr("Cleaning");
                 SetRow { label: @tr("Dry run"); sub: @tr("Show what would happen without deleting anything"); Switch { label: @tr("Dry run"); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } } }
-                SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
+                SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away. Only what you move in Space Lens stays for a day") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
                 SetRow { label: @tr("Select automatically up to"); sub: @tr("Items at or below this risk are preselected"); Stepper { label: @tr("Select automatically up to"); value: @tr("{}% risk", AppState.risk-pct); minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } } }
             }
             SetGroup { title: @tr("Finding files");

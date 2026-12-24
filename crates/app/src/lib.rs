@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 
 slint::include_modules!();
 
+type Go = Box<dyn FnOnce(&MainWindow, &mut State)>;
 /// A destructive action waiting for the user's yes.
-#[derive(Clone)]
-enum Ask { Delete(Vec<held::Key>), Uninstall(Vec<Job>), Reset(Job), Gone(Vec<Job>), EndProcess(u32) }
+enum Ask { Delete(Vec<held::Key>), Uninstall(Vec<Job>), Reset(Job), Gone(Vec<Job>), EndProcess(u32), Files(usize, Go) }
 
 struct State {
     motion_timer: Timer,
@@ -46,6 +46,7 @@ struct State {
     distro: Distro,
     findings: Vec<Finding>,
     selected: HashSet<String>,
+    unticked: HashSet<String>,                // what the user took out, so that the next scan does not put it back
     scan_prog: Arc<scan::Progress>,
     flash: Option<String>,
     // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found
@@ -257,8 +258,9 @@ fn update_target_text(ui: &MainWindow, st: &State) {
 
 fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     findings.sort_by(|a, b| b.bytes.cmp(&a.bytes));
-    st.selected = findings.iter().filter(|f| pickable(f) && f.risk <= st.cfg.risk_auto).map(|f| f.id.clone()).collect();
+    st.selected = findings.iter().filter(|f| pickable(f) && f.risk <= st.cfg.risk_auto && !st.unticked.contains(&f.id)).map(|f| f.id.clone()).collect();
     st.findings = findings;
+    st.last_click = None;
     st.disk = lens::disk(std::path::Path::new("/"));
     let safe: u64 = st.findings.iter().filter(|f| risk::tier(f.risk) == Tier::Safe && pickable(f)).map(|f| f.bytes).sum();
     let score = risk::health(safe, st.disk.0, st.disk.1);
@@ -342,7 +344,13 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     let a = ui.global::<AppState>();
     if a.get_scan_state() == 3 { return; }
     let sel: Vec<Finding> = st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id) && f.hold == Hold::None).cloned().collect();
-    if sel.is_empty() { return; }
+    if sel.is_empty() || moving(ui) { return; }
+    // the others are deleted right away also when Quarantine is on
+    let n = sel.iter().filter(|f| f.scope == Scope::User && !(f.direct && risk::tier(f.risk) == Tier::Safe)).count();
+    unless_for_good(ui, st, n, move |ui, st| clean_now(ui, st, sel));
+}
+fn clean_now(ui: &MainWindow, st: &mut State, sel: Vec<Finding>) {
+    let a = ui.global::<AppState>();
     let cfg = st.cfg.clone(); let d = st.distro.clone();
     let dry = cfg.dry_run;
     a.set_scan_state(3);
@@ -363,9 +371,12 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     });
 }
 
-fn set_selection(st: &mut State, f: impl Fn(&Finding) -> bool) {
-    st.selected = st.findings.iter().filter(|x| f(x)).map(|x| x.id.clone()).collect();
+/// Tick what `f` says on one page. The ticks on the others stay.
+fn set_selection(st: &mut State, scope: i32, f: impl Fn(&Finding) -> bool) {
+    st.selected = st.findings.iter().filter(|x| if in_scope(x, scope) { f(x) } else { st.selected.contains(&x.id) }).map(|x| x.id.clone()).collect();
 }
+/// What the current page shows of a scan, as `in_scope` takes it.
+fn scope_of(ui: &MainWindow) -> i32 { match ui.global::<AppState>().get_page() { 1 => 0, 2 => 1, _ => 2 } }
 
 // ---------- monitor ----------
 fn mon_tick(ui: &MainWindow, st: &mut State) {
@@ -555,10 +566,18 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     }
 }
 
-/// `seen` is when the list was made.
-fn run_trash(list: Vec<(PathBuf, u64)>, seen: i64, label: &'static str, st: &State, done: impl FnOnce(&MainWindow, &mut State, clean::Report) + Send + 'static) {
+/// Move files with `work`. Until it is done the lists stay as they are: a second move, or a tick in between, could take
+/// the copy that the first one counts on.
+fn run_trash(ui: &MainWindow, st: &State, work: impl FnOnce(&Config) -> clean::Report + Send + 'static, done: impl FnOnce(&MainWindow, &mut State, clean::Report) + Send + 'static) {
+    if moving(ui) { return; }
+    ui.global::<AppState>().set_moving(true);
     let cfg = st.cfg.clone();
-    std::thread::spawn(move || { let rep = clean::trash_seen(&list, seen, &cfg, label); post(move |ui, st| done(ui, st, rep)); });
+    std::thread::spawn(move || { let rep = work(&cfg); post(move |ui, st| { ui.global::<AppState>().set_moving(false); done(ui, st, rep) }); });
+}
+fn moving(ui: &MainWindow) -> bool { ui.global::<AppState>().get_moving() }
+/// `n` things go for good when Quarantine is off, so that needs a yes first.
+fn unless_for_good(ui: &MainWindow, st: &mut State, n: usize, go: impl FnOnce(&MainWindow, &mut State) + 'static) {
+    if n == 0 || st.cfg.dry_run || st.cfg.quarantine_days > 0 { go(ui, st) } else { ask(ui, st, 6, "", Ask::Files(n, Box::new(go))) }
 }
 
 fn report_msg(rep: &clean::Report, dry: bool) -> String {
@@ -594,17 +613,20 @@ fn wire(ui: &MainWindow) {
     a.on_clean(|s| { ctx(|ui, st| start_clean(ui, st, s)); });
     a.on_toggle_rule(|id| { ctx(|ui, st| { let id = id.to_string(); if st.findings.iter().any(|f| f.id == id && f.hold != Hold::None) { return; } 
         // the rows of this page, in the order they are shown
-        let scope = match ui.global::<AppState>().get_page() { 1 => 0, 2 => 1, _ => 2 };
+        let scope = scope_of(ui);
         let rows: Vec<(String, bool)> = st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| (f.id.clone(), f.hold == Hold::None)).collect();
         let Some(i) = rows.iter().position(|r| r.0 == id) else { return };
         let Some((_, span)) = pick::click(ui, st, i as i32, rows.len()) else { return };
         let on = !st.selected.contains(&id);
-        for (id, free) in &rows[span] { if on && *free { st.selected.insert(id.clone()); } else { st.selected.remove(id); } }
+        for (id, free) in &rows[span] { if on && *free { st.selected.insert(id.clone()); st.unticked.remove(id); } else { st.selected.remove(id); if !on { st.unticked.insert(id.clone()); } } }
         refresh(ui, st);
     }); });
     a.on_preset(|p| { ctx(|ui, st| {
         let thr = st.cfg.risk_auto;
-        match p { 0 => set_selection(st, |f| pickable(f) && f.risk <= thr), 1 => st.selected.clear(), _ => set_selection(st, pickable) }
+        let scope = scope_of(ui);
+        match p { 0 => set_selection(st, scope, |f| pickable(f) && f.risk <= thr), 1 => set_selection(st, scope, |_| false), _ => set_selection(st, scope, pickable) }
+        let here = || st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| f.id.clone());
+        if p == 1 { st.unticked.extend(here()); } else { for id in here() { st.unticked.remove(&id); } }
         ui.global::<AppState>().set_target(0.0);
         refresh(ui, st);
     }); });
@@ -624,6 +646,7 @@ fn wire(ui: &MainWindow) {
         a.set_sheet_size(ss(fmt::bytes(f.bytes))); a.set_sheet_cat(ss(f.cat.label()));
         a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
         a.set_sheet_action(ss(if f.hold == Hold::ViewOnly { f.desc.clone() } else if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
+            _ if st.cfg.quarantine_days == 0 && f.scope != Scope::System => "Deleted for good, because Quarantine is off in Settings.".to_string(),
             // only a fixed list of caches is deleted without a stop in Quarantine
             Tier::Safe if !f.direct => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
             Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
@@ -641,7 +664,7 @@ fn wire(ui: &MainWindow) {
     // duplicates
     a.on_dupes_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
-        if a.get_dupe_busy() { return; }
+        if a.get_dupe_busy() || a.get_moving() { return; }
         a.set_dupe_busy(true); a.set_dupes(model(vec![])); a.set_dupe_sel_count(0); st.dup_at = fmt::now();
         let pr = Arc::new(dupes::Progress::default()); st.dup_prog = pr.clone();
         let p2 = pr.clone();
@@ -673,11 +696,13 @@ fn wire(ui: &MainWindow) {
                 a.set_dupes(model(rows));
                 a.set_dupe_busy(false); a.set_dupe_done(true);
                 a.set_dupe_groups(groups.len() as i32); a.set_dupe_wasted(ss(fmt::bytes(wasted)));
+                st.last_click = None;
                 dup_totals(ui, st);
             });
         });
     }); });
     a.on_dupe_toggle(|i| { ctx(|ui, st| {
+        if moving(ui) { return; }
         let len = st.dup_rows.len();
         let Some((i, span)) = pick::click(ui, st, i, len) else { return };
         if st.dup_rows[i].1.is_none() { return; }
@@ -686,24 +711,20 @@ fn wire(ui: &MainWindow) {
         dup_totals(ui, st);
     }); });
     a.on_dupes_all(|on| { ctx(|ui, st| {
+        if moving(ui) { return; }
         // all of them, except the copy that the scan chose to keep
         let rows = ui.global::<AppState>().get_dupes();
         for i in 0..st.dup_rows.len() { st.dup_checked[i] = on && st.dup_rows[i].1.is_some() && rows.row_data(i).is_some_and(|r| !r.keep); }
         dup_totals(ui, st);
     }); });
     a.on_dupes_clean(|| { ctx(|ui, st| {
-        // files may have changed since the scan: a group is only touched while an unticked copy is still there
         let seen = st.dup_at;
-        let intact = |p: &std::path::Path, size: u64| dupes::intact(p, size) && !clean::changed(p, seen);
-        let safe: std::collections::HashSet<usize> = st.dup_rows.iter().enumerate().filter(|(i, _)| !st.dup_checked[*i])
-            .filter_map(|(_, r)| r.1.as_ref().filter(|(p, size)| intact(p, *size)).map(|_| r.0)).collect();
-        let list: Vec<(PathBuf, u64)> = st.dup_rows.iter().enumerate().filter(|(i, r)| st.dup_checked[*i] && safe.contains(&r.0)).filter_map(|(_, r)| r.1.clone()).filter(|(p, size)| intact(p, *size)).collect();
-        if list.is_empty() { toast(ui, st, "These files changed since the scan. Scan again first."); return; }
+        let list = pick::duplicates(&st.dup_rows, &st.dup_checked);
+        if list.is_empty() || moving(ui) { return; }
         let dry = st.cfg.dry_run;
-        let _ = ui;
-        run_trash(list, seen, "Duplicates", st, move |ui, st, rep| {
+        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_duplicates(&list, seen, cfg, "Duplicates"), move |ui, st, rep| {
             report(ui, st, &rep, dry);
-            if !dry { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
+            if !dry { st.last_click = None; st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
                 let a = ui.global::<AppState>();
                 let mut keep_rows = vec![]; let mut nr = vec![]; let mut nc = vec![];
                 let model_rows = a.get_dupes();
@@ -717,7 +738,7 @@ fn wire(ui: &MainWindow) {
                 a.set_dupe_wasted(ss(fmt::bytes(left)));
                 a.set_dupes(model(keep_rows)); dup_totals(ui, st);
             }
-        });
+        }));
     }); });
 
     // lens
@@ -748,23 +769,20 @@ fn wire(ui: &MainWindow) {
     a.on_lens_goto(|k| { ctx(|ui, st| { let p = if k == 0 { paths::home() } else { PathBuf::from("/") }; load_lens(ui, st, p); }); });
     a.on_lens_trash(|| { ctx(|ui, st| {
         let nodes: Vec<lens::Node> = st.lens_nodes.iter().zip(&st.lens_checked).filter(|x| *x.1).filter_map(|x| x.0.clone()).collect();
-        if nodes.is_empty() || ui.global::<AppState>().get_lens_busy() { return; }
-        let (cfg, seen) = (st.cfg.clone(), st.lens_at);
+        if nodes.is_empty() || ui.global::<AppState>().get_lens_busy() || moving(ui) { return; }
+        let (dry, seen) = (st.cfg.dry_run, st.lens_at);
         ui.global::<AppState>().set_lens_busy(true);
-        std::thread::spawn(move || {
-            let rep = clean::trash_picked(&nodes, seen, &cfg, "Space Lens");
-            post(move |ui, st| {
-                report(ui, st, &rep, cfg.dry_run);
-                ui.global::<AppState>().set_lens_picking(false);
-                let p = st.lens_path.clone(); load_lens(ui, st, p);
-            });
+        run_trash(ui, st, move |cfg| clean::trash_picked(&nodes, seen, cfg, "Space Lens"), move |ui, st, rep| {
+            report(ui, st, &rep, dry);
+            ui.global::<AppState>().set_lens_picking(false);
+            let p = st.lens_path.clone(); load_lens(ui, st, p);
         });
     }); });
 
     // large files
     a.on_large_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
-        if a.get_large_busy() { return; }
+        if a.get_large_busy() || a.get_moving() { return; }
         a.set_large_busy(true); a.set_large(model(vec![])); a.set_large_sel_count(0); st.large_at = fmt::now();
         let min = st.cfg.large_min_mb * 1024 * 1024;
         let home = paths::home();
@@ -778,22 +796,26 @@ fn wire(ui: &MainWindow) {
                     age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()) }).collect()));
                 a.set_large_total(ss(fmt::bytes(tot))); a.set_large_done(true);
                 st.large_checked = vec![false; v.len()]; st.large = v;
+                st.last_click = None;
                 a.set_large_busy(false); large_totals(ui, st);
             });
         });
     }); });
     a.on_large_toggle(|i| { ctx(|ui, st| {
+        if moving(ui) { return; }
         let len = st.large_checked.len();
         let Some((i, span)) = pick::click(ui, st, i, len) else { return };
         let to = !st.large_checked[i];
         st.large_checked[span].fill(to);
         large_totals(ui, st);
     }); });
-    a.on_large_all(|on| { ctx(|ui, st| { st.large_checked.fill(on); large_totals(ui, st); }); });
-    a.on_large_clean(|| { ctx(|_ui, st| {
+    a.on_large_all(|on| { ctx(|ui, st| { if moving(ui) { return; } st.large_checked.fill(on); large_totals(ui, st); }); });
+    a.on_large_clean(|| { ctx(|ui, st| {
         let list: Vec<(PathBuf, u64)> = st.large.iter().enumerate().filter(|(i, _)| st.large_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
         let dry = st.cfg.dry_run;
-        run_trash(list, st.large_at, "Large files", st, move |ui, st, rep| {
+        if list.is_empty() || moving(ui) { return; }
+        let seen = st.large_at;
+        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_seen(&list, seen, cfg, "Large files"), move |ui, st, rep| {
             report(ui, st, &rep, dry);
             if !dry {
                 st.last_click = None;
@@ -804,13 +826,13 @@ fn wire(ui: &MainWindow) {
                 st.large = keep.iter().map(|&i| st.large[i].clone()).collect(); st.large_checked = vec![false; st.large.len()];
                 a.set_large(model(rows)); a.set_large_total(ss(fmt::bytes(st.large.iter().map(|b| b.bytes).sum()))); large_totals(ui, st);
             }
-        });
+        }));
     }); });
 
     // media
     a.on_media_scan(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
-        if a.get_media_busy() { return; }
+        if a.get_media_busy() || a.get_moving() { return; }
         a.set_media_busy(true); a.set_media(model(vec![])); a.set_media_sel_count(0); st.media_at = fmt::now();
         let (ad, ld) = (st.cfg.artifact_days as f32 / 3.0, st.cfg.artifact_days as f32);
         std::thread::spawn(move || {
@@ -824,22 +846,26 @@ fn wire(ui: &MainWindow) {
                         age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i } } }).collect()));
                 a.set_media_total(ss(fmt::bytes(tot))); a.set_media_done(true);
                 st.media_checked = vec![false; v.len()]; st.media = v;
+                st.last_click = None;
                 a.set_media_busy(false); media_totals(ui, st);
             });
         });
     }); });
     a.on_media_toggle(|i| { ctx(|ui, st| {
+        if moving(ui) { return; }
         let len = st.media_checked.len();
         let Some((i, span)) = pick::click(ui, st, i, len) else { return };
         let to = !st.media_checked[i];
         st.media_checked[span].fill(to);
         media_totals(ui, st);
     }); });
-    a.on_media_all(|on| { ctx(|ui, st| { st.media_checked.fill(on); media_totals(ui, st); }); });
-    a.on_media_clean(|| { ctx(|_ui, st| {
+    a.on_media_all(|on| { ctx(|ui, st| { if moving(ui) { return; } st.media_checked.fill(on); media_totals(ui, st); }); });
+    a.on_media_clean(|| { ctx(|ui, st| {
         let list: Vec<(PathBuf, u64)> = st.media.iter().enumerate().filter(|(i, _)| st.media_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
         let dry = st.cfg.dry_run;
-        run_trash(list, st.media_at, "Media & downloads", st, move |ui, st, rep| {
+        if list.is_empty() || moving(ui) { return; }
+        let seen = st.media_at;
+        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_seen(&list, seen, cfg, "Media & downloads"), move |ui, st, rep| {
             report(ui, st, &rep, dry);
             if !dry {
                 st.last_click = None;
@@ -850,7 +876,7 @@ fn wire(ui: &MainWindow) {
                 st.media = keep.iter().map(|&i| st.media[i].clone()).collect(); st.media_checked = vec![false; st.media.len()];
                 a.set_media(model(rows)); a.set_media_total(ss(fmt::bytes(st.media.iter().map(|b| b.bytes).sum()))); media_totals(ui, st);
             }
-        });
+        }));
     }); });
 
     // malware (ClamAV)
@@ -957,6 +983,7 @@ fn wire(ui: &MainWindow) {
             Some(Ask::Uninstall(jobs)) => uninst::run(ui, st, jobs, "removed"),
             Some(Ask::Gone(jobs)) => uninst::run(ui, st, jobs, "cleaned up"),
             Some(Ask::Reset(job)) => { uninst::close_parts(ui, st); uninst::run(ui, st, vec![job], "reset"); }
+            Some(Ask::Files(_, go)) => go(ui, st),
             Some(Ask::EndProcess(pid)) => { let ok = monitor::terminate(pid); toast(ui, st, if ok { "Asked the process to quit" } else { "You are not allowed to end that process" }); }
             None => {}
         }
@@ -1019,20 +1046,25 @@ fn wire(ui: &MainWindow) {
 /// Ask before something that cannot simply be taken back. More than one thing is listed, so that nothing goes unseen.
 fn ask(ui: &MainWindow, st: &mut State, kind: i32, name: &str, what: Ask) {
     let a = ui.global::<AppState>();
-    let lines: Vec<(String, u64)> = match &what {
-        Ask::Uninstall(v) | Ask::Gone(v) => v.iter().map(|j| (j.app.name.clone(), j.bytes())).collect(),
-        Ask::Delete(v) if kind == 1 => v.iter().filter_map(|k| held::name(st, *k)).collect(),
+    // `on` is for a file that goes along with the line above it
+    let line = |n: String, b: u64, on: bool| RLine { name: ss(n), value: ss(fmt::bytes(b)), on };
+    let of = |j: &Job| std::iter::once(line(j.app.name.clone(), j.bytes(), false)).chain(j.parts.iter().map(|p| line(tilde(&p.path), p.bytes, true))).collect::<Vec<_>>();
+    let lines: Vec<RLine> = match &what {
+        Ask::Uninstall(v) | Ask::Gone(v) => v.iter().flat_map(of).collect(),
+        Ask::Reset(j) => of(j),
+        Ask::Delete(v) if kind == 1 => v.iter().filter_map(|k| held::name(st, *k)).map(|(n, b)| line(n, b, false)).collect(),
         _ => vec![],
     };
     let admin = match &what {
         Ask::Uninstall(v) | Ask::Gone(v) => v.iter().any(|j| os::needs_admin(j)),
         Ask::Reset(j) => os::needs_admin(j),
         Ask::Delete(v) => v.iter().any(|k| k.0 == quarantine::Store::Locked),
-        Ask::EndProcess(_) => false,
+        Ask::EndProcess(_) | Ask::Files(..) => false,
     };
     // the only batch that is ticked has no name in the call
-    a.set_ask_name(ss(if name.is_empty() { lines.first().map_or("", |l| l.0.as_str()) } else { name }));
-    a.set_ask_lines(model(lines.into_iter().map(|(n, b)| RLine { name: ss(n), value: ss(fmt::bytes(b)), on: false }).collect()));
+    a.set_ask_name(ss(if name.is_empty() { lines.first().map_or("", |l| l.name.as_str()) } else { name }));
+    a.set_ask_count(if let Ask::Files(n, _) = &what { *n as i32 } else { lines.iter().filter(|l| !l.on).count() as i32 });
+    a.set_ask_lines(model(lines));
     a.set_ask_admin(admin); a.set_ask_kind(kind); a.set_ask_open(true);
     st.pending = Some(what);
     uninst::watch(ui, st);
@@ -1109,7 +1141,7 @@ pub fn run(version: &'static str) {
     let cfg_sound = cfg.sound;
     ST.with(|s| *s.borrow_mut() = Some(State {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
-        cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
+        cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
         dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], dup_at: 0, lens_at: 0, large_at: 0, media_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
         large: vec![], large_checked: vec![], apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], sampler: Sampler::new(),

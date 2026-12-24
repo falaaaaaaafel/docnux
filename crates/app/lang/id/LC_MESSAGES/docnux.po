@@ -844,8 +844,8 @@ msgid "Keep in Quarantine"
 msgstr "Simpan di Karantina"
 
 #: ui/pages.slint
-msgid "Items are deleted for good right away"
-msgstr "Item langsung dihapus selamanya"
+msgid "Items are deleted for good right away. Only what you move in Space Lens stays for a day"
+msgstr "Item langsung dihapus permanen. Hanya yang kamu pindahkan di Space Lens disimpan sehari"
 
 #: ui/pages.slint
 msgid "After that, items are deleted for good"
@@ -1570,9 +1570,43 @@ msgid "Syncs files and is still running: {}. Quit it from its own menu when it i
 msgstr "Menyinkronkan file dan masih berjalan: {}. Tutup dari menunya sendiri kalau sudah selesai. Kalau tidak, aplikasi ini dilewati."
 
 #: ui/app.slint
-msgid "Has a system extension that only Finder can remove, so it is skipped: {}. Move the app to the Trash in Finder, then come back for its leftovers."
-msgstr "Punya ekstensi sistem yang hanya bisa dihapus Finder, jadi dilewati: {}. Pindahkan aplikasinya ke Trash lewat Finder, lalu kembali ke sini untuk sisanya."
+msgid "Skipped, because only Finder can remove its system extension: {}. Move it to the Trash there, then come back for its leftovers."
+msgstr "Dilewati, karena ekstensi sistemnya hanya bisa dihapus Finder: {}. Pindahkan ke Trash dari sana, lalu kembali ke sini untuk sisanya."
 
 #: ui/app.slint
 msgid "Show in Finder"
 msgstr "Tampilkan di Finder"
+
+#: ui/app.slint
+msgid "Delete {n} item for good?"
+msgid_plural "Delete {n} items for good?"
+msgstr[0] "Hapus {n} item secara permanen?"
+
+#: ui/app.slint
+msgid "Quarantine is off in Settings, so you will not be able to restore them."
+msgstr "Karantina dimatikan di Pengaturan, jadi item ini tidak bisa dipulihkan."
+
+#: ui/app.slint
+msgid "The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good."
+msgid_plural "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good."
+msgstr[0] "Aplikasi dihapus. Karantina dimatikan di Pengaturan, jadi file sisanya dihapus permanen."
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so everything is deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi semuanya dihapus permanen."
+
+#: ui/pages.slint
+msgid "To delete"
+msgstr "Akan dihapus"
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so files are deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi file dihapus permanen."
+
+#: ui/pages.slint
+msgid "Moving…"
+msgstr "Memindahkan…"
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so leftovers are deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi file sisa dihapus permanen."

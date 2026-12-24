@@ -213,11 +213,14 @@ export global AppState {
     in-out property <string> fix-cmd: "";
     in-out property <bool> fix-busy: false;
 
+    in-out property <bool> moving: false;      // files are on their way, so the lists stay as they are
+
     // confirmation for anything that cannot be undone
     in-out property <bool> ask-open: false;
-    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete batches, 2 uninstall apps, 3 end process, 4 reset an app, 5 files of apps that are gone
+    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete batches, 2 uninstall apps, 3 end process, 4 reset an app, 5 files of apps that are gone, 6 files while Quarantine is off
     in-out property <string> ask-name: "";
-    in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one
+    in-out property <int> ask-count: 0;
+    in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one. `on` is a file that goes along
     in-out property <bool> ask-admin: false;   // macOS will ask for the password of an administrator
     // what still runs of the apps it is about (macOS)
     in-out property <string> ask-running: "";

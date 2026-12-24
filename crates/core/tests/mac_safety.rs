@@ -367,7 +367,7 @@ fn quarantine_keeps_and_gives_back() {
     assert_eq!(Config::default().quarantine_days, 30);
     let id = quarantine::list()[0].id;
     fs::set_permissions(quarantine::dir().join(id.to_string()).join("0"), fs::Permissions::from_mode(0o500)).unwrap();
-    quarantine::purge(id);
+    quarantine::purge(id).unwrap();
     assert!(quarantine::list().is_empty());
 }
 

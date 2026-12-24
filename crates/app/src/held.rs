@@ -55,7 +55,7 @@ pub fn act(ui: &MainWindow, st: &mut State, keys: Vec<Key>, restore: bool) {
     let names: Vec<String> = keys.iter().map(|k| name(st, *k).map_or(String::new(), |n| n.0)).collect();
     std::thread::spawn(move || {
         let mut out: Vec<(Key, Result<Restored, String>)> = keys.iter().filter(|k| k.0 == Store::Own).map(|k| (*k,
-            if restore { quarantine::restore(k.1) } else if quarantine::purge(k.1) { Ok(Restored::default()) } else { Err("a cleanup is still using this batch".into()) })).collect();
+            if restore { quarantine::restore(k.1) } else { quarantine::purge(k.1).map(|_| Restored::default()) })).collect();
         let locked: Vec<i64> = keys.iter().filter(|k| k.0 == Store::Locked).map(|k| k.1).collect();
         if !locked.is_empty() {
             match os::locked(&locked, restore) {
