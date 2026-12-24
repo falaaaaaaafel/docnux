@@ -17,7 +17,7 @@ packaging/docmac/demo.sh
 - [ ] **Select all**, then **Clean**. No error appears.
 - [ ] **Quarantine** has the cleanup. Restore it, then scan again: the restored files are back in the list.
 - [ ] **Uninstaller**: search for “Demo” and look at **Radio Demo**. Its folder “Radio Demo” is listed, but not ticked.
-- [ ] Press **Select all** and uninstall the four apps with one question. The result lists all four.
+- [ ] Press **Select all** and uninstall the four apps with one question. If one is open, a list says which was skipped.
 - [ ] Restore them in **Quarantine**, then **Reset** only Paint Demo. The app is still there, its data is in Quarantine.
 - [ ] **Uninstaller → Leftovers** shows “demogone” files, and nothing is ticked. Other leftovers there are real ones: leave them.
 - [ ] Clean something in **Media & Downloads**, **Duplicates** and **Large & Old Files**. Click one row, then **Shift**-click another: all rows in between are ticked.

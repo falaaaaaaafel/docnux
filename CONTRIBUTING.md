@@ -40,7 +40,7 @@ cargo test --workspace && python3 crates/app/tests/contrast.py
 
 **Cleanup rules** live in `crates/core/src/catalog.rs`. A new rule needs a root folder, how well the data comes back by itself, how personal it is, and a guard mode. Never bypass `guard`. Mark data that cannot be recreated as sensitive. Add the rule to [docs/what-it-cleans.md](docs/what-it-cleans.md). The rules of DocMac are in `crates/core/src/mac/rules.rs` and [docs/docmac/what-it-cleans.md](docs/docmac/what-it-cleans.md). A rule there goes to Quarantine unless it is marked `.known()`.
 
-**The helper** runs as administrator. It accepts only folders and commands from fixed lists. Do not add anything that takes free-form input.
+**The helper** runs as administrator. It accepts only folders and commands from fixed lists. Do not add anything that takes free-form input. On a Mac, `crates/core/src/mac/admin.rs` has that role. It must check by itself whatever the app asks for, and `mac_admin.rs` tests it with files that try to trick it. That test runs only on GitHub, because it changes `/Applications` and `/Library`.
 
 **Interface**
 

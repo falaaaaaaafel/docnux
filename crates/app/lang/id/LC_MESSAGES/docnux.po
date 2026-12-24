@@ -1459,7 +1459,7 @@ msgstr "Nama"
 
 #: ui/pages.slint
 msgid "Last used"
-msgstr "Terakhir dipakai"
+msgstr "Terakhir"
 
 #: ui/pages.slint
 msgid "All apps"

@@ -92,7 +92,7 @@ Closing the window hides DocMac. It stays in the menu bar and in the Dock until 
 
 ## Uninstalling
 
-Pick one app or several. DocMac shows every file that belongs to them, and you can untick any of it:
+Pick one app or several. DocMac shows every file that belongs to them, and you can untick what you want to keep:
 
 | Found through | Examples | Ticked |
 |---|---|---|
@@ -101,7 +101,7 @@ Pick one app or several. DocMac shows every file that belongs to them, and you c
 | Background services that start something from the app | Launch agents and daemons, helper tools | Yes |
 | Only the name | A folder called like the app | **No**, look first |
 
-Then one question lists all of them. Apps that are open are skipped, and DocMac tells you which. Everything goes to [Quarantine](#two-quarantines).
+Then one question lists all of them. Apps that are open are skipped, and DocMac tells you which. An app stays too when a system-wide service that starts it cannot go with it. Everything goes to [Quarantine](#two-quarantines).
 
 - **Reset this app…** moves all data of an app away and keeps the app, so it starts like new.
 - **Leftovers** lists files of apps that are no longer on your Mac. DocMac never ticks these for you.

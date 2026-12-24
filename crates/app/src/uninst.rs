@@ -210,7 +210,8 @@ pub fn run(ui: &MainWindow, st: &mut State, jobs: Vec<Job>, verb: &'static str) 
             let good: Vec<&Done> = done.iter().filter(|x| x.ok).collect();
             let sum: u64 = good.iter().map(|x| x.freed).sum();
             st.snd.play(if good.len() == done.len() { sound::Sfx::Success } else if good.is_empty() { sound::Sfx::Error } else { sound::Sfx::Warn });
-            if good.len() == done.len() {
+            // a sentence more is something that the user has to know
+            if done.iter().all(|x| x.ok && !x.note.contains(". ")) {
                 let what = match &good[..] { [x] => format!("{}: {}", x.name, x.note), v => format!("{} apps {verb}, {}", v.len(), fmt::bytes(sum)) };
                 toast(ui, st, &if cfg.dry_run { format!("Dry run: {} would go", fmt::bytes(sum)) } else { what });
             } else {

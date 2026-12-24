@@ -7,6 +7,11 @@ let a = CommandLine.arguments.dropFirst().compactMap { Double($0) }
 let p = CGPoint(x: a[0], y: a[1])
 for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(80000) }
 S
+cat > "$T/type.swift" <<'S'
+import Cocoa
+for c in CommandLine.arguments[1].utf16 { for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down); var u = c; e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); e?.post(tap: .cghidEventTap); usleep(40000) } }
+S
+swiftc -o "$T/type" "$T/type.swift"
 swiftc -o "$T/win" packaging/docmac/window.swift; swiftc -o "$T/click" "$T/click.swift"
 system_profiler SPDisplaysDataType | grep -i "resolution\|metal\|chipset"
 out() { echo "PNG-BEGIN $1"; base64 -i "$2" -b 4000; echo PNG-END; }
@@ -20,8 +25,12 @@ shot() { # NAME PAGE WAIT env...
   e=""; for x in "$@"; do e="$e --env $x"; done
   open -n -a /Applications/DocMac.app --env HOME="$D" --env DOCNUX_PAGE=$p $e
   sleep "$w"
-  # CLICKS="x,y x,y": inside the window, below its title bar
+  # CLICKS="x,y x,y": inside the window, below its title bar. "t:word" types it, "s:name" takes a picture on the way
   for c in ${CLICKS:-}; do
+    case $c in
+      t:*) "$T/type" "${c#t:}"; sleep 2; continue;;
+      s:*) if id=$("$T/win"); then screencapture -x -o -l"${id%% *}" "$T/${c#s:}.png" && out "${c#s:}" "$T/${c#s:}.png"; fi; continue;;
+    esac
     read -r _ x y _ < <("$T/win") || continue; "$T/click" $((x + ${c%,*})) $((y + 28 + ${c#*,})); sleep 3
   done
   if id=$("$T/win"); then id=${id%% *}; screencapture -x -o -l"$id" "$T/$n.png" && out "$n" "$T/$n.png"; else echo "no window for $n"; fi
@@ -35,7 +44,8 @@ shot privacy 2 7 DOCNUX_AUTOSCAN=1
 shot lens 4 5
 CLICKS="1006,380" shot large 5 4
 CLICKS="1006,380" shot dupes 3 4
-CLICKS="540,200" shot apps 6 100
+CLICKS="400,118 t:demo 764,166 s:appsall 1006,420 s:appsask 664,505 791,337 s:appsparts" shot apps 6 100
+CLICKS="545,166 s:gone" shot gone1 6 100
 CLICKS="750,516" shot grant 0 8 DOCNUX_AUTOSCAN=1
 shot startup 7 3
 shot monitor 8 8

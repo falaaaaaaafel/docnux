@@ -68,7 +68,8 @@ pub fn list_in(dirs: &[PathBuf]) -> Vec<App> {
         // one that was never opened counts from the day it came here
         let since = if used > 0 { used } else { std::fs::symlink_metadata(&a.path).map_or(now, |m| m.ctime()) };
         a.idle = now - since > IDLE;
-        a.desc += &if used > 0 { format!(" · opened {}", fmt::age(((now - used).max(0) as f32) / 86400.0)) } else { " · never opened".into() };
+        // first, because a narrow window cuts the end off
+        a.desc = format!("{} · {}", if used > 0 { format!("Opened {}", fmt::age(((now - used).max(0) as f32) / 86400.0)) } else { "Never opened".into() }, a.desc);
     });
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     v

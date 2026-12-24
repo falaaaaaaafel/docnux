@@ -125,7 +125,9 @@ sequenceDiagram
     macOS->>Root: deletes the copy
 ```
 
-There are four requests: remove, restore, delete for good, and switch a service. The root side (`crates/core/src/mac/admin.rs`) does not believe the app. It works out for itself which files a package installed, refuses places that are not on [its list](docmac/what-it-cleans.md#where-the-administrator-part-may-go), never follows a link, and stops services before it moves them. If an app cannot be moved, its services start again.
+There are four requests: remove, restore, delete for good, and switch a service. The root side (`crates/core/src/mac/admin.rs`) does not believe the app. It works out for itself which files a package installed, refuses places that are not on [its list](docmac/what-it-cleans.md#where-the-administrator-part-may-go), and never follows a link.
+
+A system-wide service never outlives its app, because anyone could then put another program in that place and have the system start it. So the service goes first, the app stays if that fails, and restoring brings the service back last, and only when everything else is back.
 
 The locked Quarantine is `/Library/DocMac/Quarantine`. You can see what is in it, and only an administrator can open or change it.
 
