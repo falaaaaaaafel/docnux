@@ -1,13 +1,17 @@
 //! The programs of an app that is to be removed: the app itself, and the helpers that stay behind when it was quit.
 //!
 //! A helper is stopped before its app moves, politely first. The app itself never is: it may hold work that is not
-//! saved, so it is only asked to quit. When DocMac cannot tell which of the two a program is, it counts as the app.
+//! saved, so it is only asked to quit. When DocMac cannot tell which of the two a program is, it counts as the app. So
+//! does one that shows a window or works in a terminal, and one of another person who is logged in.
 use super::sys::{self, Process};
 use super::{bundle_id, plist, service};
 use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Why an app that syncs files is left alone.
+pub const SYNC: &str = "Skipped because it syncs files and is still running. Quit it from its menu when it is done";
 
 /// How long a helper may take to end by itself.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -68,15 +72,41 @@ fn in_dock(pid: i32) -> bool { NSRunningApplication::runningApplicationWithProce
 
 fn main_of(app: &Path) -> Option<PathBuf> { Some(app.join("Contents/MacOS").join(plist(&app.join("Contents/Info.plist"))?.get("CFBundleExecutable")?.as_string()?)) }
 
-struct Seen { p: Process, helper: bool }
-/// Everything that runs from inside `app`, which is where it really is on the disk.
-fn inside(app: &Path) -> Option<Vec<Seen>> {
+/// Programs without a window that hold work all the same: virtual machines, and an editor that waits in the background.
+const WORK: &[&str] = &["vmware-vmx", "vboxheadless", "prl_vm_app", "qemu", "emacs"];
+fn works(exe: &Path) -> bool { let n = exe.file_name().unwrap_or_default().to_string_lossy().to_lowercase(); WORK.iter().any(|w| n.starts_with(w)) }
+
+/// Which programs work in a terminal, or keep one open for something else, as a program does that holds your shells.
+fn terminals(ps: &str) -> HashMap<i32, bool> {
+    let v: Vec<(i32, i32, bool)> = ps.lines().filter_map(|l| { let mut f = l.split_whitespace(); Some((f.next()?.parse().ok()?, f.next()?.parse().ok()?, !f.next()?.starts_with('?'))) }).collect();
+    let mut m: HashMap<i32, bool> = v.iter().map(|x| (x.0, x.2)).collect();
+    for x in v.iter().filter(|x| x.2) { m.entry(x.1).and_modify(|t| *t = true); }
+    m
+}
+
+struct Seen { p: Process, owner: u32, helper: bool }
+/// Everything that runs from inside `app`, which is where it really is on the disk. `uid` is the person who removes it.
+fn inside(app: &Path, uid: u32) -> Option<Vec<Seen>> {
+    let v: Vec<Process> = sys::processes()?.into_iter().filter(|p| below(&p.exe, app)).collect();
+    if v.is_empty() { return Some(vec![]); }
     let main = main_of(app);
-    Some(sys::processes()?.into_iter().filter(|p| below(&p.exe, app)).map(|p| Seen { helper: background(app, main.as_deref(), &p.exe) && !in_dock(p.pid), p }).collect())
+    let terminals = terminals(&crate::scan::run_cmd("/bin/ps", &["-axo", "pid=,ppid=,tty="]).unwrap_or_default());
+    let windows = sys::windows();
+    Some(v.into_iter().filter_map(|p| {
+        let (owner, terminal) = match (sys::owner(p.pid), terminals.get(&p.pid)) {
+            (Some(o), Some(t)) => (o, *t),
+            _ if sys::program(p.pid).is_none() => return None, // it has just ended
+            (o, _) => (o.unwrap_or(u32::MAX), true),
+        };
+        // an administrator may not be told, and gets a list from the user's side
+        let window = windows.as_ref().map_or(crate::paths::uid() != 0, |w| w.contains(&p.pid));
+        let helper = (owner == uid || owner == 0) && !terminal && !window && !works(&p.exe) && background(app, main.as_deref(), &p.exe) && !in_dock(p.pid);
+        Some(Seen { p, owner, helper })
+    }).collect())
 }
 
 /// Apps that keep files in step with other computers: never stopped, because a change may still be on its way.
-const SYNC: &[&str] = &["com.google.drivefs", "com.google.googledrive", "com.getdropbox", "com.dropbox", "com.microsoft.onedrive", "com.microsoft.syncreporter", "com.box.", "com.pcloud", "mega.", "com.mega", "nz.mega", "com.nextcloud",
+const SYNCS: &[&str] = &["com.google.drivefs", "com.google.googledrive", "com.getdropbox", "com.dropbox", "com.microsoft.onedrive", "com.microsoft.syncreporter", "com.box.", "com.pcloud", "mega.", "com.mega", "nz.mega", "com.nextcloud",
     "com.owncloud", "ch.protonmail.drive", "ch.proton.drive", "me.proton.drive", "com.synology", "com.seafile", "com.resilio", "com.tresorit", "com.infomaniak", "com.insync", "net.syncthing", "com.github.xor-gate.syncthing",
     "com.sync.", "com.yandex.disk", "ru.yandex.desktop.disk", "com.koofr", "io.filen", "com.idrive", "com.sugarsync", "io.mountainduck", "com.backblaze", "com.egnyte", "com.carbonite", "com.arqbackup", "com.adobe.acc", "com.adobe.ccd"];
 
@@ -85,7 +115,7 @@ fn point(appex: &Path) -> String {
 }
 pub fn syncs(app: &Path, id: &str) -> bool {
     let id = id.to_lowercase();
-    SYNC.iter().any(|s| id.starts_with(s)) || std::fs::read_dir(app.join("Contents/PlugIns")).into_iter().flatten().flatten().any(|e| ext(&e.path()) == "appex" && point(&e.path()).starts_with("com.apple.fileprovider"))
+    SYNCS.iter().any(|s| id.starts_with(s)) || std::fs::read_dir(app.join("Contents/PlugIns")).into_iter().flatten().flatten().any(|e| ext(&e.path()) == "appex" && point(&e.path()).starts_with("com.apple.fileprovider"))
 }
 /// Only shows something in Finder or on the desktop, and sends no files. macOS keeps these running after the app is gone.
 fn shows_only(app: &Path, exe: &Path) -> bool {
@@ -103,10 +133,10 @@ fn elsewhere(p: &Process, id: &str, called: &str) -> bool {
 pub fn look(app: &Path, id: &str, called: &str, but: &dyn Fn(&Path) -> bool) -> Option<State> {
     let real = std::fs::canonicalize(app).ok()?;
     let me = crate::paths::uid();
-    let in_app = inside(&real)?;
+    let in_app = inside(&real, me)?;
     let mut s = State { open: in_app.iter().any(|x| !x.helper) || sys::processes()?.iter().any(|p| !below(&p.exe, &real) && elsewhere(p, id, called) && !but(&p.exe)), ..Default::default() };
     s.sync = syncs(&real, id) && (s.open || in_app.iter().any(|x| !shows_only(&real, &x.p.exe)));
-    s.admin = me != 0 && in_app.iter().any(|x| x.helper && sys::owner(x.p.pid) != Some(me));
+    s.admin = me != 0 && in_app.iter().any(|x| x.helper && x.owner != me);
     s.helpers = in_app.iter().filter(|x| x.helper).map(|x| label(&real, &x.p.exe, true)).collect();
     s.helpers.sort();
     s.helpers.dedup();
@@ -130,20 +160,20 @@ fn in_use(list: &str, ids: &[String]) -> bool {
 /// Programs that `stop` may end: the helpers that run now.
 pub fn helpers(app: &Path) -> Vec<PathBuf> {
     let Ok(real) = std::fs::canonicalize(app) else { return vec![] };
-    let mut v: Vec<PathBuf> = inside(&real).unwrap_or_default().into_iter().filter(|x| x.helper).map(|x| x.p.exe).collect();
+    let mut v: Vec<PathBuf> = inside(&real, crate::paths::uid()).unwrap_or_default().into_iter().filter(|x| x.helper).map(|x| x.p.exe).collect();
     v.sort();
     v.dedup();
     v
 }
 
-/// Ask the app to quit, as ⌘Q does. It can still ask about unsaved work, or refuse.
+/// Ask the app to quit, as ⌘Q does. It can still ask about unsaved work, or refuse. A program that macOS does not know
+/// as an app, such as a command with the same name in a terminal, cannot be asked and goes on.
 pub fn quit(app: &Path, id: &str, called: &str, but: &dyn Fn(&Path) -> bool) {
     let Ok(real) = std::fs::canonicalize(app) else { return };
     let me = crate::paths::uid();
-    let list = inside(&real).unwrap_or_default().into_iter().filter(|x| !x.helper).map(|x| x.p).chain(sys::processes().unwrap_or_default().into_iter().filter(|p| !below(&p.exe, &real) && elsewhere(p, id, called) && !but(&p.exe)));
+    let list = inside(&real, me).unwrap_or_default().into_iter().filter(|x| !x.helper).map(|x| x.p).chain(sys::processes().unwrap_or_default().into_iter().filter(|p| !below(&p.exe, &real) && elsewhere(p, id, called) && !but(&p.exe)));
     for p in list.filter(|p| sys::owner(p.pid) == Some(me)) {
-        // without an entry at macOS it has no windows, and this is the polite way to end a plain program
-        match NSRunningApplication::runningApplicationWithProcessIdentifier(p.pid) { Some(a) => { a.terminate(); } None => { signal(&p, libc::SIGTERM); } }
+        if let Some(a) = NSRunningApplication::runningApplicationWithProcessIdentifier(p.pid) { a.terminate(); }
     }
 }
 
@@ -152,46 +182,78 @@ fn signal(p: &Process, sig: i32) -> bool { sys::program(p.pid).as_deref() == Som
 
 /// Helpers that were stopped. Those that launchd looks after start again if the app is still in its place at the end.
 #[derive(Default)]
-pub struct Halted { app: PathBuf, jobs: Vec<(String, String, Option<PathBuf>)> }
+pub struct Halted { app: PathBuf, jobs: Vec<(String, String, Option<PathBuf>)>, ended: Vec<String> }
 impl Halted {
-    /// The names of those that did not start again.
-    pub fn restart(&mut self) -> Vec<String> {
-        let jobs = std::mem::take(&mut self.jobs);
-        if std::fs::symlink_metadata(&self.app).is_err() { return vec![]; }
-        jobs.into_iter().filter(|(d, l, f)| !f.as_ref().is_some_and(|f| service::start_in(d, l, f))).map(|j| j.1).collect()
+    /// What to add to the message about the app: the helpers that did not start again, and with `all` also those that only
+    /// the app itself can start.
+    pub fn restart(&mut self, all: bool) -> String {
+        let (jobs, mut ended) = (std::mem::take(&mut self.jobs), std::mem::take(&mut self.ended));
+        if std::fs::symlink_metadata(&self.app).is_err() { return String::new(); }
+        let off: Vec<String> = jobs.into_iter().filter(|(d, l, f)| !f.as_ref().is_some_and(|f| { service::unloaded(d, l); service::start_in(d, l, f) })).map(|j| j.1).collect();
+        let mut s = if off.is_empty() { String::new() } else { format!(". Starts again after you log in: {}", off.join(", ")) };
+        if all && !ended.is_empty() { let now: Vec<String> = inside(&self.app, 0).unwrap_or_default().iter().map(|x| label(&self.app, &x.p.exe, true)).collect(); ended.retain(|n| !now.contains(n)); }
+        if all && !ended.is_empty() { s += &format!(". Stopped until you open the app again: {}", ended.join(", ")); }
+        s
     }
 }
-impl Drop for Halted { fn drop(&mut self) { self.restart(); } }
+impl Drop for Halted { fn drop(&mut self) { self.restart(false); } }
 
 /// End the helpers of `app`, so that it can move. `only` lists the programs that may be ended, as `helpers` gave them; an
-/// administrator gets it from the user's side, where macOS tells what has windows. `Err` when the app itself runs, or
-/// when something does not end.
-pub fn stop(app: &Path, uid: u32, only: &[PathBuf]) -> Result<Halted, String> {
+/// administrator gets it from the user's side, where macOS tells what has windows. With `moves` the app itself goes, and
+/// then nothing of it may be left. `Err` when the app itself runs, or when something does not end.
+pub fn stop(app: &Path, id: &str, uid: u32, only: &[PathBuf], moves: bool) -> Result<Halted, String> {
     let real = std::fs::canonicalize(app).map_err(|e| e.to_string())?;
+    if crate::paths::uid() == 0 && real != app { return Err("leads through a link".into()); }
+    let mut h = Halted { app: real, jobs: vec![], ended: vec![] };
+    match end(&mut h, id, uid, only, moves) { Ok(()) => Ok(h), Err(e) => Err(e + &h.restart(true)) }
+}
+
+fn end(h: &mut Halted, id: &str, uid: u32, only: &[PathBuf], moves: bool) -> Result<(), String> {
+    let real = h.app.clone();
     let root = crate::paths::uid() == 0;
-    let mut h = Halted { app: real.clone(), jobs: vec![] };
-    let mut asked: Vec<i32> = vec![];
+    let sync = syncs(&real, id);
+    // when each was asked, and whether that was with a signal
+    let mut asked: HashMap<i32, (Instant, bool)> = HashMap::new();
+    let mut looked_after: Vec<i32> = vec![];
     let begin = Instant::now();
     loop {
-        let all = inside(&real).ok_or("cannot tell which apps are open")?;
-        if let Some(x) = all.iter().find(|x| !x.helper || (root && sys::owner(x.p.pid) != Some(0) && !only.contains(&x.p.exe))) { return Err(format!("{} is open. Quit it first", label(&real, &x.p.exe, x.helper))); }
-        let mut left: Vec<&Process> = all.iter().map(|x| &x.p).collect();
-        // what belongs to someone else is for the administrator
-        if !root { left.retain(|p| sys::owner(p.pid) == Some(uid)); }
-        if left.is_empty() { return Ok(h); }
-        if begin.elapsed() > PATIENCE + Duration::from_secs(5) { let mut n: Vec<String> = left.iter().map(|p| label(&real, &p.exe, true)).collect(); n.sort(); n.dedup(); return Err(format!("{} does not stop", n.join(", "))); }
+        let mut all = inside(&real, uid).ok_or("cannot tell which apps are open")?;
+        if sync && all.iter().any(|x| !shows_only(&real, &x.p.exe)) { return Err(SYNC.into()); }
+        if let Some(x) = all.iter().find(|x| !x.helper || root && x.owner != 0 && !only.contains(&x.p.exe)) {
+            let n = label(&real, &x.p.exe, x.helper);
+            return Err(if x.owner == uid || x.owner == 0 { format!("{n} is open. Quit it first") } else { format!("{n} is open in another account") });
+        }
+        // what belongs to the system is for the administrator, and does not matter while the app stays
+        if !root && moves { if let Some(x) = all.iter().find(|x| x.owner != uid) { return Err(format!("{} runs as administrator. Stop it first", label(&real, &x.p.exe, true))); } }
+        all.retain(|x| root || x.owner == uid);
+        if all.is_empty() { return Ok(()); }
+        let mut late: Vec<String> = all.iter().filter(|x| begin.elapsed() > PATIENCE * 4 || asked.get(&x.p.pid).is_some_and(|a| a.0.elapsed() > PATIENCE + Duration::from_secs(5))).map(|x| label(&real, &x.p.exe, true)).collect();
+        if !late.is_empty() { late.sort(); late.dedup(); return Err(format!("{} does not stop", late.join(", "))); }
         let mut jobs: HashMap<i32, (String, String)> = HashMap::new();
         for d in [Some(format!("gui/{uid}")), root.then(|| "system".to_string())].into_iter().flatten() { jobs.extend(service::running(&d).into_iter().map(|(pid, l)| (pid, (d.clone(), l)))); }
-        for p in left {
-            // launchd would start its own programs again, so it has to end them itself
-            match jobs.get(&p.pid) {
-                Some((d, l)) if service::valid(l) && !l.starts_with("application.") && !l.starts_with("com.apple.") && !h.jobs.iter().any(|j| j.0 == *d && j.1 == *l) => {
-                    let file = service::file_of(d, l);
-                    h.jobs.push((d.clone(), l.clone(), file));
-                    let _ = service::launchctl(&["bootout", &format!("{d}/{l}")]);
-                }
-                _ if begin.elapsed() > PATIENCE => { signal(p, libc::SIGKILL); }
-                _ if !asked.contains(&p.pid) => { asked.push(p.pid); signal(p, libc::SIGTERM); }
+        for p in all.iter().map(|x| &x.p) {
+            match asked.get(&p.pid).copied() {
+                None => match jobs.get(&p.pid) {
+                    // launchd would start its own programs again, so it has to end them itself
+                    Some((d, l)) if service::valid(l) && !l.starts_with("application.") && !l.starts_with("com.apple.") => {
+                        if !h.jobs.iter().any(|j| j.0 == *d && j.1 == *l) { let file = service::file_of(d, l); h.jobs.push((d.clone(), l.clone(), file)); }
+                        looked_after.push(p.pid);
+                        asked.insert(p.pid, (Instant::now(), true));
+                        let _ = service::launchctl(&["bootout", &format!("{d}/{l}")]);
+                    }
+                    _ => {
+                        let n = label(&real, &p.exe, true);
+                        if !h.ended.contains(&n) { h.ended.push(n); }
+                        // one that macOS knows as an app may have a question. That is a window, and then it counts as open
+                        let app = if root { None } else { NSRunningApplication::runningApplicationWithProcessIdentifier(p.pid) };
+                        let kindly = app.is_some_and(|a| a.terminate());
+                        asked.insert(p.pid, (Instant::now(), !kindly));
+                        if !kindly { signal(p, libc::SIGTERM); }
+                    }
+                },
+                Some((t, false)) if t.elapsed() > PATIENCE / 2 => { asked.insert(p.pid, (t, true)); signal(p, libc::SIGTERM); }
+                // by force only what is certain to be a background program. A plain one may still be saving something
+                Some((t, _)) if t.elapsed() > PATIENCE && (looked_after.contains(&p.pid) || bundle(&real, &p.exe).is_some()) => { signal(p, libc::SIGKILL); }
                 _ => {}
             }
         }
@@ -210,6 +272,12 @@ mod tests {
         let has = |id: &str| in_use(s, &[id.to_string()]);
         assert!(has("com.example.filter") && has("com.example.Filter") && !has("com.example") && !has("com.example.old"));
         assert!(!in_use("0 extension(s)\n", &["com.example.filter".into()]) && in_use("", &["com.example.filter".into()]));
+    }
+    #[test]
+    fn terminals_and_work() {
+        let t = terminals("    1     0 ??\n  300     1 ??\n  301   300 ttys004\n  302   301 ttys004\n  400     1 ??\n");
+        assert!(!t[&1] && t[&300] && t[&301] && t[&302] && !t[&400] && !t.contains_key(&5));
+        assert!(works(Path::new("/x/VMware-vmx")) && works(Path::new("/x/Emacs-arm64-11")) && !works(Path::new("/emacs/crashpad")));
     }
     #[test]
     fn helpers_and_the_app() {

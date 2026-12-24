@@ -64,6 +64,11 @@ pub fn launchctl(args: &[&str]) -> Result<(), String> {
     if o.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or("launchctl failed").to_string()) }
 }
 
+/// Wait until launchd has ended it, which it does after it answered.
+pub fn unloaded(domain: &str, label: &str) -> bool {
+    for i in 0..20 { if i > 0 { std::thread::sleep(Duration::from_millis(400)); } if !loaded(domain, label) { return true; } }
+    false
+}
 fn loaded(domain: &str, label: &str) -> bool { launchctl(&["print", &format!("{domain}/{label}")]).is_ok() }
 
 /// Load a service that is in its place, unless it is loaded. launchd may still be busy with ending it.
@@ -103,7 +108,7 @@ impl Stopped {
             if !loaded(&d, &s.label) { return None; }
             // launchd can answer that it is still busy, so look at what comes of it and not at the answer
             let _ = launchctl(&["bootout", &format!("{d}/{}", s.label)]);
-            for _ in 0..20 { if !loaded(&d, &s.label) { break; } std::thread::sleep(Duration::from_millis(400)); }
+            unloaded(&d, &s.label);
             Some((s.label, f.clone()))
         }).collect();
         if !files.is_empty() { std::thread::sleep(Duration::from_millis(1200)); }

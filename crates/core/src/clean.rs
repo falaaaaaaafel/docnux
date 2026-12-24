@@ -99,6 +99,8 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
                 let is_delete = matches!(req, Request::Delete { .. });
                 if is_delete { if r.freed > 0 { rep.freed += r.freed; rep.removed += n.saturating_sub(r.errors.len()); } }
                 else if r.ok { rep.freed += bytes; rep.removed += n; }
+                // some packages went, and each of the others has its own line
+                else if matches!(req, Request::PkgRemove { .. }) && r.message.is_empty() { let gone = n.saturating_sub(r.errors.len()); rep.freed += bytes * gone as u64 / n.max(1) as u64; rep.removed += gone; }
                 rep.errors.extend(r.errors);
                 if !r.ok && !r.message.is_empty() { rep.errors.push(r.message); }
             }

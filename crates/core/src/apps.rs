@@ -133,14 +133,22 @@ fn runs(files: &[PathBuf], running: &[PathBuf]) -> bool {
     files.iter().filter(|p| is_file(p)).any(|f| running.contains(f) || running.contains(&real(f)))
 }
 
-/// Is the package still there? When its package manager does not say, the answer is yes.
-fn installed(d: &Distro, name: &str) -> bool {
+/// Every package that is there, as name, architecture and state, where the package manager tells them.
+fn packages(d: &Distro) -> Option<String> {
     match d.pkg {
-        Pkg::Pacman => run_cmd("pacman", &["-Qq", "--", name]).is_some(),
-        Pkg::Apt => run_cmd("dpkg-query", &["-W", "-f=${db:Status-Status}\n", "--", name]).is_some_and(|o| o.lines().any(|l| l == "installed")),
-        Pkg::Dnf | Pkg::Zypper => run_cmd("rpm", &["-q", "--", name]).is_some(),
-        _ => true,
+        Pkg::Pacman => run_cmd("pacman", &["-Qq"]),
+        Pkg::Apt => run_cmd("dpkg-query", &["-W", "-f=${Package} ${Architecture} ${db:Status-Status}\n"]),
+        Pkg::Dnf | Pkg::Zypper => run_cmd("rpm", &["-qa", "--qf", "%{NAME}\n"]),
+        _ => None,
     }
+}
+/// Is `name` gone? No, when there is no list, when the list is empty, or when the package is half removed.
+fn gone(list: Option<&str>, name: &str) -> bool {
+    let (name, arch) = name.split_once(':').map_or((name, None), |(n, a)| (n, Some(a)));
+    list.is_some_and(|l| !l.trim().is_empty() && !l.lines().any(|l| {
+        let f: Vec<&str> = l.split(' ').collect();
+        f[0] == name && (arch.is_none() || f.get(1).copied() == arch) && !f.get(2).is_some_and(|s| ["not-installed", "config-files"].contains(s))
+    }))
 }
 /// Why `name` stayed, from the answer of the helper: a reason of its own, or the one for all of them.
 fn reason(r: &proto::Response, name: &str) -> String {
@@ -162,7 +170,10 @@ pub fn remove(jobs: Vec<Job>, cfg: &Config, d: &Distro) -> Vec<Done> {
     if !names.is_empty() {
         let r = proto::call(&proto::Request::PkgRemove { manager: d.pkg.label().into(), names }).unwrap_or_else(|e| proto::Response { message: e, ..Default::default() });
         // some can be gone although not all of it went well
-        if !r.ok { for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg) { if installed(d, &j.app.id) { *o = Some(Done::no(j, reason(&r, &j.app.id))); } } }
+        if !r.ok {
+            let list = packages(d);
+            for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Pkg) { if !gone(list.as_deref(), &j.app.id) { *o = Some(Done::no(j, reason(&r, &j.app.id))); } }
+        }
     }
     for (j, o) in jobs.iter().zip(&mut out).filter(|(j, o)| o.is_none() && j.app.kind == Kind::Flatpak) {
         if let Err(e) = uninstall_flatpak(&j.app.id) { *o = Some(Done::no(j, e)); }
@@ -200,6 +211,13 @@ mod tests {
     fn each_package_has_its_own_reason() {
         let r = proto::Response { message: "all".into(), errors: vec!["gimp-data: needs it".into(), "gimp: other".into()], ..Default::default() };
         assert!(reason(&r, "gimp") == "other" && reason(&r, "gimp-data") == "needs it" && reason(&r, "x") == "all" && reason(&Default::default(), "x") == "not removed");
+    }
+    #[test]
+    fn only_a_package_that_is_gone_is_gone() {
+        let l = Some("bash amd64 installed\nvlc amd64 unpacked\nzoom amd64 half-installed\nold amd64 config-files\nwine i386 not-installed\nwine amd64 installed\n");
+        for n in ["bash", "vlc", "zoom", "wine", "wine:amd64"] { assert!(!gone(l, n), "{n}"); }
+        for n in ["old", "wine:i386", "gimp"] { assert!(gone(l, n), "{n}"); }
+        assert!(!gone(None, "x") && !gone(Some("\n"), "x") && gone(Some("bash\n"), "x") && !gone(Some("bash\n"), "bash"));
     }
     #[test]
     fn dry_run_removes_nothing() {

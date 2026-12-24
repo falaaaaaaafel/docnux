@@ -134,6 +134,11 @@ fn as_administrator() {
         let m = try_want(w);
         assert!(!m.ok && m.bytes == 0, "{m:?}");
     }
+    // a link to another place, in which something would be stopped before anyone looks
+    sudo(&["ln", "-s", "/Applications", "/Applications/DocMac Trial Link"]);
+    let m = try_want(Want { take: true, app: "/Applications/DocMac Trial Link/DocMac Trial.app".into(), ..base.clone() });
+    assert!(!m.ok && m.note == "leads through a link" && there(APP), "{m:?}");
+    sudo(&["rm", "/Applications/DocMac Trial Link"]);
     // a service that runs something from the app has to go with it, and the service of another app does not go at all
     sudo(&["cp", &daemon, "/Library/LaunchDaemons/net.docmacother.tool.plist"]);
     sudo(&["plutil", "-replace", "Label", "-string", "net.docmacother.tool", "/Library/LaunchDaemons/net.docmacother.tool.plist"]);
@@ -224,6 +229,18 @@ fn as_administrator() {
     sudo(&["rm", "-r", APP]);
     let v = batches(Request::Restore { ids: vec![id] });
     assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0 && r.done == 2) && all.iter().all(|p| there(p)) && runs(HELPER), "{v:?}");
+
+    // ---- an app of your own goes the same way when it has a service of the whole Mac, because one without the other is not safe
+    sudo(&["chown", "-R", &me.to_string(), APP]);
+    let app = apps::describe(APP.into(), &Default::default()).unwrap();
+    assert_eq!(app.kind, apps::Kind::App);
+    let parts = apps::parts_in(&app, &dirs).into_iter().filter(|p| p.on).collect();
+    let r = apps::remove_in(&[Job { app, parts, reset: false }], &Config::default(), &dirs, &ask).remove(0);
+    let q = quarantine::list_in(Store::Locked);
+    assert!(r.ok && !there(APP) && !there(&daemon) && !runs(HELPER) && q.len() == 1 && q[0].entries.iter().any(|e| e.orig == Path::new(APP)), "{r:?}");
+    let v = batches(Request::Restore { ids: vec![q[0].id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && all.iter().all(|p| there(p)) && runs(HELPER), "{v:?}");
+    sudo(&["chown", "-R", "root", APP]);
 
     // ---- a taken place is not overwritten, and nothing is followed on the way back
     let vendor = "/Library/Application Support/DocMac Trial Vendor";

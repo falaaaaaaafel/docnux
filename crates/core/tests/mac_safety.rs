@@ -129,8 +129,11 @@ fn only_known_rules_delete_at_once() {
     for id in ["xcode-archives", "simulators", "xcode-support", "mail-downloads", "shellhist"] { assert!(f.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("{id}")).manual, "{id}"); }
     let count: usize = f.iter().filter(|x| !x.direct || risk::tier(x.items[0].risk) != risk::Tier::Safe).map(|x| x.items.len()).sum();
     let rep = clean_all(&f);
-    assert!(rep.errors.is_empty(), "{:?}", rep.errors);
-    assert_eq!(quarantine::list()[0].entries.len(), count);
+    // Mail can be open on the Mac that runs this, and then its file stays
+    let mail = live::running().unwrap().iter().any(|r| r.starts_with("com.apple.mail"));
+    let stayed = rep.errors.iter().filter(|e| mail && e.contains("/com.apple.mail/") && e.contains("its app is open")).count();
+    assert_eq!(rep.errors.len(), stayed, "{:?}", rep.errors);
+    assert_eq!(quarantine::list()[0].entries.len() + stayed, count);
 }
 
 #[test]
@@ -509,7 +512,20 @@ fn without_the_password_nothing_of_the_app_moves() {
     assert!(r[1].ok && !b.exists());
     let asked = asked.into_inner();
     assert!(asked.len() == 1 && asked[0].1.contains("Admin") && !asked[0].1.contains("Plain"), "{asked:?}");
-    assert!(matches!(&asked[0].0, admin::Request::Remove { wants, .. } if wants.len() == 1 && wants[0].take && wants[0].paths == [PathBuf::from("/Library/Preferences")]));
+    assert!(matches!(&asked[0].0, admin::Request::Remove { wants, .. } if wants.len() == 1 && !wants[0].take && wants[0].paths == [PathBuf::from("/Library/Preferences")]));
+    // when the app stays after all, the message says where the rest of it is
+    let mut j = job(&apps::describe(a.clone(), &Default::default()).unwrap(), &dir);
+    j.parts.push(Part { path: "/Library/Preferences".into(), bytes: 1, by: By::Id, admin: true, on: true });
+    let tail = std::cell::RefCell::new(None);
+    let yes = |_: &admin::Request, _: &str| {
+        *tail.borrow_mut() = Some(std::process::Command::new("/usr/bin/tail").arg("-f").arg(a.join("Contents/Info.plist")).spawn().unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        Ok(admin::Answer::Moved(vec![admin::Moved { ok: true, bytes: 1, ..Default::default() }]))
+    };
+    let r = apps::remove_in(&[j], &Config::default(), &dir, &yes).remove(0);
+    let mut tail = tail.into_inner().unwrap();
+    let _ = (tail.kill(), tail.wait());
+    assert!(!r.ok && r.note.starts_with("is in use by tail") && r.note.contains("locked Quarantine") && a.exists() && f.exists(), "{r:?}");
     // and nobody becomes an administrator by asking DocMac directly
     assert!(admin::answer(&admin::serve(&serde_json::to_string(&asked[0].0).unwrap())).unwrap_err().contains("not an administrator"));
 }

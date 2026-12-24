@@ -20,7 +20,8 @@ fn sleeper() {
     std::thread::sleep(Duration::from_secs(600));
 }
 
-/// A program with a Dock icon, that refuses to quit as long as the file in its argument is there.
+/// A program with a Dock icon, that refuses to quit as long as the file in its first argument is there. A second argument
+/// takes the icon away, and "window" shows a window.
 const WINDOWS: &str = r#"
 import AppKit
 class D: NSObject, NSApplicationDelegate {
@@ -28,7 +29,10 @@ class D: NSObject, NSApplicationDelegate {
 }
 let d = D(), a = NSApplication.shared
 a.delegate = d
-a.setActivationPolicy(.regular)
+let more = CommandLine.arguments.dropFirst(2).first
+a.setActivationPolicy(more == nil ? .regular : .accessory)
+let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+if more == "window" { w.orderFrontRegardless() }
 a.run()
 "#;
 
@@ -96,7 +100,7 @@ fn helpers_go_and_the_app_is_asked() {
     soon("the app is not seen", || { let s = state(&t); s.open && s.helpers == ["Trial Bar"] });
     let r = t.remove(t.job(vec![]));
     assert!(!r.ok && r.note.contains("is open") && main.alive() && helper.alive() && t.app.exists(), "{r:?}");
-    assert!(halt::stop(&t.app, docnux_core::paths::uid(), &[]).is_err_and(|e| e.contains("DocMac Halt is open")) && helper.alive());
+    assert!(halt::stop(&t.app, "org.docmactrial.halt", docnux_core::paths::uid(), &[], true).is_err_and(|e| e.contains("DocMac Halt is open")) && helper.alive());
     // it may refuse to quit, because of unsaved work
     apps::quit(&t.job(vec![]));
     std::thread::sleep(Duration::from_secs(3));
@@ -115,6 +119,31 @@ fn helpers_go_and_the_app_is_asked() {
     assert!(!r.ok && r.note.contains("is open") && real.alive() && helper.alive(), "{r:?}");
     drop(real);
 
+    // ---- and so does a helper that shows a window, or works in a terminal
+    let panel = t.exe("Contents/Helpers/Trial Bar.app/Contents/MacOS/panel", &t.windows);
+    let mut p = Run(Command::new(&panel).arg(&stay).arg("window").spawn().unwrap());
+    soon("the window is not seen", || state(&t).open);
+    let r = t.remove(t.job(vec![]));
+    assert!(!r.ok && r.note.contains("is open") && p.alive() && helper.alive(), "{r:?}");
+    drop(p);
+    soon("the window stays", || !state(&t).open);
+    let mut p = Run(Command::new("/usr/bin/script").args(["-q", "/dev/null"]).arg(&bar).args(["--ignored", "--exact", "sleeper"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).spawn().unwrap());
+    soon("the terminal is not seen", || state(&t).open);
+    assert!(!t.remove(t.job(vec![])).ok && p.alive() && helper.alive());
+    drop(p);
+    soon("the terminal stays", || !state(&t).open);
+
+    // ---- a command with the same name counts as the app, and is never ended for that
+    let twin = h.join("bin/DocMac Halt");
+    fs::create_dir_all(h.join("bin")).unwrap();
+    fs::copy(std::env::current_exe().unwrap(), &twin).unwrap();
+    let mut p = Run::new(&twin, false);
+    soon("the command is not seen", || state(&t).open);
+    apps::quit(&t.job(vec![]));
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(p.alive() && state(&t).open);
+    drop(p);
+
     // ---- another program that uses the app is named, before anyone is asked for a password
     let tail = Run(Command::new("/usr/bin/tail").arg("-f").arg(t.app.join("Contents/Info.plist")).spawn().unwrap());
     std::thread::sleep(Duration::from_secs(1));
@@ -131,13 +160,24 @@ fn helpers_go_and_the_app_is_asked() {
     assert!(!r.ok && r.note.contains("no password here") && t.app.exists(), "{r:?}");
     soon("the agent did not come back", || loaded() && state(&t).helpers == ["Trial Bar"]);
 
-    // ---- both kinds of helper end, one of them by force, and the app goes
+    // ---- a plain program that does not listen may still be saving something, so it is not ended by force
     let mut stubborn = Run::new(&t.app.join("Contents/MacOS/reporter"), true);
+    soon("the reporter does not run", || state(&t).helpers == ["Trial Bar", "reporter"]);
+    let r = t.remove(t.job(vec![]));
+    assert!(!r.ok && r.note == "reporter does not stop" && stubborn.alive() && t.app.exists(), "{r:?}");
+    soon("the agent did not come back", || loaded() && state(&t).helpers == ["Trial Bar", "reporter"]);
+    drop(stubborn);
+
+    // ---- all kinds of helper end, one of them by force, and the app goes
+    fs::remove_file(&stay).unwrap();
+    let mut stubborn = Run::new(&bar, true);
     let mut soft = Run::new(&t.app.join("Contents/MacOS/reporter"), false);
+    let mut kind = Run(Command::new(&panel).arg(&stay).arg("hidden").spawn().unwrap());
     soon("the reporters do not run", || state(&t).helpers == ["Trial Bar", "reporter"]);
+    std::thread::sleep(Duration::from_secs(2));
     let began = Instant::now();
     let r = t.remove(t.job(vec![]));
-    assert!(r.ok && !t.app.exists() && !loaded() && !stubborn.alive() && !soft.alive(), "{r:?}");
+    assert!(r.ok && !t.app.exists() && !loaded() && !stubborn.alive() && !soft.alive() && kind.0.wait().unwrap().success(), "{r:?}");
     assert!(began.elapsed() > Duration::from_secs(10), "it had no time to end by itself");
 
     // ---- what syncs files is left alone, also its helpers

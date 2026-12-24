@@ -84,7 +84,7 @@ pub fn place(p: &Path, installed: bool) -> bool {
 }
 
 /// An app in Applications, or in a folder there, as `apps::find` lists them.
-fn app_place(p: &Path) -> bool {
+pub fn app_place(p: &Path) -> bool {
     let Ok(rel) = p.strip_prefix("/Applications") else { return false };
     let c: Vec<Component> = rel.components().collect();
     let app = |c: &Component| Path::new(c.as_os_str()).extension().is_some_and(|e| e == "app");
@@ -221,6 +221,8 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
     if w.take || here {
         if !app_place(&w.app) || w.bundle.eq_ignore_ascii_case(crate::BUNDLE_ID) { return no("not an app DocMac may remove"); }
         if !here { return no("no longer exists"); }
+        // before anything is stopped, because that would be another app
+        if let Err(e) = direct(&w.app) { return no(&e); }
         if bundle_id(&w.app).unwrap_or_default() != w.bundle { return no("the app changed since the list was made"); }
     }
     if w.take && halt::extension(&w.app) { return no("has a system extension that only Finder can remove"); }
@@ -254,7 +256,7 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
     // the user's side has stopped the helpers of an app that it moves itself
     let mut halted = halt::Halted::default();
     if w.take {
-        match halt::stop(&w.app, uid, &w.stop) {
+        match halt::stop(&w.app, &w.bundle, uid, &w.stop, true) {
             Ok(h) => { halted = h; live.again(); }
             Err(e) => { let off = stopped.restart(); return no(&(e + &later(&off))); }
         }
@@ -280,9 +282,7 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         // all as it was: the services back in their places, and running
         for p in &first { let _ = quarantine::unstash(&mut b, p); }
         quarantine::commit(&b);
-        let mut off = stopped.restart();
-        off.extend(halted.restart());
-        let mut e = e + &later(&off);
+        let mut e = e + &later(&stopped.restart()) + &halted.restart(true);
         if !b.entries.is_empty() { e += ". Its background service is in the locked Quarantine, restore it there"; }
         return no(&e);
     }

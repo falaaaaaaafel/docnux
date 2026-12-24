@@ -113,8 +113,9 @@ An app cannot move while a program uses it. DocMac looks before macOS asks for a
 
 | What runs | What DocMac does |
 |---|---|
-| The app itself | Offers a button to quit it, like ⌘Q, so it can still ask about unsaved work. If it stays open, it is skipped. |
-| Its helpers, menu bar parts and background programs | Names them, then stops them for you. One that does not listen is ended after 10 seconds. If the app is not removed after all, its background programs start again. |
+| The app itself, or a part of it that shows a window, works in a terminal or runs a virtual machine | Offers a button to quit it, like ⌘Q, so it can still ask about unsaved work. If it stays open, it is skipped. |
+| Its helpers, menu bar parts and background programs | Names them, then stops them for you. One that does not listen is ended after 10 seconds, unless it may still be saving something: then the app is skipped. If the app is not removed after all, DocMac starts its background programs again, or says which ones stay off until you open the app. |
+| A part that someone else has open, who is logged in on the same Mac | Skips the app |
 | An app that syncs files, such as Google Drive or Dropbox | Leaves it alone. Quit it from its own menu when it is done. |
 | Another program that has a file of the app open | Names it, and skips the app |
 

@@ -161,11 +161,10 @@ const FINDER: &str = "Skipped because it has a system extension that only Finder
 pub fn needs_finder(j: &Job) -> bool { !j.reset && j.app.kind != Kind::Gone && halt::extension(&j.app.path) }
 
 const OPEN: &str = "Skipped because it is open. Quit it first";
-const SYNC: &str = "Skipped because it syncs files and is still running. Quit it from its menu when it is done";
 /// Is it only helpers that run, which DocMac may stop?
-fn closed(j: &Job) -> Result<(), String> {
+fn closed(j: &Job) -> Result<halt::State, String> {
     let s = state(j).ok_or("cannot tell which apps are open")?;
-    if s.sync { Err(SYNC.into()) } else if s.open { Err(OPEN.into()) } else { Ok(()) }
+    if s.sync { Err(halt::SYNC.into()) } else if s.open { Err(OPEN.into()) } else { Ok(s) }
 }
 
 /// Remove the apps, or only the parts of a job that is a reset. Apps that are open are left alone.
@@ -186,13 +185,18 @@ pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<
     let mut later = vec![];
     for (i, j) in jobs.iter().enumerate().filter(|(_, j)| brewed(j)) {
         if out[i].is_some() { continue; }
-        // these start again if the app is still there afterwards
-        let _halted = match halt::stop(&j.app.path, paths::uid(), &[]) { Ok(h) => h, Err(e) => { out[i] = Some(Done::no(j, e)); continue; } };
         if brew::asks(&j.app.id) || !ours(&j.app.path) { later.push(i); continue; }
-        match brew::uninstall(&j.app.id) { Ok(()) => {}, Err(e) if e == brew::PASSWORD => later.push(i), Err(e) => out[i] = Some(Done::no(j, e)) }
+        let mut h = match halt::stop(&j.app.path, &j.app.bundle, paths::uid(), &[], true) { Ok(h) => h, Err(e) => { out[i] = Some(Done::no(j, e)); continue; } };
+        match brew::uninstall(&j.app.id) { Ok(()) => {}, Err(e) if e == brew::PASSWORD => later.push(i), Err(e) => out[i] = Some(Done::no(j, e + &h.restart(true))) }
     }
     let now: Vec<usize> = (0..jobs.len()).filter(|i| out[*i].is_none() && !later.contains(i)).collect();
     finish(jobs, &now, &mut out, &gate, ask);
+    // these had to wait, so look again, and leave their helpers off until Terminal is done
+    let mut halted: Vec<(usize, Halted)> = vec![];
+    later.retain(|i| match closed(&jobs[*i]).and_then(|_| halt::stop(&jobs[*i].app.path, &jobs[*i].app.bundle, paths::uid(), &[], true)) {
+        Ok(h) => { halted.push((*i, h)); true }
+        Err(e) => { out[*i] = Some(Done::no(&jobs[*i], e)); false }
+    });
     if !later.is_empty() {
         let names: Vec<String> = later.iter().map(|i| jobs[*i].app.id.clone()).collect();
         let said = brew::in_terminal(&names, Duration::from_secs(900));
@@ -201,6 +205,7 @@ pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<
             if there { out[*i] = Some(Done::no(&jobs[*i], said.clone().err().unwrap_or("Homebrew did not remove it".into()))); }
             !there
         });
+        for (i, h) in &mut halted { let s = h.restart(true); if let Some(d) = &mut out[*i] { d.note += &s; } }
         finish(jobs, &later, &mut out, &gate, ask);
     }
     jobs.iter().zip(out).map(|(j, o)| o.unwrap_or_else(|| Done::no(j, "not done"))).collect()
@@ -219,8 +224,12 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     if std::fs::symlink_metadata(&a.path).is_err() { return Err("no longer exists".into()); }
     if mac::bundle_id(&a.path).unwrap_or_default() != a.bundle { return Err("the app changed since the list was made".into()); }
     if needs_finder(j) { return Err(FINDER.into()); }
-    closed(j)?;
+    let now = closed(j)?;
     if j.reset { return Ok(()); }
+    // Homebrew would delete it under a program that goes on, and the administrator part works only in Applications
+    let place = admin::app_place(&a.path);
+    if now.admin && (a.kind == Kind::Cask || !place) { return Err("a part of it runs as administrator, and DocMac cannot stop that here. Stop it first, or use the uninstaller of the app".into()); }
+    if a.kind == Kind::Admin && !place { return Err("only an administrator can move it, and DocMac does that only in the Applications folder".into()); }
     // whoever puts another program in the place of this app later would have it started by the system
     if let Some(s) = service::every(Path::new(service::DAEMONS)).iter().find(|s| s.uses(&a.path) && !j.parts.iter().any(|p| p.path == s.file)) {
         return Err(format!("its background service {} has to go with it. Tick that too", s.label));
@@ -241,7 +250,9 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
 /// an app fails, nothing else of that app is touched.
 fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, ask: Ask) {
     let brewed = |j: &Job| j.app.kind == Kind::Cask && !j.reset;
-    let root: HashMap<usize, bool> = some.iter().map(|i| (*i, by_admin(&jobs[*i]))).collect();
+    // a service of the whole Mac and its app go together or not at all, so then the administrator moves both
+    let daemon = |j: &Job| j.app.kind == Kind::App && !j.reset && admin::app_place(&j.app.path) && j.parts.iter().any(|p| p.admin && p.path.starts_with(service::DAEMONS));
+    let root: HashMap<usize, bool> = some.iter().map(|i| (*i, by_admin(&jobs[*i]) || daemon(&jobs[*i]))).collect();
     let need: Vec<usize> = some.iter().copied().filter(|i| {
         let j = &jobs[*i];
         // Homebrew may have taken them already
@@ -255,7 +266,7 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
     for i in some.iter().copied().filter(|i| !root[i]) {
         let j = &jobs[i];
         if j.app.kind == Kind::Gone || brewed(j) { continue; }
-        match halt::stop(&j.app.path, paths::uid(), &[]) { Ok(h) => halted.push((i, h)), Err(e) => out[i] = Some(Done::no(j, e)) }
+        match halt::stop(&j.app.path, &j.app.bundle, paths::uid(), &[], !j.reset) { Ok(h) => halted.push((i, h)), Err(e) => out[i] = Some(Done::no(j, e)) }
     }
     gate.again();
     let some: Vec<usize> = some.iter().copied().filter(|i| out[*i].is_none()).collect();
@@ -287,7 +298,8 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
         out[i] = Some(own_part(j, m, root[&i], gate));
     }
     for (i, h) in &mut halted {
-        for l in h.restart() { if let Some(d) = &mut out[*i] { d.note += &format!(". {l} starts again after you log in"); } }
+        let s = h.restart(out[*i].as_ref().is_some_and(|d| !d.ok));
+        if let Some(d) = &mut out[*i] { d.note += &s; }
     }
     for (i, s) in &mut stopped {
         for l in s.restart() { if let Some(d) = &mut out[*i] { d.note += &format!(". {l} starts again after you log in"); } }
@@ -308,7 +320,8 @@ fn patient(gate: &Gate, look: impl Fn() -> Result<(), String>) -> Result<(), Str
 fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
     let a = &j.app;
     // typing a password takes a while, and the app may have been opened again
-    if !by_admin && a.kind != Kind::Gone && a.path.exists() { if let Err(e) = closed(j) { return Done::no(j, e); } }
+    let no = |e: String| Done::no(j, if root.as_ref().is_some_and(|m| m.ok && m.bytes > 0) { e + ". What it had in /Library is in the locked Quarantine. Restore it there" } else { e });
+    if !by_admin && a.kind != Kind::Gone && a.path.exists() { if let Err(e) = closed(j) { return no(e); } }
     let mut stayed: Vec<String> = vec![];
     let (mut freed, mut held) = (0, 0);
     if let Some(m) = &root { stayed.extend(m.stayed.iter().cloned()); if !m.ok && m.stayed.is_empty() { stayed.push(m.note.clone()); } freed += m.bytes; held += m.bytes; }
@@ -317,7 +330,7 @@ fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
         _ if j.reset => {}
         Kind::Cask => freed += a.bytes,
         Kind::App if !by_admin => {
-            if let Err(e) = patient(gate, || gate.app(&a.path)).and_then(|_| quarantine::stash(&mut b, &a.path, a.bytes)) { quarantine::commit(&b); return Done::no(j, app_management(&e)); }
+            if let Err(e) = patient(gate, || gate.app(&a.path)).and_then(|_| quarantine::stash(&mut b, &a.path, a.bytes)) { quarantine::commit(&b); return no(app_management(&e)); }
             freed += a.bytes; held += a.bytes;
         }
         _ => {}
@@ -332,7 +345,7 @@ fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
     // macOS remembers settings, and would write the old ones again when the app starts
     if j.reset && a.kind != Kind::Gone { let _ = std::process::Command::new("/usr/bin/killall").args(["-u", &paths::uid().to_string(), "cfprefsd"]).stderr(std::process::Stdio::null()).status(); }
     let mut note: String = match a.kind { _ if j.reset => "Moved to Quarantine", Kind::Cask if held > 0 => "Removed by Homebrew, its files moved to Quarantine", Kind::Cask => "Removed by Homebrew", _ => "Moved to Quarantine" }.into();
-    if j.reset && held == 0 && !stayed.is_empty() { return Done::no(j, stayed.remove(0)); }
+    if j.reset && held == 0 && !stayed.is_empty() { return no(stayed.remove(0)); }
     if let Some(first) = stayed.first() { note += &format!(". {} stayed: {first}", if stayed.len() == 1 { "1 item".into() } else { format!("{} items", stayed.len()) }); }
     Done { name: a.name.clone(), ok: true, note, freed, quarantined: held }
 }

@@ -125,6 +125,43 @@ pub fn mounts() -> Option<Vec<PathBuf>> {
     all.iter().any(|m| m == Path::new("/")).then_some(all)
 }
 
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    static kCGWindowOwnerPID: *const c_void;
+    static kCGWindowLayer: *const c_void;
+    static kCGWindowBounds: *const c_void;
+    fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *const c_void;
+    fn CGRectMakeWithDictionaryRepresentation(d: *const c_void, r: *mut [f64; 4]) -> bool;
+    fn CFArrayGetCount(a: *const c_void) -> isize;
+    fn CFArrayGetValueAtIndex(a: *const c_void, i: isize) -> *const c_void;
+    fn CFDictionaryGetValue(d: *const c_void, k: *const c_void) -> *const c_void;
+    fn CFNumberGetValue(n: *const c_void, kind: isize, to: *mut c_void) -> u8;
+}
+// CoreGraphics/CGWindow.h, CoreFoundation/CFNumber.h
+const ON_SCREEN_ONLY: u32 = 1;
+const NO_DESKTOP: u32 = 1 << 4;
+const SINT32: isize = 3;
+
+/// The programs that show a window right now. An icon in the menu bar is not one, and neither is a speck that nobody sees.
+pub fn windows() -> Option<std::collections::HashSet<i32>> {
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | NO_DESKTOP, 0);
+        if list.is_null() { return None; }
+        let number = |d, k| { let v = CFDictionaryGetValue(d, k); let mut n = 0i32; (!v.is_null() && CFNumberGetValue(v, SINT32, &mut n as *mut i32 as *mut c_void) != 0).then_some(n) };
+        let mut s = std::collections::HashSet::new();
+        for i in 0..CFArrayGetCount(list) {
+            let d = CFArrayGetValueAtIndex(list, i);
+            let (Some(pid), Some(layer)) = (number(d, kCGWindowOwnerPID), number(d, kCGWindowLayer)) else { continue };
+            let (b, mut r) = (CFDictionaryGetValue(d, kCGWindowBounds), [0f64; 4]);
+            let big = b.is_null() || !CGRectMakeWithDictionaryRepresentation(b, &mut r) || r[2] >= 30.0 && r[3] >= 30.0;
+            // plain windows are 0, panels that float 3, questions 8. The Dock begins at 20 and the menu bar at 24
+            if big && (0..20).contains(&layer) { s.insert(pid); }
+        }
+        CFRelease(list);
+        Some(s)
+    }
+}
+
 pub struct Process { pub pid: i32, pub exe: PathBuf }
 
 /// Every process whose program macOS tells us.
