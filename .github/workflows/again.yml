@@ -1,0 +1,28 @@
+# TEMPORARY: try the DMG of an earlier run again, without building it anew
+name: Again
+on:
+  push:
+    branches: ["claude/festive-darwin-otk2z4"]
+    paths: [".github/workflows/again.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  again:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+          run-id: 51634636561
+          github-token: ${{ github.token }}
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: bash .github/try-docmac.sh
+      - run: bash .github/shots.sh
+        if: matrix.runner == 'macos-15-intel'
