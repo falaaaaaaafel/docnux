@@ -2,7 +2,7 @@ name: DocMac
 # Every push builds a DMG to try. Pushing a tag such as docmac-v1.0.0 also publishes it as a release.
 on:
   push:
-    branches: [main, "claude/festive-darwin-otk2z4"]
+    branches: [main]
     tags: ["docmac-v*"]
   pull_request:
 permissions:

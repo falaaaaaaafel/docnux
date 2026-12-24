@@ -39,7 +39,7 @@ put() {
   mkdir -p "$(dirname "$3")"
   n=$((n + 1)); left=$1; part=0
   while [ "$left" -gt 0 ]; do
-    f="$3"; [ "$1" -le 256 ] || f="${3%.*}-$part.${3##*.}"
+    f="$3"; [ "$1" -le 256 ] || f="$(dirname "$3")/$part-$(basename "$3")"
     cp -c "$seed" "$f"
     [ "$left" -ge 256 ] || dd if=/dev/null of="$f" bs=1m seek="$left" count=0 2>/dev/null
     printf 'demo %s %s' "$n" "$part" | dd of="$f" conv=notrunc 2>/dev/null

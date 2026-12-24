@@ -1,0 +1,25 @@
+name: Diagnose
+# TEMPORARY: why does the window not show?
+on:
+  push:
+    branches: ["claude/festive-darwin-otk2z4"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: diag
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+          run-id: 51609815573
+          github-token: ${{ github.token }}
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: bash .github/diag.sh
