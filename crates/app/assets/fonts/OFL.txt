@@ -1,5 +1,7 @@
-Docnux UI is a subset of Inter 4.0 with tabular figures enabled by default (built by gen_font.py).
-Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Docnux Sans is a subset of Instrument Sans with tabular figures enabled by default. Docnux Mono is a subset of IBM Plex Mono.
+Both were built by crates/app/gen_font.py and renamed.
+Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+Copyright 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 

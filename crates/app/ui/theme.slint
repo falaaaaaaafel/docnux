@@ -1,101 +1,64 @@
-// Docnux design tokens: gradient cards for what matters, quiet rounded cards for everything else.
+// Docnux design tokens. One idea: the window is a quiet desk, and the receipt is the one bright thing on it.
+// Everything you pick is itemised on the paper, with the total and the only primary button.
 //
-// SPACE   4 / 8 / 12 / 16 / 24 / 32. Cards sit 8 to 12 apart, content is padded 16 to 20.
-// TYPE    44 display, 26 page title, 14 body, 13 secondary, 12 caption. Weights 400 / 500 / 600 only.
-// RADIUS  hero 28, card 20, control 12, chip 12.
-// COLOUR  every page owns one gradient (Hue). The accent chosen in Settings colours controls and meters.
-// MOTION  press 120ms, state 180ms, panel 320ms, hero 620ms. Page content enters staggered (Fx.step).
-//         Ambient motion reads Theme.s, a clock that main.rs only advances while the window is active.
-//         `motion: false` turns every duration into 0 and stops the clock.
+// SPACE   4 / 8 / 12 / 16 / 20 / 28 / 32.
+// TYPE    28 page title, 26 receipt total, 15 names, 14 interface, 13 secondary and figures. Weights 400 / 500 / 600.
+//         Docnux Sans for words, Docnux Mono for sizes, dates and everything on the receipt.
+// RADIUS  control 9, checkbox 5, dialog 16. The paper has none.
+// COLOUR  warm neutrals and one accent (Settings), used for ticks, switches, focus and chart lines.
+// MOTION  nothing moves by itself. State changes take 160ms, panels 240ms, and the paper feeds in once when a scan ends.
+//         `s` is a clock that only runs while work is in progress (see app.slint). `motion: false` makes every change instant.
 export struct Accent { name: string, dark: color, on-dark: color, light: color }
-// a -> c is the gradient (white text passes on every stop), glow a bright companion for icons on dark cards, ink the same for light cards.
-export struct Hue { a: color, b: color, c: color, glow: color, ink: color }
 
 export global Theme {
     in-out property <bool> dark: true;
     in-out property <int> accent-id: 0;
     in-out property <bool> motion: true;
-    in-out property <float> s: 0;       // ambient clock in seconds
-    in-out property <float> slow: 0;    // the same clock in coarse steps, for large faint shapes that are costly to repaint
+    in-out property <float> s: 0;
 
     // Measured by tests/contrast.py: on-dark on dark, and white on light, are both at least 4.5:1.
     out property <[Accent]> accents: [
-        { name: @tr("Mint"),     dark: #45d6a0, on-dark: #052218, light: #0b7a55 },
-        { name: @tr("Blue"),     dark: #6ea8ff, on-dark: #071a35, light: #2160d8 },
-        { name: @tr("Violet"),   dark: #a896ff, on-dark: #180d3f, light: #6746d6 },
-        { name: @tr("Rose"),     dark: #ff8fab, on-dark: #3a0817, light: #c02a57 },
-        { name: @tr("Orange"),   dark: #ffa15c, on-dark: #351700, light: #ad4a09 },
-        { name: @tr("Graphite"), dark: #e2e4e8, on-dark: #15171a, light: #2c3036 } ];
+        { name: @tr("Orange"),   dark: #ef8354, on-dark: #1f0f06, light: #a3431a },
+        { name: @tr("Blue"),     dark: #8fb4ee, on-dark: #0b1a30, light: #2f5aa3 },
+        { name: @tr("Violet"),   dark: #b9a6ea, on-dark: #1c1234, light: #6448a6 },
+        { name: @tr("Rose"),     dark: #ef93a6, on-dark: #340b15, light: #a8324f },
+        { name: @tr("Mint"),     dark: #7fcaa5, on-dark: #0a2116, light: #28694a },
+        { name: @tr("Graphite"), dark: #d9d3c8, on-dark: #1a1816, light: #3b362f } ];
     out property <color> accent: dark ? accents[accent-id].dark : accents[accent-id].light;
     out property <color> on-accent: dark ? accents[accent-id].on-dark : #ffffff;
 
-    out property <[Hue]> hues: [
-        { a: #4a2bd4, b: #8a2cc8, c: #cc3370, glow: #c3a2ff, ink: #7a35d0 },   // 0 aurora
-        { a: #07503f, b: #0a6b53, c: #117a5e, glow: #4fdcaa, ink: #0b7a55 },   // 1 green
-        { a: #6d1846, b: #a62a5c, c: #c63a62, glow: #ff93b0, ink: #b8305c },   // 2 rose
-        { a: #17358c, b: #1f50b8, c: #2b63d6, glow: #82b1ff, ink: #2160d8 },   // 3 blue
-        { a: #2a2486, b: #3b46c4, c: #1a70a0, glow: #8fa2ff, ink: #4450d0 },   // 4 cosmos
-        { a: #7a2f0a, b: #a1450c, c: #b4530f, glow: #ffae66, ink: #ad4a09 },   // 5 amber
-        { a: #084a5c, b: #0b6479, c: #0f7288, glow: #5fd4e8, ink: #0b6f86 },   // 6 teal
-        { a: #72161f, b: #a62832, c: #c5383e, glow: #ff8f8f, ink: #bd2c35 },   // 7 red
-        { a: #2b3140, b: #434c5f, c: #586277, glow: #b4bfd3, ink: #4c566a },   // 8 slate
-        { a: #44196f, b: #6a2ba8, c: #8a3bc4, glow: #d09cff, ink: #7a35b8 } ]; // 9 orchid
-    // hue of each page, indexed by page id (see Pg)
-    out property <[int]> page-hue: [0, 1, 2, 3, 4, 5, 9, 5, 3, 7, 8, 9, 6, 4, 7, 1];
-    // System, Apps, Developer, Privacy
-    out property <[int]> group-hue: [1, 5, 3, 2];
-    // Space Lens bubbles, same in both themes (dark labels pass on all of them)
-    out property <[color]> bubbles: [#45d6a0, #6ea8ff, #ff8fab, #a896ff, #ffa15c, #5fd4e8, #ffd166, #c3f07a];
-    out property <color> bubble-ink: #0b1220;
+    out property <color> bg: dark ? #1a1816 : #ede7dc;
+    out property <color> side: dark ? #141210 : #e5ded1;
+    out property <color> raised: dark ? #24211e : #fbf8f2;       // dialogs, drawer, toast
+    out property <color> control: dark ? #2a2724 : #dcd4c5;      // secondary buttons, tracks, active entry
+    out property <color> control-hi: dark ? #35312d : #d1c8b7;   // the same, hovered
+    out property <color> hover: dark ? #efe9de0a : #1f1b160a;
+    out property <color> line: dark ? #efe9de17 : #1f1b161f;
+    out property <color> line-strong: dark ? #8a847a : #766d60;  // checkbox outlines (3:1)
+    out property <color> text: dark ? #efe9de : #1f1b16;
+    out property <color> text-2: dark ? #b3aca1 : #51483d;
+    out property <color> text-3: dark ? #a19a8e : #5c5347;
+    out property <color> good: dark ? #9ac48f : #35602c;
+    out property <color> warn: dark ? #e5b660 : #6f4b00;
+    out property <color> bad: dark ? #f3968a : #9c2a1e;
+    out property <color> scrim: dark ? #0000008c : #1f1b1659;
 
-    out property <color> bg: dark ? #0d0f14 : #eef1f6;
-    out property <color> side: dark ? #151820 : #ffffff;
-    out property <color> card: dark ? #171b23 : #ffffff;
-    out property <color> card-hi: dark ? #1f242e : #f7f9fc;       // hovered card
-    out property <color> raised: dark ? #1d212a : #ffffff;       // dialogs, toast, drawer, action bar
-    out property <color> control: dark ? #ffffff14 : #0000000d;  // secondary buttons, tracks
-    out property <color> hover: dark ? #ffffff0d : #00000008;
-    out property <color> press: dark ? #ffffff17 : #00000012;
-    out property <color> line: dark ? #ffffff14 : #0f172a14;
-    out property <color> line-strong: dark ? #ffffff5c : #00000085; // checkbox outlines (3:1)
-    out property <color> text: dark ? #f1f2f5 : #14171c;
-    out property <color> text-2: dark ? #b0b5c0 : #525966;
-    out property <color> text-3: dark ? #9ba1ad : #5c6370;
-    out property <color> good: dark ? #4fd18b : #0f7040;
-    out property <color> warn: dark ? #f0b429 : #845600;
-    out property <color> bad: dark ? #ff8080 : #c02626;
-    out property <color> bad-solid: #d13438;
-    out property <color> scrim: dark ? #000000a6 : #0f111566;
-    out property <color> on-hue: #ffffff;        // text on every gradient
-    out property <color> on-hue-2: #fffffff2;    // secondary text on gradients
-    out property <color> glass: #0000003d;       // buttons and chips on gradients
-    out property <color> glass-hi: #00000059;
-    out property <color> glass-line: #ffffff33;
+    // the receipt: paper and ink in both themes
+    out property <color> paper: dark ? #f7f1e3 : #fffdf8;
+    out property <color> ink: #26211b;
+    out property <color> ink-2: #5f574b;
+    out property <color> ink-3: #26211b59;                       // dashes, unread bars
+    out property <color> stamp: #a83a1c;
+    out property <color> bad-solid: #a2301f;
 
-    out property <length> max-content: 1080px;
-    out property <length> row-h: 64px;           // list cards; the gap below is Theme.gap
-    out property <length> gap: 8px;
-    out property <length> r-hero: 28px;
-    out property <length> r-card: 18px;
-    out property <length> r-ctl: 12px;
+    out property <string> mono: "Docnux Mono";
+    out property <length> row-h: 56px;
+    out property <length> r-ctl: 9px;
 
     out property <duration> t-press: motion ? 120ms : 0ms;
-    out property <duration> t-state: motion ? 180ms : 0ms;
-    out property <duration> t-panel: motion ? 320ms : 0ms;
-    out property <duration> t-hero: motion ? 620ms : 0ms;
-    out property <duration> t-enter: motion ? 900ms : 0ms;
+    out property <duration> t-state: motion ? 160ms : 0ms;
+    out property <duration> t-panel: motion ? 240ms : 0ms;
 }
 
-// Timing helpers for staged entrances. `t` runs 0..1 linearly over Theme.t-enter.
-export global Fx {
-    public pure function out(p: float) -> float { 1 - (1 - p) * (1 - p) * (1 - p) }
-    public pure function back(p: float) -> float { 1 + 2.4 * (p - 1) * (p - 1) * (p - 1) + 1.4 * (p - 1) * (p - 1) }
-    // Item i starts 45ms after item i-1 and takes 420ms. Items past the 10th start together.
-    public pure function lin(t: float, i: int) -> float { clamp((t * 900 - min(i, 10) * 45) / 420, 0, 1) }
-    public pure function step(t: float, i: int) -> float { out(lin(t, i)) }
-    public pure function pop(t: float, i: int) -> float { back(lin(t, i)) }
-    public pure function mixf(a: float, b: float, k: float) -> float { a + (b - a) * k }
-    public pure function mix(a: length, b: length, k: float) -> length { a + (b - a) * k }
-    // smooth 0..1..0 wave with a period of `period` seconds
-    public pure function wave(s: float, period: float, phase: float) -> float { 0.5 - 0.5 * cos((s / period + phase) * 360deg) }
-}
+// kept apart because Rust cannot read a curve
+export global Motion { out property <easing> ease: cubic-bezier(0.22, 1, 0.36, 1); }

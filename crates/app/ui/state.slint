@@ -1,15 +1,15 @@
-export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool, frac: float, hue: int }
+export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool }
+export struct RLine { name: string, value: string }           // one line of the receipt; an empty name reads "Everything else"
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
 export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool }
-// Space Lens entry: a bubble (centre and radius on the packed canvas) and its line in the list. `rest` stands for everything too small to show.
-export struct Bubble { x: float, y: float, r: float, name: string, size: string, frac: float, is-dir: bool, rest: bool, selected: bool, pct: string, tint: int }
-export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int, frac: float }
-export struct AppRow { name: string, desc: string, size: string, kind: string, initial: string, hue: int, frac: float }
+// Space Lens entry: a circle, centre and radius on the packed canvas. `rest` stands for everything too small to show.
+export struct Bubble { x: float, y: float, r: float, name: string, size: string, is-dir: bool, rest: bool, selected: bool, pct: string }
+export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
+export struct AppRow { name: string, desc: string, size: string, kind: string }
 export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
-export struct ProcRow { pid: int, name: string, cpu: string, mem: string, frac: float }
+export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
 export struct QRow { id: string, when: string, label: string, count: int, size: string }
-export struct GroupRow { kind: int, size: string, count: int, frac: float, pct: string, page: int }
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
 export struct InfoRow { title: string, sub: string, tag: string }
@@ -53,10 +53,17 @@ export global AppState {
     in-out property <bool> to-review: false;
     in-out property <string> flash: "";      // "1.1 GB" right after a clean
     in-out property <int> score: 0;
-    in-out property <float> score-frac: 0;     // springs towards score / 100
     in-out property <string> selected-text: "0 B";
     in-out property <int> selected-count: 0;
-    in-out property <[GroupRow]> groups: [];
+    in-out property <[RuleRow]> all-rules: [];
+
+    // receipt of the current page, filled by receipt() in main.rs
+    in-out property <[RLine]> lines: [];
+    in-out property <int> line-count: 0;       // `lines` is capped
+    in-out property <string> stamped: "";      // date and time printed on it
+    in-out property <float> feed: 1;           // 0..1 the paper comes out
+    // something is running, so the reader on the receipt may move
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || lens-busy || apps-busy || scan-state == 3;
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -95,9 +102,6 @@ export global AppState {
     in-out property <[Bubble]> bubbles: [];
     in-out property <float> lens-w: 1;         // size of the packed canvas
     in-out property <float> lens-h: 1;
-    in-out property <int> lens-open: -1;       // the bubble being entered
-    in-out property <float> lens-zoom: 0;      // 0..1 it grows over the canvas (or, going up, all of them fall inwards)
-    in-out property <float> lens-burst: 1;     // 0..1 the contents burst out
     in-out property <int> lens-hover: -1;
     in-out property <bool> lens-busy: false;
     in-out property <string> lens-path: "";
@@ -130,15 +134,12 @@ export global AppState {
     in-out property <string> app-name: "";
     in-out property <int> app-left-count: 0;
     in-out property <string> app-left-size: "";
+    in-out property <string> app-sum: "";      // the app, plus its leftovers when they go too
     in-out property <bool> app-left: true;
 
     in-out property <[StartRow]> startup: [];
 
     // monitor
-    in-out property <float> party: 0;          // confetti after a clean, 0..1
-    in-out property <float> cpu-end: 30;       // height of the newest chart point
-    in-out property <float> net-end: 30;
-    in-out property <float> hist-end: 15;
     in-out property <float> cpu-frac: 0;
     in-out property <float> mem-frac: 0;
     in-out property <string> cpu-text: "0%";
@@ -236,6 +237,7 @@ export global AppState {
     callback media-clean();
     callback app-query-edited(string);
     callback app-select(int);
+    callback app-left-toggle();
     callback startup-toggle(int);
     callback boost-memory();
     callback q-restore(string);

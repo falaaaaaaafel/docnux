@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <!-- one colour: desktops that recolour symbolic icons swap it for their panel's text colour -->
-  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color: #eff0f1; }</style>
-  <path class="ColorScheme-Text" color="#eff0f1" fill="currentColor" fill-rule="evenodd" d="M12 1a11 11 0 1 1 0 22a11 11 0 1 1 0-22Z
+  <!-- Source of tray.argb, see gen_tray.py. The dark edge and features keep it readable on light panels too. -->
+  <circle cx="12" cy="12" r="11.500" fill="#1a1816" fill-opacity=".78"/>
+  <path fill="#f4f1ea" fill-rule="evenodd" d="M12 1.500a10.500 10.500 0 1 1 0 21a10.500 10.500 0 1 1 0-21Z
     M12 7.400C10.700 4.600 4.700 4.800 4.700 10.900C4.700 13.400 5.900 14.300 5.900 16.100C5.900 19.200 8.600 20.600 12 20.600C15.400 20.600 18.100 19.200 18.100 16.100C18.100 14.300 19.300 13.400 19.300 10.900C19.300 4.800 13.300 4.600 12 7.400Z
     M8.700 9.600a1.600 1.600 0 1 1 0 3.200a1.600 1.600 0 1 1 0-3.200Z
     M15.300 9.600a1.600 1.600 0 1 1 0 3.200a1.600 1.600 0 1 1 0-3.200Z

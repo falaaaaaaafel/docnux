@@ -68,18 +68,6 @@ msgid "Settings"
 msgstr ""
 
 #: ui/app.slint
-msgid "Cleanup"
-msgstr ""
-
-#: ui/app.slint
-msgid "Files"
-msgstr ""
-
-#: ui/app.slint
-msgid "System"
-msgstr ""
-
-#: ui/app.slint
 msgid "Disk"
 msgstr ""
 
@@ -195,94 +183,70 @@ msgstr ""
 msgid "Increase {}"
 msgstr ""
 
-#: ui/pages.slint
-msgid "Apps"
+#: ui/components.slint
+msgid "Total"
 msgstr ""
 
-#: ui/pages.slint
-msgid "Developer"
-msgstr ""
-
-#: ui/pages.slint
+#: ui/components.slint
 msgid "{}, {}"
 msgstr ""
 
-#: ui/pages.slint
-msgid "Not scanned yet"
+#: ui/components.slint
+msgid "Everything else"
 msgstr ""
 
-#: ui/pages.slint
-msgid "Scanning, {}%"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Cleaning…"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Freed {} just now"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Scan finished"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Can be freed"
-msgstr ""
-
-#: ui/pages.slint
-msgid "See what is taking up space"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Looking good"
-msgstr ""
-
-#: ui/pages.slint
-msgid "All clean"
-msgstr ""
-
-#: ui/pages.slint
-msgid "The scan only reads. You decide what gets removed."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Reading caches, logs, packages and build folders. Nothing is deleted."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Nothing is selected. Open a category below to choose."
-msgstr ""
-
-#: ui/pages.slint
-msgid "{n} category is selected for you ({}). Risky items stay untouched."
-msgid_plural "{n} categories are selected for you ({}). Risky items stay untouched."
+#: ui/components.slint
+msgid "{n} more"
+msgid_plural "{n} more"
 msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "Scanning…"
+msgid "{} Needs admin."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Start scan"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Clean"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Simulate {}"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Clean {}"
+msgid "Details for {}"
 msgstr ""
 
 #: ui/pages.slint
 msgid "Scan again"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Select safe"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Select all"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clear"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Pick by size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "At least {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Space to free"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing scanned yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Reading your folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing is deleted. You decide what goes once the list is ready."
 msgstr ""
 
 #: ui/pages.slint
@@ -298,7 +262,7 @@ msgid "{} of 100"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Run a scan to see it"
+msgid "After a scan"
 msgstr ""
 
 #: ui/pages.slint
@@ -336,41 +300,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "{} Needs admin."
+msgid "Dry run, nothing is deleted"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} item"
-msgid_plural "{n} items"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/pages.slint
-msgid "Details for {}"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Select safe"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Select all"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Clear"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Pick by size"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Free at least {} of {}"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Space to free"
+msgid "What you pick is listed here, with what you get back."
 msgstr ""
 
 #: ui/pages.slint
@@ -378,29 +312,89 @@ msgid "Nothing selected"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} category selected"
-msgid_plural "{n} categories selected"
+msgid "Selected"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} of {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Restore within"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Off"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} day"
+msgid_plural "{n} days"
 msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "Dry run is on, so nothing will be deleted."
+msgid "Freed {}"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Safe and system items are deleted. Other items go to Quarantine."
+msgid "Found"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{}. The scan only reads, you decide what gets removed."
+msgid "Safe and system items are deleted. The rest goes to Quarantine."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Caches, logs, packages and build folders"
+msgid "The scan only reads."
 msgstr ""
 
 #: ui/pages.slint
-msgid "No junk found"
+msgid "Cleaning…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scanning, {}%"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Start scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clean"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Simulate {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clean {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "See what is taking up space"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Little is safe to remove without a look"
+msgstr ""
+
+#: ui/pages.slint
+msgid "There is almost nothing to clean"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{} can be freed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks through caches, logs, packages, build folders and browser traces."
+msgstr ""
+
+#: ui/pages.slint
+msgid "All clean"
 msgstr ""
 
 #: ui/pages.slint
@@ -408,7 +402,23 @@ msgid "There is nothing worth removing right now."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Caches, logs, packages and build folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds files that apps and the system rebuild when they need them."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No junk found"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Browser caches, history and activity traces"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds what browsers and apps remember about you."
 msgstr ""
 
 #: ui/pages.slint
@@ -420,13 +430,15 @@ msgid "There are no privacy traces to remove."
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} file selected"
-msgid_plural "{n} files selected"
-msgstr[0] ""
-msgstr[1] ""
+msgid "Dry run, nothing is moved"
+msgstr ""
 
 #: ui/pages.slint
-msgid "Dry run is on, so nothing will be moved."
+msgid "To Quarantine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you pick is listed here."
 msgstr ""
 
 #: ui/pages.slint
@@ -443,6 +455,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Nothing found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scanning…"
 msgstr ""
 
 #: ui/pages.slint
@@ -500,16 +516,6 @@ msgid "Keep"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} copy selected"
-msgid_plural "{n} copies selected"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/pages.slint
-msgid "Copies move to Quarantine, where you can restore them."
-msgstr ""
-
-#: ui/pages.slint
 msgid "{n} group, {} wasted"
 msgid_plural "{n} groups, {} wasted"
 msgstr[0] ""
@@ -520,11 +526,23 @@ msgid "Identical files in your personal folders"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Comparing files…"
+msgid "Comparing files"
 msgstr ""
 
 #: ui/pages.slint
 msgid "No duplicates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Every file in your personal folders is unique."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files are compared by their full content, not by name. One copy of each is always kept."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Find duplicates"
 msgstr ""
 
 #: ui/pages.slint
@@ -540,43 +558,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "Every file in your personal folders is unique."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Files are compared by their full content, not by name. One copy of each is always kept."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Find duplicates"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Everything else"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Measuring…"
-msgstr ""
-
-#: ui/pages.slint
-msgid "This folder is empty"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Largest first"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Click a folder to open it"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Moves to Quarantine, where you can restore it."
-msgstr ""
-
-#: ui/pages.slint
-msgid "{} in {}"
+msgid "Open a folder to look inside, or pick a file to move it"
 msgstr ""
 
 #: ui/pages.slint
@@ -588,6 +570,38 @@ msgid "Home"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Measuring folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "This folder is empty"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{}, {} ({})"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Bigger circles take up more space"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Measuring…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Moves to Quarantine, where you can restore it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Click a line to open it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Remove apps together with the files they leave behind"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Search apps"
 msgstr ""
 
@@ -596,33 +610,15 @@ msgid "No app matches"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Loading apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No apps were found"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Try a shorter name."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Uninstall…"
-msgstr ""
-
-#: ui/pages.slint
-msgid "No leftover files found."
-msgstr ""
-
-#: ui/pages.slint
-msgid "{n} leftover folder, {}"
-msgid_plural "{n} leftover folders, {}"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/pages.slint
-msgid "Remove leftovers too"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Remove apps together with the files they leave behind"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Loading apps…"
 msgstr ""
 
 #: ui/pages.slint
@@ -630,7 +626,35 @@ msgid "Reading the list from your package manager."
 msgstr ""
 
 #: ui/pages.slint
-msgid "No apps were found."
+msgid "Your package manager lists no apps with a window."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No app picked"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Pick an app to see what goes with it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Remove leftovers too"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Loading apps…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No leftover files found."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Leftovers move to Quarantine."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uninstall…"
 msgstr ""
 
 #: ui/pages.slint
@@ -646,15 +670,19 @@ msgid "There are no autostart programs or user services."
 msgstr ""
 
 #: ui/pages.slint
-msgid "CPU"
+msgid "At sign-in"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Load {}, {} cores"
+msgid "Programs"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Memory"
+msgid "Changes apply the next time you sign in."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Updated every second"
 msgstr ""
 
 #: ui/pages.slint
@@ -667,6 +695,34 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "↓ {}  ↑ {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Top processes"
+msgstr ""
+
+#: ui/pages.slint
+msgid "CPU"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Memory"
+msgstr ""
+
+#: ui/pages.slint
+msgid "End {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Right now"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Load"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Cores"
 msgstr ""
 
 #: ui/pages.slint
@@ -694,19 +750,15 @@ msgid "None"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Top processes"
-msgstr ""
-
-#: ui/pages.slint
-msgid "End {}"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Updated every second"
+msgid "Frees memory that Linux uses to speed up file access. It fills again by itself."
 msgstr ""
 
 #: ui/pages.slint
 msgid "Free page cache"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Removed items wait here, so you can put them back"
 msgstr ""
 
 #: ui/pages.slint
@@ -724,21 +776,31 @@ msgid "Delete {}"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{} held. Deleted for good after {n} day."
-msgid_plural "{} held. Deleted for good after {n} days."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/pages.slint
 msgid "Quarantine is empty"
 msgstr ""
 
 #: ui/pages.slint
-msgid "When you remove something that might matter, it lands here first, so you can put it back."
+msgid "When you remove something that might matter, it lands here first."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Held for you"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing is held"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Deleted for good after"
 msgstr ""
 
 #: ui/pages.slint
 msgid "Empty…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Changes are saved right away"
 msgstr ""
 
 #: ui/pages.slint
@@ -766,7 +828,7 @@ msgid "Animations"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Turn off for instant changes without movement"
+msgid "Short transitions and the paper feed"
 msgstr ""
 
 #: ui/pages.slint
@@ -800,16 +862,6 @@ msgstr ""
 #: ui/pages.slint
 msgid "After that, items are deleted for good"
 msgstr ""
-
-#: ui/pages.slint
-msgid "Off"
-msgstr ""
-
-#: ui/pages.slint
-msgid "{n} day"
-msgid_plural "{n} days"
-msgstr[0] ""
-msgstr[1] ""
 
 #: ui/pages.slint
 msgid "Select automatically up to"
@@ -900,27 +952,7 @@ msgid "Docnux"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Changes are saved right away"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Score"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Problems"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Suggestions"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Passed"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Checking your system…"
+msgid "A check-up for your system"
 msgstr ""
 
 #: ui/pages.slint
@@ -940,7 +972,43 @@ msgid "Your system is healthy"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Checking your system"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Not checked yet"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check-up"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The result is listed here."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Passed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Suggestions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Problems"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Score"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Check again"
 msgstr ""
 
 #: ui/pages.slint
@@ -948,7 +1016,19 @@ msgid "Start check"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Check again"
+msgid "Disk use and past cleanups"
+msgstr ""
+
+#: ui/pages.slint
+msgid "7 days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "30 days"
+msgstr ""
+
+#: ui/pages.slint
+msgid "90 days"
 msgstr ""
 
 #: ui/pages.slint
@@ -978,10 +1058,6 @@ msgid "Stable"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Cleanups"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Past cleanups"
 msgstr ""
 
@@ -990,19 +1066,11 @@ msgid "Your cleanups will be listed here."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Disk use and past cleanups"
+msgid "Freed"
 msgstr ""
 
 #: ui/pages.slint
-msgid "7 days"
-msgstr ""
-
-#: ui/pages.slint
-msgid "30 days"
-msgstr ""
-
-#: ui/pages.slint
-msgid "90 days"
+msgid "Cleanups"
 msgstr ""
 
 #: ui/pages.slint
@@ -1012,7 +1080,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
+msgid "Viruses and unwanted files in your home folder"
+msgstr ""
+
+#: ui/pages.slint
 msgid "ClamAV is not installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checking your files"
 msgstr ""
 
 #: ui/pages.slint
@@ -1036,14 +1112,28 @@ msgid "Your home folder looks clean."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Finds viruses and unwanted files, including Windows malware you might pass on. Nothing is deleted."
+msgid "Also finds Windows malware you might pass on. Nothing is deleted."
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} update available. Install it with your package manager."
-msgid_plural "{n} updates available. Install them with your package manager."
-msgstr[0] ""
-msgstr[1] ""
+msgid "Virus scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Threats"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Docnux only reports. You decide what to do."
+msgstr ""
+
+#: ui/pages.slint
+msgid "What your package manager and Flatpak have waiting"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Asking your package manager"
+msgstr ""
 
 #: ui/pages.slint
 msgid "Everything is up to date"
@@ -1054,7 +1144,15 @@ msgid "There is nothing to install."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Asks your package manager and Flatpak which updates are waiting."
+msgid "Docnux only looks. You install updates with your package manager."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Waiting to be installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Install them with your package manager."
 msgstr ""
 
 #: ui/pages.slint
@@ -1062,7 +1160,7 @@ msgid "Check for updates"
 msgstr ""
 
 #: ui/theme.slint
-msgid "Mint"
+msgid "Orange"
 msgstr ""
 
 #: ui/theme.slint
@@ -1078,7 +1176,7 @@ msgid "Rose"
 msgstr ""
 
 #: ui/theme.slint
-msgid "Orange"
+msgid "Mint"
 msgstr ""
 
 #: ui/theme.slint

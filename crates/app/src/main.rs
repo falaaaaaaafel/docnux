@@ -40,13 +40,9 @@ struct State {
     selected: HashSet<String>,
     scan_prog: Arc<scan::Progress>,
     flash: Option<String>,
-    // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found, 4..8 bytes per group, 8 health score
-    sp: [Sp; 9],
-    party: Tween,
-    zoom: Tween,
-    burst: Tween,
-    ambient: Timer,
-    active: bool,
+    // springs: 0 scan progress, 1 cpu, 2 memory, 3 bytes found
+    sp: [Sp; 4],
+    feed: Tween,
     ticker: Timer,
     prog_timer: Timer,
     dup_timer: Timer,
@@ -58,12 +54,12 @@ struct State {
     dup_checked: Vec<bool>,
     lens_path: PathBuf,
     lens_nodes: Vec<Option<lens::Node>>,
-    lens_next: Option<Vec<lens::Node>>,      // measured, waiting for the zoom to finish
     lens_sel: Option<usize>,
     large: Vec<lens::Big>,
     large_checked: Vec<bool>,
     apps_all: Vec<apps::App>,
     apps_view: Vec<usize>,
+    app_left: Vec<(PathBuf, u64)>,            // leftovers of the picked app
     startup: Vec<startup::Entry>,
     sampler: Sampler,
     cpu_hist: VecDeque<f32>,
@@ -102,10 +98,6 @@ fn cat_icon(c: Cat) -> i32 {
     match c { Cat::Cache => ic::INVENTORY_2, Cat::Logs => ic::DESCRIPTION, Cat::Temp => ic::SCHEDULE, Cat::Packages => ic::PACKAGE_2, Cat::Trash => ic::DELETE,
         Cat::Crash => ic::BUG_REPORT, Cat::Containers => ic::DEPLOYED_CODE, Cat::Dev => ic::CODE, Cat::Browsers => ic::GLOBE_PUBLIC, Cat::Privacy => ic::VISIBILITY_OFF }
 }
-/// Hue (index into Theme.hues) of a category chip.
-fn cat_hue(c: Cat) -> i32 {
-    match c { Cat::Cache => 1, Cat::Logs => 4, Cat::Temp => 6, Cat::Packages => 5, Cat::Trash | Cat::Crash => 7, Cat::Containers => 3, Cat::Dev => 9, Cat::Browsers => 3, Cat::Privacy => 2 }
-}
 /// Icon by file extension (Duplicates / Large files / Media).
 fn file_icon(name: &str) -> i32 {
     let ext = name.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
@@ -132,8 +124,6 @@ fn toast(ui: &MainWindow, st: &mut State, msg: &str) {
 }
 
 // ---------- animation ticker ----------
-const AMBIENT_MS: u64 = 33;
-
 /// Run the ticker until every spring and timeline rests. With animations off, values land immediately.
 fn kick(ui: &MainWindow, st: &mut State) {
     if st.cfg.reduce_motion { step_motion(ui, st, f32::INFINITY); return; }
@@ -149,14 +139,12 @@ fn kick(ui: &MainWindow, st: &mut State) {
 fn step_motion(ui: &MainWindow, st: &mut State, dt: f32) {
     let instant = dt.is_infinite();
     if !instant { for s in st.sp.iter_mut() { s.step(dt); } }
-    st.party.step(dt); st.burst.step(dt);
-    let zoomed = st.zoom.step(dt);
+    st.feed.step(dt);
     if instant || st.sp.iter().all(|s| s.settled()) {
         for s in st.sp.iter_mut() { s.snap(); }
-        if !st.party.running() && !st.burst.running() && !st.zoom.running() { st.ticker.stop(); }
+        if !st.feed.running() { st.ticker.stop(); }
     }
     apply_motion(ui, st);
-    if zoomed && st.lens_next.is_some() { lens_reveal(ui, st); }
 }
 
 fn apply_motion(ui: &MainWindow, st: &State) {
@@ -164,24 +152,7 @@ fn apply_motion(ui: &MainWindow, st: &State) {
     a.set_progress(st.sp[0].x.clamp(0.0, 1.0));
     a.set_cpu_frac(st.sp[1].x); a.set_mem_frac(st.sp[2].x);
     a.set_found_text(ss(fmt::bytes(st.sp[3].x.max(0.0) as u64)));
-    a.set_score_frac(st.sp[8].x.clamp(0.0, 1.0));
-    a.set_party(st.party.p); a.set_lens_zoom(st.zoom.p); a.set_lens_burst(st.burst.p);
-    set_groups(&a, st);
-}
-
-/// The ambient clock behind drifting shapes and illustrations. It stands still while the window is
-/// in the background or animations are off, so an idle Docnux costs nothing.
-fn ambient(st: &mut State) {
-    if st.active && !st.cfg.reduce_motion {
-        if st.ambient.running() { return; }
-        let mut last = Instant::now();
-        st.ambient.start(TimerMode::Repeated, Duration::from_millis(AMBIENT_MS), move || {
-            let dt = last.elapsed().as_secs_f32().min(0.1); last = Instant::now();
-            let Some(ui) = UIW.with(|u| u.borrow().as_ref().and_then(|w| w.upgrade())) else { return };
-            let t = ui.global::<Theme>(); let s = t.get_s() + dt;
-            t.set_s(s); if s - t.get_slow() > 0.19 { t.set_slow(s); }
-        });
-    } else { st.ambient.stop(); }
+    a.set_feed(st.feed.p);
 }
 
 // ---------- scan views ----------
@@ -195,21 +166,21 @@ fn totals(st: &State, scope: i32) -> (u64, usize) {
 fn refresh(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     let rows = |scope: i32| -> Vec<RuleRow> {
-        let top = st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| f.bytes).max().unwrap_or(0).max(1) as f32;
         st.findings.iter().filter(|f| in_scope(f, scope)).map(|f| RuleRow {
             id: ss(f.id.clone()), name: ss(f.name.clone()), desc: ss(f.desc.clone()), size: ss(fmt::bytes(f.bytes)),
             count: f.items.len() as i32, tier: risk::tier(f.risk) as i32, risk: f.risk, icon: cat_icon(f.cat),
-            selected: st.selected.contains(&f.id), system: f.scope == Scope::System, in_use: f.in_use, frac: f.bytes as f32 / top, hue: cat_hue(f.cat),
+            selected: st.selected.contains(&f.id), system: f.scope == Scope::System, in_use: f.in_use,
         }).collect()
     };
     if let Some(m) = sync(a.get_junk_rules(), rows(0)) { a.set_junk_rules(m); }
     if let Some(m) = sync(a.get_privacy_rules(), rows(1)) { a.set_privacy_rules(m); }
+    if let Some(m) = sync(a.get_all_rules(), rows(2)) { a.set_all_rules(m); }
     let (jb, jn) = totals(st, 0); let (pb, pn) = totals(st, 1); let (ab, an) = totals(st, 2);
     a.set_junk_sel_text(ss(fmt::bytes(jb))); a.set_junk_sel_count(jn as i32);
     a.set_priv_sel_text(ss(fmt::bytes(pb))); a.set_priv_sel_count(pn as i32);
     a.set_selected_text(ss(fmt::bytes(ab))); a.set_selected_count(an as i32);
 
-    set_groups(&a, st);
+    receipt(ui, st);
     update_target_text(ui, st);
     let (t, u) = st.disk;
     if t > 0 {
@@ -217,15 +188,49 @@ fn refresh(ui: &MainWindow, st: &mut State) {
     }
 }
 
-/// The four category cards. Sizes come from the springs, so they roll up after a scan.
-fn set_groups(a: &AppState, st: &State) {
-    let total: f32 = st.sp[4..8].iter().map(|s| s.t).sum::<f32>().max(1.0);
-    let groups = (0..4).map(|g| {
-        let b = st.sp[4 + g].x.max(0.0);
-        GroupRow { kind: g as i32, size: ss(fmt::bytes(b as u64)), count: st.findings.iter().filter(|f| f.cat.group() as usize == g).count() as i32,
-            frac: b / total, pct: ss(format!("{:.0}%", b * 100.0 / total)), page: if g == 3 { 2 } else { 1 } }
-    }).collect();
-    if let Some(m) = sync(a.get_groups(), groups) { a.set_groups(m); }
+/// Lines the receipt can show. More than any window has room for, few enough to stay cheap.
+const RECEIPT_LINES: usize = 60;
+
+/// Itemise the current page on the receipt. Pages that print fixed readings (Monitor, Doctor) fill it themselves.
+fn receipt(ui: &MainWindow, st: &State) {
+    let a = ui.global::<AppState>();
+    let l = |n: &str, v: String| RLine { name: ss(n), value: ss(v) };
+    let file = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let rules = |scope: i32| st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id)).map(|f| l(&f.name, fmt::bytes(f.bytes))).collect::<Vec<_>>();
+    let mut total = None;
+    let v: Vec<RLine> = match a.get_page() {
+        0 => rules(2), 1 => rules(0), 2 => rules(1),
+        3 => {
+            let picked = || st.dup_rows.iter().zip(&st.dup_checked).filter(|(_, c)| **c).filter_map(|(r, _)| r.1.as_ref());
+            total = Some(picked().count());
+            picked().take(RECEIPT_LINES).map(|(p, b)| l(&file(p), fmt::bytes(*b))).collect()
+        }
+        4 => a.get_bubbles().iter().map(|b| RLine { name: b.name, value: b.size }).collect(),
+        5 => st.large.iter().zip(&st.large_checked).filter(|(_, c)| **c).map(|(b, _)| l(&file(&b.path), fmt::bytes(b.bytes))).collect(),
+        6 => match st.apps_view.get(a.get_app_sel().max(0) as usize).filter(|_| a.get_app_sel() >= 0) {
+            Some(&i) => {
+                let app = &st.apps_all[i];
+                let left: &[(PathBuf, u64)] = if a.get_app_left() { &st.app_left } else { &[] };
+                a.set_app_sum(ss(fmt::bytes(app.bytes + left.iter().map(|x| x.1).sum::<u64>())));
+                std::iter::once(l(&app.name, fmt::bytes(app.bytes))).chain(left.iter().map(|(p, b)| l(&tilde(p), fmt::bytes(*b)))).collect()
+            }
+            None => vec![],
+        },
+        7 => st.startup.iter().filter(|e| e.enabled).map(|e| l(&e.name, String::new())).collect(),
+        9 => a.get_qrows().iter().map(|q| RLine { name: q.label, value: q.size }).collect(),
+        11 => st.media.iter().zip(&st.media_checked).filter(|(_, c)| **c).map(|(b, _)| l(&file(&b.path), fmt::bytes(b.bytes))).collect(),
+        13 => a.get_hist_rows().iter().map(|h| l(&format!("{}, {}", h.label, h.when), h.freed.to_string())).collect(),
+        14 => a.get_mal_rows().iter().map(|r| RLine { name: r.title, value: r.tag }).collect(),
+        15 => {
+            let mut n: std::collections::BTreeMap<SharedString, usize> = Default::default();
+            for r in a.get_upd_rows().iter() { *n.entry(r.tag).or_default() += 1; }
+            n.into_iter().map(|(k, c)| l(&k, c.to_string())).collect()
+        }
+        _ => vec![],
+    };
+    a.set_line_count(total.unwrap_or(v.len()) as i32);
+    a.set_lines(model(v.into_iter().take(RECEIPT_LINES).collect()));
+    a.set_stamped(ss(fmt::stamp(fmt::now())));
 }
 
 fn reclaimable(st: &State) -> u64 { st.findings.iter().filter(|f| !f.in_use && risk::tier(f.risk) != Tier::Risky).map(|f| f.bytes).sum() }
@@ -247,10 +252,10 @@ fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     a.set_scan_state(2);
     st.snd.play(sound::Sfx::ScanDone);
     a.set_score(score as i32);
+    st.feed.start(0.42); // the paper comes out once, with the result on it
     let rec = reclaimable(st);
     st.sp[0].t = 0.0; st.sp[0].snap(); // the bar is hidden now; start the next scan from zero
-    st.sp[3].t = rec as f32; st.sp[8].t = score as f32 / 100.0;
-    for g in 0..4 { st.sp[4 + g].t = st.findings.iter().filter(|f| f.cat.group() as usize == g).map(|f| f.bytes).sum::<u64>() as f32; }
+    st.sp[3].t = rec as f32;
     a.set_tidy(rec < 50 * 1024 * 1024);
     // little is safe to remove without looking, but there is more that the user should look at
     a.set_to_review(st.findings.iter().map(|f| f.bytes).sum::<u64>() >= 50 * 1024 * 1024);
@@ -281,6 +286,7 @@ fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
                 let a = ui.global::<AppState>();
                 a.set_upd_busy(false); a.set_upd_done(true);
                 a.set_upd_rows(model(v.iter().map(|u| InfoRow { title: ss(&u.name), sub: ss(if u.from.is_empty() { u.to.clone() } else { format!("{} → {}", u.from, u.to) }), tag: ss(u.source) }).collect()));
+                receipt(ui, st);
                 if audible { st.snd.play(sound::Sfx::ScanDone); }
             });
         });
@@ -294,7 +300,7 @@ fn start_scan(ui: &MainWindow, st: &mut State) {
     st.snd.play(sound::Sfx::ScanStart);
     a.set_flash(ss(""));
     st.sp[0].x = 0.0; st.sp[0].v = 0.0; st.sp[0].t = 0.02;
-    for i in 3..9 { st.sp[i] = Sp::default(); }
+    st.sp[3] = Sp::default();
     let pr = Arc::new(scan::Progress::default());
     st.scan_prog = pr.clone();
     let prog = pr.clone();
@@ -332,7 +338,7 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
             let msg = if dry { report_msg(&rep, true) }
                 else if rep.errors.is_empty() { report_msg(&rep, false) }
                 else { format!("{} ({})", report_msg(&rep, false), rep.errors[0].chars().take(60).collect::<String>()) };
-            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); st.party.start(2.2); }
+            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); }
             let a = ui.global::<AppState>();
             a.set_scan_state(2);
             st.snd.play(if rep.errors.is_empty() && (rep.freed > 0 || dry) { sound::Sfx::Success } else if rep.freed > 0 { sound::Sfx::Warn } else { sound::Sfx::Error });
@@ -360,11 +366,11 @@ fn mon_tick(ui: &MainWindow, st: &mut State) {
     a.set_batt_text(ss(s.battery.map_or(String::new(), |(c, _)| format!("{c}%")))); a.set_batt_charging(s.battery.map_or(false, |b| b.1));
     a.set_up_text(ss(fmt::dur(s.uptime)));
     for (h, v) in [(&mut st.cpu_hist, s.cpu / 100.0), (&mut st.net_hist, ((s.rx + s.tx) / 1_000_000.0).min(1e9) as f32)] { h.push_back(v); if h.len() > 60 { h.pop_front(); } }
-    let (l, ar) = anim::spark(&st.cpu_hist); a.set_cpu_end(anim::end_y(&l)); a.set_cpu_line(ss(l)); a.set_cpu_area(ss(ar));
+    let (l, ar) = anim::spark(&st.cpu_hist); a.set_cpu_line(ss(l)); a.set_cpu_area(ss(ar));
     let mx = st.net_hist.iter().cloned().fold(0.1f32, f32::max);
     let norm: VecDeque<f32> = st.net_hist.iter().map(|v| v / mx).collect();
-    let (l, ar) = anim::spark(&norm); a.set_net_end(anim::end_y(&l)); a.set_net_line(ss(l)); a.set_net_area(ss(ar));
-    let procs: Vec<ProcRow> = s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)), frac: p.cpu / 100.0 }).collect();
+    let (l, ar) = anim::spark(&norm); a.set_net_line(ss(l)); a.set_net_area(ss(ar));
+    let procs: Vec<ProcRow> = s.procs.iter().map(|p| ProcRow { pid: p.pid as i32, name: ss(p.name.clone()), cpu: ss(format!("{:.0}%", p.cpu)), mem: ss(fmt::bytes(p.rss)) }).collect();
     if let Some(m) = sync(a.get_procs(), procs) { a.set_procs(m); } // in place: hover and focus survive the refresh
     kick(ui, st);
 }
@@ -384,7 +390,7 @@ fn load_hist(ui: &MainWindow, st: &mut State) {
     let days = a.get_hist_days() as i64;
     let pts = st.hist.window(days);
     let (line, area, mn, mx) = history::chart(&pts);
-    a.set_hist_end(anim::end_y(&line)); a.set_hist_line(ss(line)); a.set_hist_area(ss(area));
+    a.set_hist_line(ss(line)); a.set_hist_area(ss(area));
     a.set_hist_min(ss(if mn > 0 { fmt::bytes(mn) } else { "–".into() })); a.set_hist_max(ss(if mx > 0 { fmt::bytes(mx) } else { "–".into() }));
     let (trend, rate, full) = match history::growth_per_day(&pts) {
         None => (0, 0.0, 0.0),
@@ -396,6 +402,7 @@ fn load_hist(ui: &MainWindow, st: &mut State) {
     let now = fmt::now();
     a.set_hist_rows(model(st.hist.events.iter().rev().take(30).map(|e| HistRow { when: ss(fmt::age(((now - e.t).max(0) as f32) / 86400.0)), label: ss(e.label.clone()), freed: ss(fmt::bytes(e.freed)) }).collect()));
     st.hist.save();
+    receipt(ui, st);
 }
 
 fn doctor_rows(ui: &MainWindow, st: &State) {
@@ -431,21 +438,24 @@ fn media_totals(ui: &MainWindow, st: &State) {
     let (mut b, mut n) = (0u64, 0);
     for (i, f) in st.media.iter().enumerate() { if st.media_checked[i] { b += f.bytes; n += 1; } }
     a.set_media_sel_text(ss(fmt::bytes(b))); a.set_media_sel_count(n);
+    receipt(ui, st);
 }
 
-fn load_q(ui: &MainWindow, _st: &State) {
+fn load_q(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
     let b = quarantine::list();
     let now = fmt::now();
     a.set_qrows(model(b.iter().map(|x| QRow { id: ss(x.id.to_string()), when: ss(fmt::age(((now - x.id).max(0) as f32) / 86400.0)), label: ss(x.label.clone()),
         count: x.entries.len() as i32, size: ss(fmt::bytes(x.entries.iter().map(|e| e.bytes).sum())) }).collect()));
     a.set_q_total(ss(fmt::bytes(quarantine::size())));
+    receipt(ui, st);
 }
 
 fn load_startup(ui: &MainWindow, st: &mut State) {
     st.startup = startup::list();
     ui.global::<AppState>().set_startup(model(st.startup.iter().map(|e| StartRow { name: ss(e.name.clone()), desc: ss(e.desc.clone()), enabled: e.enabled,
         kind: ss(match e.kind { startup::Kind::Desktop => if e.system { "System autostart" } else { "Autostart" }, startup::Kind::Systemd => "systemd" }) }).collect()));
+    receipt(ui, st);
 }
 
 fn apply_apps_filter(ui: &MainWindow, st: &mut State) {
@@ -453,36 +463,27 @@ fn apply_apps_filter(ui: &MainWindow, st: &mut State) {
     let q = a.get_app_query().to_lowercase();
     st.apps_view = st.apps_all.iter().enumerate().filter(|(_, x)| q.is_empty() || x.name.to_lowercase().contains(&q) || x.desc.to_lowercase().contains(&q)).map(|(i, _)| i).take(600).collect();
     a.set_app_sel(-1);
-    let top = st.apps_all.iter().map(|x| x.bytes).max().unwrap_or(0).max(1) as f32;
     a.set_apps(model(st.apps_view.iter().map(|&i| {
         let x = &st.apps_all[i];
-        AppRow { name: ss(x.name.clone()), desc: ss(x.desc.clone()), size: ss(fmt::bytes(x.bytes)), kind: ss(if x.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" }),
-            initial: ss(x.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()),
-            hue: [3, 9, 2, 1, 5, 6, 7, 4][x.name.bytes().map(|b| b as usize).sum::<usize>() % 8], frac: x.bytes as f32 / top }
+        AppRow { name: ss(x.name.clone()), desc: ss(x.desc.clone()), size: ss(fmt::bytes(x.bytes)), kind: ss(if x.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" }) }
     }).collect()));
+    receipt(ui, st);
 }
 
-/// Measure `path`. `open` is the bubble being entered; -1 leaves for somewhere else.
-fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf, open: i32) {
+/// Measure `path` and draw its contents as circles.
+fn load_lens(ui: &MainWindow, st: &mut State, path: PathBuf) {
     let a = ui.global::<AppState>();
-    a.set_lens_busy(true); a.set_lens_has_sel(false); a.set_lens_hover(-1); st.lens_sel = None; st.lens_next = None;
-    a.set_lens_path(ss(tilde(&path)));
+    a.set_lens_busy(true); a.set_lens_has_sel(false); a.set_lens_hover(-1); st.lens_sel = None;
+    // a lone "~" says little, so the home folder is spelled out
+    a.set_lens_path(ss(if path == paths::home() { path.display().to_string() } else { tilde(&path) }));
     st.lens_path = path.clone();
-    if !st.lens_nodes.is_empty() && !st.zoom.running() && st.zoom.p < 1.0 { a.set_lens_open(open); st.zoom.start(0.42); }
-    kick(ui, st);
     std::thread::spawn(move || {
         let nodes = lens::children(&path);
-        post(move |ui, st| {
-            if st.lens_path != path { return; }
-            st.lens_next = Some(nodes);
-            if !st.zoom.running() { lens_reveal(ui, st); }
-        });
+        post(move |ui, st| if st.lens_path == path { lens_show(ui, st, nodes) });
     });
 }
 
-/// Swap in the measured folder: its bubbles burst out from the middle.
-fn lens_reveal(ui: &MainWindow, st: &mut State) {
-    let Some(nodes) = st.lens_next.take() else { return };
+fn lens_show(ui: &MainWindow, st: &mut State, nodes: Vec<lens::Node>) {
     let a = ui.global::<AppState>();
     let total: u64 = nodes.iter().map(|n| n.bytes).sum();
     let thr = ((total as f64 * 0.004) as u64).max(1);
@@ -491,18 +492,16 @@ fn lens_reveal(ui: &MainWindow, st: &mut State) {
     if rest > 0 { entries.push((None, rest)); }
     entries.sort_by_key(|e| std::cmp::Reverse(e.1));
     let (circles, w, h) = lens::pack(&entries.iter().map(|e| e.1 as f32).collect::<Vec<_>>(), 1.2);
-    a.set_bubbles(model(entries.iter().zip(circles).enumerate().map(|(i, ((n, bytes), c))| {
+    a.set_bubbles(model(entries.iter().zip(circles).map(|((n, bytes), c)| {
         let share = *bytes as f64 / total.max(1) as f64;
-        Bubble { x: c.x, y: c.y, r: c.r, name: ss(n.as_ref().map(|n| n.name.clone()).unwrap_or_default()), size: ss(fmt::bytes(*bytes)), frac: share as f32,
-            is_dir: n.as_ref().is_some_and(|n| n.is_dir), rest: n.is_none(), selected: false, pct: ss(if share > 0.0 && share < 0.01 { "<1%".into() } else { format!("{:.0}%", share * 100.0) }), tint: i as i32 % 8 }
+        Bubble { x: c.x, y: c.y, r: c.r, name: ss(n.as_ref().map(|n| n.name.clone()).unwrap_or_default()), size: ss(fmt::bytes(*bytes)),
+            is_dir: n.as_ref().is_some_and(|n| n.is_dir), rest: n.is_none(), selected: false, pct: ss(if share > 0.0 && share < 0.01 { "<1%".into() } else { format!("{:.0}%", share * 100.0) }) }
     }).collect()));
     st.lens_nodes = entries.into_iter().map(|e| e.0).collect();
-    a.set_lens_w(w); a.set_lens_h(h); a.set_lens_open(-1);
+    a.set_lens_w(w); a.set_lens_h(h);
     a.set_lens_total(ss(fmt::bytes(total)));
     a.set_lens_busy(false);
-    st.zoom = Tween::default(); st.burst.start(1.1);
-    apply_motion(ui, st);
-    kick(ui, st);
+    receipt(ui, st);
 }
 
 fn reasons(f: &Finding) -> Vec<ReasonRow> {
@@ -534,9 +533,10 @@ fn retheme(ui: &MainWindow, st: &mut State, f: impl Fn(&Theme)) {
 fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     let a = ui.global::<AppState>();
     a.set_page(p);
+    receipt(ui, st);
     if p != 8 { st.mon_timer.stop(); }
     match p {
-        4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h, -1); },
+        4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h); },
         6 => if st.apps_all.is_empty() && !a.get_apps_busy() {
             a.set_apps_busy(true);
             let d = st.distro.clone();
@@ -717,7 +717,7 @@ fn wire(ui: &MainWindow) {
         let i = i as usize;
         if ui.global::<AppState>().get_lens_busy() { return; }
         let Some(Some(n)) = st.lens_nodes.get(i).cloned() else { return };
-        if n.is_dir { load_lens(ui, st, n.path, i as i32); }
+        if n.is_dir { load_lens(ui, st, n.path); }
         else {
             st.lens_sel = Some(i);
             let a = ui.global::<AppState>();
@@ -726,14 +726,14 @@ fn wire(ui: &MainWindow) {
             a.set_lens_has_sel(true); a.set_lens_sel_name(ss(n.name)); a.set_lens_sel_size(ss(fmt::bytes(n.bytes)));
         }
     }); });
-    a.on_lens_up(|| { ctx(|ui, st| { if let Some(p) = st.lens_path.parent() { let p = p.to_path_buf(); load_lens(ui, st, p, -1); } }); });
-    a.on_lens_goto(|k| { ctx(|ui, st| { let p = if k == 0 { paths::home() } else { PathBuf::from("/") }; load_lens(ui, st, p, -1); }); });
+    a.on_lens_up(|| { ctx(|ui, st| { if let Some(p) = st.lens_path.parent() { let p = p.to_path_buf(); load_lens(ui, st, p); } }); });
+    a.on_lens_goto(|k| { ctx(|ui, st| { let p = if k == 0 { paths::home() } else { PathBuf::from("/") }; load_lens(ui, st, p); }); });
     a.on_lens_trash(|| { ctx(|_ui, st| {
         let Some(Some(n)) = st.lens_sel.and_then(|i| st.lens_nodes.get(i).cloned()) else { return };
         let dry = st.cfg.dry_run;
         run_trash(vec![(n.path.clone(), n.bytes)], "Space Lens", st, move |ui, st, rep| {
             toast(ui, st, &report_msg(&rep, dry));
-            if !dry { let p = st.lens_path.clone(); load_lens(ui, st, p, -1); }
+            if !dry { let p = st.lens_path.clone(); load_lens(ui, st, p); }
         });
     }); });
 
@@ -749,10 +749,9 @@ fn wire(ui: &MainWindow) {
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
-                let top = v.first().map_or(1, |b| b.bytes.max(1)) as f32;
                 a.set_large(model(v.iter().map(|b| FileRow { name: ss(b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
                     sub: ss(b.path.parent().map(tilde).unwrap_or_default()), size: ss(fmt::bytes(b.bytes)),
-                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()), frac: b.bytes as f32 / top }).collect()));
+                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()) }).collect()));
                 a.set_large_total(ss(fmt::bytes(tot))); a.set_large_done(true);
                 st.large_checked = vec![false; v.len()]; st.large = v;
                 a.set_large_busy(false); large_totals(ui, st);
@@ -793,11 +792,10 @@ fn wire(ui: &MainWindow) {
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 let tot: u64 = v.iter().map(|b| b.bytes).sum();
-                let top = v.iter().map(|b| b.bytes).max().unwrap_or(0).max(1) as f32;
                 a.set_media(model(v.iter().map(|b| { let n = b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let i = file_icon(&n);
                     let is_dir = b.path.is_dir();
                     FileRow { name: ss(n), sub: ss(format!("{}, {}", b.kind.label(), b.path.parent().map(tilde).unwrap_or_default())), size: ss(fmt::bytes(b.bytes)),
-                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i }, frac: b.bytes as f32 / top } }).collect()));
+                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i } } }).collect()));
                 a.set_media_total(ss(fmt::bytes(tot))); a.set_media_done(true);
                 st.media_checked = vec![false; v.len()]; st.media = v;
                 a.set_media_busy(false); media_totals(ui, st);
@@ -846,6 +844,7 @@ fn wire(ui: &MainWindow) {
                     }
                     Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); st.snd.play(sound::Sfx::Warn); }
                 }
+                receipt(ui, st);
             });
         });
     }); });
@@ -901,7 +900,9 @@ fn wire(ui: &MainWindow) {
         let l = apps::leftovers(&app);
         let sz: u64 = l.iter().map(|x| x.1).sum();
         a.set_app_name(ss(app.name)); a.set_app_left_count(l.len() as i32); a.set_app_left_size(ss(fmt::bytes(sz)));
+        st.app_left = l; receipt(ui, st);
     }); });
+    a.on_app_left_toggle(|| { ctx(|ui, st| { let a = ui.global::<AppState>(); a.set_app_left(!a.get_app_left()); receipt(ui, st); }); });
     // anything that cannot be undone asks first
     a.on_ask(|kind, id, name| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
@@ -947,7 +948,7 @@ fn wire(ui: &MainWindow) {
         toast(ui, st, &msg); load_q(ui, st); }); });
     a.on_set_dark(|v| { ctx(|ui, st| { st.cfg.dark = v; st.cfg.save(); retheme(ui, st, |t| t.set_dark(v)); }); });
     a.on_set_accent(|i| { ctx(|ui, st| { let i = i.clamp(0, 5); st.cfg.accent = i as u8; st.cfg.save(); retheme(ui, st, |t| t.set_accent_id(i)); }); });
-    a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); ambient(st); kick(ui, st); }); });
+    a.on_set_motion(|v| { ctx(|ui, st| { st.cfg.reduce_motion = !v; st.cfg.save(); st.motion_timer.stop(); ui.global::<Theme>().set_motion(v); kick(ui, st); }); });
     a.on_tap(|| { ctx(|_, st| st.snd.play(sound::Sfx::Tap)); });
     a.on_set_sound(|v| { ctx(|ui, st| { st.cfg.sound = v; st.cfg.save(); st.snd.on = v; ui.global::<AppState>().set_sound_on(v); if v { st.snd.play(sound::Sfx::Success); } }); });
     a.on_set_dry(|v| { ctx(|ui, st| { st.cfg.dry_run = v; st.cfg.save(); ui.global::<AppState>().set_dry_run(v); }); });
@@ -987,33 +988,29 @@ fn dup_totals(ui: &MainWindow, st: &State) {
     let (mut b, mut n) = (0u64, 0);
     for (i, r) in st.dup_rows.iter().enumerate() { if st.dup_checked[i] { if let Some((_, s)) = &r.1 { b += s; n += 1; } } }
     a.set_dupe_sel_text(ss(fmt::bytes(b))); a.set_dupe_sel_count(n);
+    receipt(ui, st);
 }
 fn large_totals(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
     let (mut b, mut n) = (0u64, 0);
     for (i, f) in st.large.iter().enumerate() { if st.large_checked[i] { b += f.bytes; n += 1; } }
     a.set_large_sel_text(ss(fmt::bytes(b))); a.set_large_sel_count(n);
-}
-
-/// Whether the desktop can find the tray icon by name. It cannot inside a Flatpak or an AppImage.
-fn symbolic_installed() -> bool {
-    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
-    let mut all = dirs.split(':').chain(["/usr/share", "/usr/local/share"]).filter(|d| !d.is_empty());
-    all.any(|d| std::path::Path::new(d).join("icons/hicolor/symbolic/apps/docnux-symbolic.svg").is_file())
+    receipt(ui, st);
 }
 
 struct TrayIcon;
 impl ksni::Tray for TrayIcon {
     fn id(&self) -> String { "docnux".into() }
     fn title(&self) -> String { "Docnux".into() }
-    // A panel wants one flat colour, not the app's own icon. Prefer the installed symbolic icon,
-    // which the desktop can recolour; an empty name makes it draw the pixels below instead.
-    fn icon_name(&self) -> String {
-        if symbolic_installed() { "docnux-symbolic".into() } else { String::new() }
-    }
+    // Pixels only, no icon name. A name works only where the panel finds the file in its own icon theme:
+    // Quickshell, Flatpak, AppImage and installs under /usr/local often do not, and then draw a broken icon.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let icon = |size, data: &[u8]| ksni::Icon { width: size, height: size, data: data.to_vec() };
-        vec![icon(24, include_bytes!("../assets/tray-24.argb")), icon(48, include_bytes!("../assets/tray-48.argb"))]
+        let mut px: &[u8] = include_bytes!("../assets/tray.argb");   // see gen_tray.py
+        [16, 22, 24, 32, 48, 64].into_iter().map(|n: i32| {
+            let (head, rest) = px.split_at((n * n * 4) as usize);
+            px = rest;
+            ksni::Icon { width: n, height: n, data: head.to_vec() }
+        }).collect()
     }
     fn activate(&mut self, _x: i32, _y: i32) { post(|ui, _| { let _ = ui.show(); }); }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -1042,8 +1039,8 @@ fn main() {
     let ui = match MainWindow::new() { Ok(u) => u, Err(e) => { eprintln!("Failed to open window: {e}\nTry: SLINT_BACKEND=winit-software docnux, or CLI mode: docnux --scan"); std::process::exit(1); } };
     // Lets the desktop match the window with docnux.desktop, and with it the icon (Wayland app_id, X11 WM_CLASS).
     let _ = slint::set_xdg_app_id(std::env::var("FLATPAK_ID").unwrap_or_else(|_| "docnux".into()));
-    // Tray is optional: desktops without StatusNotifier support just get no icon.
-    let _tray = { use ksni::blocking::TrayMethods; TrayIcon.spawn().ok() };
+    // Tray is optional: without a panel there is no icon. At login the panel may start after Docnux, so wait for it instead of giving up.
+    let _tray = { use ksni::blocking::TrayMethods; TrayIcon.assume_sni_available(true).spawn().map_err(|e| eprintln!("tray icon: {e}")).ok() };
     // UI language from the environment (e.g. id_ID.UTF-8 -> "id"); unknown languages fall back to English.
     for v in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Some(l) = std::env::var(v).ok().filter(|l| !l.is_empty() && l != "C" && l != "POSIX") {
@@ -1066,25 +1063,14 @@ fn main() {
     ST.with(|s| *s.borrow_mut() = Some(State {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
-        sp: [Sp::default(); 9], party: Tween::default(), zoom: Tween::default(), burst: Tween::default(), ambient: Timer::default(), active: true, ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_next: None, lens_sel: None,
-        large: vec![], large_checked: vec![], apps_all: vec![], apps_view: vec![], startup: vec![], sampler: Sampler::new(),
+        sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(),
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], lens_path: paths::home(), lens_nodes: vec![], lens_sel: None,
+        large: vec![], large_checked: vec![], apps_all: vec![], apps_view: vec![], app_left: vec![], startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     wire(&ui);
-    ctx(|ui, st| { set_disk(ui, st); set_groups(&ui.global::<AppState>(), st); ambient(st); });
-    {
-        use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
-        ui.window().on_winit_window_event(|_, e| {
-            match e {
-                WindowEvent::Focused(on) => { let on = *on; ctx(|_, st| { st.active = on; ambient(st); }); }
-                WindowEvent::Occluded(true) => { ctx(|_, st| { st.active = false; ambient(st); }); }
-                _ => {}
-            }
-            EventResult::Propagate
-        });
-    }
+    ctx(|ui, st| { set_disk(ui, st); receipt(ui, st); });
     std::thread::spawn(move || { quarantine::purge_old(qd); });
     if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }
     if std::env::var_os("DOCNUX_DOCTOR").is_some() { ui.global::<AppState>().invoke_doctor_run(); }

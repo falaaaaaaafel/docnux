@@ -19,6 +19,7 @@ impl Sp {
 pub struct Tween { pub p: f32, rate: f32 }
 
 impl Tween {
+    pub fn done() -> Self { Tween { p: 1.0, rate: 0.0 } }
     pub fn start(&mut self, seconds: f32) { self.p = 0.0; self.rate = 1.0 / seconds; }
     pub fn running(&self) -> bool { self.rate > 0.0 }
     /// Returns true in the step that reaches the end.
@@ -29,9 +30,6 @@ impl Tween {
         !self.running()
     }
 }
-
-/// Height of the last point of a chart line, in viewbox units from the top.
-pub fn end_y(line: &str) -> f32 { line.split_whitespace().last().and_then(|v| v.parse().ok()).unwrap_or(30.0) }
 
 pub fn spark(vals: &std::collections::VecDeque<f32>) -> (String, String) {
     if vals.len() < 2 { return ("M0 30".into(), "M0 30".into()); }

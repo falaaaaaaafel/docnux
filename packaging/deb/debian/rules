@@ -14,7 +14,6 @@ override_dh_auto_install:
 	install -Dm644 crates/app/assets/icon-256.png debian/docnux/usr/share/icons/hicolor/256x256/apps/docnux.png
 	install -Dm644 crates/app/assets/icon-512.png debian/docnux/usr/share/icons/hicolor/512x512/apps/docnux.png
 	install -Dm644 crates/app/assets/icon.svg debian/docnux/usr/share/icons/hicolor/scalable/apps/docnux.svg
-	install -Dm644 crates/app/assets/tray.svg debian/docnux/usr/share/icons/hicolor/symbolic/apps/docnux-symbolic.svg
 	install -d debian/docnux/usr/share/polkit-1/actions
 	sed 's|@HELPER@|/usr/libexec/docnux/docnux-helper|' packaging/org.docnux.helper.policy.in \
 	  > debian/docnux/usr/share/polkit-1/actions/org.docnux.helper.policy

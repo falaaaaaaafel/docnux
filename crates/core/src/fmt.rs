@@ -26,6 +26,14 @@ pub fn rate(bps: f64) -> String {
     format!("{}/s", bytes(bps.max(0.0) as u64))
 }
 
+/// Local date and time, "2026-12-24 14:20".
+pub fn stamp(t: i64) -> String {
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    let t = t as libc::time_t;
+    if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() { return String::new(); }
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min)
+}
+
 pub fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }

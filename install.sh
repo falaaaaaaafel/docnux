@@ -41,7 +41,7 @@ install -Dm644 packaging/docnux.desktop "$PREFIX/share/applications/docnux.deskt
 install -Dm644 crates/app/assets/icon-256.png "$PREFIX/share/icons/hicolor/256x256/apps/docnux.png"
 install -Dm644 crates/app/assets/icon-512.png "$PREFIX/share/icons/hicolor/512x512/apps/docnux.png"
 install -Dm644 crates/app/assets/icon.svg "$PREFIX/share/icons/hicolor/scalable/apps/docnux.svg"
-install -Dm644 crates/app/assets/tray.svg "$PREFIX/share/icons/hicolor/symbolic/apps/docnux-symbolic.svg"
+rm -f "$PREFIX/share/icons/hicolor/symbolic/apps/docnux-symbolic.svg"   # 1.0.1 had the tray icon here, now it is in the program
 POLICY="$(mktemp)"
 trap 'rm -f "$POLICY"' EXIT
 sed "s|@HELPER@|$PREFIX/libexec/docnux/docnux-helper|" packaging/org.docnux.helper.policy.in > "$POLICY"

@@ -72,18 +72,6 @@ msgid "Settings"
 msgstr "Pengaturan"
 
 #: ui/app.slint
-msgid "Cleanup"
-msgstr "Pembersihan"
-
-#: ui/app.slint
-msgid "Files"
-msgstr "File"
-
-#: ui/app.slint
-msgid "System"
-msgstr "Sistem"
-
-#: ui/app.slint
 msgid "Disk"
 msgstr "Disk"
 
@@ -199,88 +187,69 @@ msgstr "Kurangi {}"
 msgid "Increase {}"
 msgstr "Tambah {}"
 
-#: ui/pages.slint
-msgid "Apps"
-msgstr "Aplikasi"
+#: ui/components.slint
+msgid "Total"
+msgstr "Total"
+
+#: ui/components.slint
+msgid "{}, {}"
+msgstr "{}, {}"
+
+msgid "Everything else"
+msgstr "Lainnya"
+
+#: ui/components.slint
+msgid "{n} more"
+msgid_plural "{n} more"
+msgstr[0] "{n} lagi"
 
 #: ui/pages.slint
-msgid "Developer"
-msgstr "Pengembang"
+msgid "{} Needs admin."
+msgstr "{} Perlu admin."
+
+#: ui/pages.slint
+msgid "Details for {}"
+msgstr "Detail {}"
 
 #: ui/pages.slint
 msgid "Scan again"
 msgstr "Pindai lagi"
 
 #: ui/pages.slint
-msgid "Not scanned yet"
-msgstr "Belum dipindai"
+msgid "Select safe"
+msgstr "Pilih yang aman"
 
 #: ui/pages.slint
-msgid "Scanning, {}%"
-msgstr "Memindai, {}%"
+msgid "Select all"
+msgstr "Pilih semua"
 
 #: ui/pages.slint
-msgid "Cleaning…"
-msgstr "Membersihkan…"
+msgid "Clear"
+msgstr "Hapus pilihan"
 
 #: ui/pages.slint
-msgid "Freed {} just now"
-msgstr "Baru saja membebaskan {}"
+msgid "Pick by size"
+msgstr "Pilih menurut ukuran"
 
 #: ui/pages.slint
-msgid "Can be freed"
-msgstr "Bisa dibebaskan"
+msgid "At least {}"
+msgstr "Minimal {}"
 
 #: ui/pages.slint
-msgid "See what is taking up space"
-msgstr "Lihat apa yang memenuhi disk"
+msgid "Space to free"
+msgstr "Ruang yang bisa dibebaskan"
 
 #: ui/pages.slint
-msgid "Looking good"
-msgstr "Sudah bagus"
-
-msgid "Scan finished"
-msgstr "Pemindaian selesai"
-
-msgid "All clean"
-msgstr "Sudah bersih"
+msgid "Nothing scanned yet"
+msgstr "Belum ada yang dipindai"
 
 #: ui/pages.slint
-msgid "The scan only reads. You decide what gets removed."
-msgstr "Pemindaian hanya membaca. Anda yang menentukan apa yang dihapus."
+msgid "Reading your folders"
+msgstr "Membaca folder Anda"
 
 #: ui/pages.slint
-msgid "Reading caches, logs, packages and build folders. Nothing is deleted."
-msgstr "Membaca cache, log, paket, dan folder build. Tidak ada yang dihapus."
-
-#: ui/pages.slint
-msgid "Nothing is selected. Open a category below to choose."
-msgstr "Belum ada yang dipilih. Buka kategori di bawah untuk memilih."
-
-#: ui/pages.slint
-msgid "{n} category is selected for you ({}). Risky items stay untouched."
-msgid_plural "{n} categories are selected for you ({}). Risky items stay untouched."
-msgstr[0] "{n} kategori sudah dipilihkan ({}). Item berisiko tidak disentuh."
-
-#: ui/pages.slint
-msgid "Scanning…"
-msgstr "Memindai…"
-
-#: ui/pages.slint
-msgid "Start scan"
-msgstr "Mulai pemindaian"
-
-#: ui/pages.slint
-msgid "Clean"
-msgstr "Bersihkan"
-
-#: ui/pages.slint
-msgid "Simulate {}"
-msgstr "Simulasikan {}"
-
-#: ui/pages.slint
-msgid "Clean {}"
-msgstr "Bersihkan {}"
+msgid "Nothing is deleted. You decide what goes once the list is ready."
+msgstr "Tidak ada yang dihapus. Anda yang memilih setelah daftarnya siap."
 
 #: ui/pages.slint
 msgid "{} used"
@@ -295,8 +264,8 @@ msgid "{} of 100"
 msgstr "{} dari 100"
 
 #: ui/pages.slint
-msgid "Run a scan to see it"
-msgstr "Pindai dulu untuk melihatnya"
+msgid "After a scan"
+msgstr "Setelah pindai"
 
 #: ui/pages.slint
 msgid "Good"
@@ -332,73 +301,124 @@ msgid_plural "in {n} cleanups"
 msgstr[0] "dalam {n} pembersihan"
 
 #: ui/pages.slint
-msgid "{}, {}"
-msgstr "{}, {}"
+msgid "Dry run, nothing is deleted"
+msgstr "Uji coba, tidak ada yang dihapus"
 
 #: ui/pages.slint
-msgid "{} Needs admin."
-msgstr "{} Perlu admin."
-
-#: ui/pages.slint
-msgid "Details for {}"
-msgstr "Detail {}"
-
-#: ui/pages.slint
-msgid "Select safe"
-msgstr "Pilih yang aman"
-
-#: ui/pages.slint
-msgid "Select all"
-msgstr "Pilih semua"
-
-#: ui/pages.slint
-msgid "Clear"
-msgstr "Hapus pilihan"
-
-#: ui/pages.slint
-msgid "Pick by size"
-msgstr "Pilih menurut ukuran"
-
-#: ui/pages.slint
-msgid "Free at least {} of {}"
-msgstr "Bebaskan minimal {} dari {}"
-
-#: ui/pages.slint
-msgid "Space to free"
-msgstr "Ruang yang bisa dibebaskan"
+msgid "What you pick is listed here, with what you get back."
+msgstr "Pilihan Anda tercatat di sini, beserta ruang yang kembali."
 
 #: ui/pages.slint
 msgid "Nothing selected"
 msgstr "Belum ada yang dipilih"
 
 #: ui/pages.slint
-msgid "{n} category selected"
-msgid_plural "{n} categories selected"
-msgstr[0] "{n} kategori dipilih"
+msgid "Selected"
+msgstr "Dipilih"
 
 #: ui/pages.slint
-msgid "Dry run is on, so nothing will be deleted."
-msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
+msgid "{} of {}"
+msgstr "{} dari {}"
 
 #: ui/pages.slint
-msgid "Safe and system items are deleted. Other items go to Quarantine."
-msgstr "Item Aman dan item sistem dihapus. Item lainnya masuk Karantina."
+msgid "Restore within"
+msgstr "Bisa kembali"
 
 #: ui/pages.slint
-msgid "Caches, logs, packages and build folders"
-msgstr "Cache, log, paket, dan folder build"
+msgid "Off"
+msgstr "Mati"
 
 #: ui/pages.slint
-msgid "No junk found"
-msgstr "Tidak ada sampah"
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} hari"
+
+#: ui/pages.slint
+msgid "Freed {}"
+msgstr "Dibebaskan {}"
+
+#: ui/pages.slint
+msgid "Found"
+msgstr "Temuan"
+
+#: ui/pages.slint
+msgid "Safe and system items are deleted. The rest goes to Quarantine."
+msgstr "Item aman dan sistem dihapus. Sisanya masuk Karantina."
+
+#: ui/pages.slint
+msgid "The scan only reads."
+msgstr "Pemindaian hanya membaca."
+
+#: ui/pages.slint
+msgid "Cleaning…"
+msgstr "Membersihkan…"
+
+#: ui/pages.slint
+msgid "Scanning, {}%"
+msgstr "Memindai, {}%"
+
+#: ui/pages.slint
+msgid "Start scan"
+msgstr "Mulai pemindaian"
+
+#: ui/pages.slint
+msgid "Clean"
+msgstr "Bersihkan"
+
+#: ui/pages.slint
+msgid "Simulate {}"
+msgstr "Simulasikan {}"
+
+#: ui/pages.slint
+msgid "Clean {}"
+msgstr "Bersihkan {}"
+
+#: ui/pages.slint
+msgid "See what is taking up space"
+msgstr "Lihat apa yang memenuhi disk"
+
+#: ui/pages.slint
+msgid "Little is safe to remove without a look"
+msgstr "Hampir semuanya perlu dicek dulu"
+
+#: ui/pages.slint
+msgid "There is almost nothing to clean"
+msgstr "Hampir tidak ada yang perlu dibersihkan"
+
+#: ui/pages.slint
+msgid "{} can be freed"
+msgstr "{} bisa dibersihkan"
+
+#: ui/pages.slint
+msgid "Looks through caches, logs, packages, build folders and browser traces."
+msgstr "Memeriksa cache, log, paket, folder build, dan jejak browser."
+
+msgid "All clean"
+msgstr "Sudah bersih"
 
 #: ui/pages.slint
 msgid "There is nothing worth removing right now."
 msgstr "Saat ini tidak ada yang perlu dihapus."
 
 #: ui/pages.slint
+msgid "Caches, logs, packages and build folders"
+msgstr "Cache, log, paket, dan folder build"
+
+#: ui/pages.slint
+msgid "Finds files that apps and the system rebuild when they need them."
+msgstr "Mencari file yang dibuat ulang oleh aplikasi dan sistem saat diperlukan."
+
+#: ui/pages.slint
+msgid "No junk found"
+msgstr "Tidak ada sampah"
+
+#: ui/pages.slint
 msgid "Browser caches, history and activity traces"
 msgstr "Cache browser, riwayat, dan jejak aktivitas"
+
+#: ui/pages.slint
+msgid "Finds what browsers and apps remember about you."
+msgstr "Mencari apa yang diingat browser dan aplikasi tentang Anda."
 
 #: ui/pages.slint
 msgid "No traces found"
@@ -409,17 +429,16 @@ msgid "There are no privacy traces to remove."
 msgstr "Tidak ada jejak privasi yang perlu dihapus."
 
 #: ui/pages.slint
-msgid "Nothing found"
-msgstr "Tidak ditemukan"
+msgid "Dry run, nothing is moved"
+msgstr "Uji coba, tidak ada yang dipindah"
 
 #: ui/pages.slint
-msgid "{n} file selected"
-msgid_plural "{n} files selected"
-msgstr[0] "{n} file dipilih"
+msgid "To Quarantine"
+msgstr "Ke Karantina"
 
 #: ui/pages.slint
-msgid "Dry run is on, so nothing will be moved."
-msgstr "Uji coba aktif, jadi tidak ada yang dipindahkan."
+msgid "What you pick is listed here."
+msgstr "Pilihan Anda tercatat di sini."
 
 #: ui/pages.slint
 msgid "Files move to Quarantine, where you can restore them."
@@ -432,6 +451,14 @@ msgstr "Pindahkan"
 #: ui/pages.slint
 msgid "Move {}"
 msgstr "Pindahkan {}"
+
+#: ui/pages.slint
+msgid "Nothing found"
+msgstr "Tidak ditemukan"
+
+#: ui/pages.slint
+msgid "Scanning…"
+msgstr "Memindai…"
 
 #: ui/pages.slint
 msgid "{n} file, {} in total"
@@ -476,14 +503,13 @@ msgid "Scan media"
 msgstr "Pindai media"
 
 #: ui/pages.slint
-msgid "Reading {n} file…"
-msgid_plural "Reading {n} files…"
-msgstr[0] "Membaca {n} file…"
+msgid "{n} copy, {} wasted"
+msgid_plural "{n} copies, {} wasted"
+msgstr[0] "{n} salinan, {} terbuang"
 
 #: ui/pages.slint
-msgid "Comparing {n} file…"
-msgid_plural "Comparing {n} files…"
-msgstr[0] "Membandingkan {n} file…"
+msgid "Keep"
+msgstr "Disimpan"
 
 #: ui/pages.slint
 msgid "{n} group, {} wasted"
@@ -495,8 +521,8 @@ msgid "Identical files in your personal folders"
 msgstr "File yang sama persis di folder pribadi Anda"
 
 #: ui/pages.slint
-msgid "Comparing files…"
-msgstr "Membandingkan file…"
+msgid "Comparing files"
+msgstr "Membandingkan file"
 
 #: ui/pages.slint
 msgid "No duplicates"
@@ -515,26 +541,18 @@ msgid "Find duplicates"
 msgstr "Cari duplikat"
 
 #: ui/pages.slint
-msgid "{n} copy, {} wasted"
-msgid_plural "{n} copies, {} wasted"
-msgstr[0] "{n} salinan, {} terbuang"
+msgid "Reading {n} file…"
+msgid_plural "Reading {n} files…"
+msgstr[0] "Membaca {n} file…"
 
 #: ui/pages.slint
-msgid "Keep"
-msgstr "Disimpan"
+msgid "Comparing {n} file…"
+msgid_plural "Comparing {n} files…"
+msgstr[0] "Membandingkan {n} file…"
 
 #: ui/pages.slint
-msgid "{n} copy selected"
-msgid_plural "{n} copies selected"
-msgstr[0] "{n} salinan dipilih"
-
-#: ui/pages.slint
-msgid "Copies move to Quarantine, where you can restore them."
-msgstr "Salinan pindah ke Karantina dan bisa dipulihkan dari sana."
-
-#: ui/pages.slint
-msgid "{} in {}"
-msgstr "{} di {}"
+msgid "Open a folder to look inside, or pick a file to move it"
+msgstr "Buka folder untuk melihat isinya, atau pilih file untuk dipindah"
 
 #: ui/pages.slint
 msgid "Up"
@@ -545,8 +563,30 @@ msgid "Home"
 msgstr "Beranda"
 
 #: ui/pages.slint
+msgid "Measuring folders"
+msgstr "Mengukur folder"
+
+msgid "This folder is empty"
+msgstr "Folder ini kosong"
+
+#: ui/pages.slint
+msgid "{}, {} ({})"
+msgstr "{}, {} ({})"
+
+#: ui/pages.slint
+msgid "Bigger circles take up more space"
+msgstr "Makin besar lingkaran, makin banyak ruang terpakai"
+
+msgid "Measuring…"
+msgstr "Mengukur…"
+
+#: ui/pages.slint
 msgid "Moves to Quarantine, where you can restore it."
 msgstr "Pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "Click a line to open it"
+msgstr "Klik satu baris untuk membukanya"
 
 #: ui/pages.slint
 msgid "Remove apps together with the files they leave behind"
@@ -557,37 +597,56 @@ msgid "Search apps"
 msgstr "Cari aplikasi"
 
 #: ui/pages.slint
-msgid "Loading apps…"
-msgstr "Memuat aplikasi…"
-
-#: ui/pages.slint
 msgid "No app matches"
 msgstr "Tidak ada aplikasi yang cocok"
 
 #: ui/pages.slint
-msgid "Reading the list from your package manager."
-msgstr "Membaca daftar dari pengelola paket Anda."
+msgid "Loading apps"
+msgstr "Memuat aplikasi"
+
+#: ui/pages.slint
+msgid "No apps were found"
+msgstr "Tidak ada aplikasi"
 
 #: ui/pages.slint
 msgid "Try a shorter name."
 msgstr "Coba nama yang lebih pendek."
 
 #: ui/pages.slint
-msgid "Uninstall…"
-msgstr "Copot…"
+msgid "Reading the list from your package manager."
+msgstr "Membaca daftar dari pengelola paket Anda."
+
+#: ui/pages.slint
+msgid "Your package manager lists no apps with a window."
+msgstr "Pengelola paket Anda tidak mencatat aplikasi berjendela."
+
+#: ui/pages.slint
+msgid "No app picked"
+msgstr "Belum memilih aplikasi"
+
+#: ui/pages.slint
+msgid "Pick an app to see what goes with it."
+msgstr "Pilih aplikasi untuk melihat apa saja yang ikut terhapus."
+
+#: ui/pages.slint
+msgid "Remove leftovers too"
+msgstr "Hapus juga sisanya"
+
+#: ui/pages.slint
+msgid "Loading apps…"
+msgstr "Memuat aplikasi…"
 
 #: ui/pages.slint
 msgid "No leftover files found."
 msgstr "Tidak ada file sisa."
 
 #: ui/pages.slint
-msgid "{n} leftover folder, {}"
-msgid_plural "{n} leftover folders, {}"
-msgstr[0] "{n} folder sisa, {}"
+msgid "Leftovers move to Quarantine."
+msgstr "File sisa masuk Karantina."
 
 #: ui/pages.slint
-msgid "Remove leftovers too"
-msgstr "Hapus juga sisanya"
+msgid "Uninstall…"
+msgstr "Copot…"
 
 #: ui/pages.slint
 msgid "Programs that open when you sign in"
@@ -602,24 +661,20 @@ msgid "There are no autostart programs or user services."
 msgstr "Tidak ada program autostart atau layanan pengguna."
 
 #: ui/pages.slint
+msgid "At sign-in"
+msgstr "Saat masuk"
+
+#: ui/pages.slint
+msgid "Programs"
+msgstr "Program"
+
+#: ui/pages.slint
+msgid "Changes apply the next time you sign in."
+msgstr "Berlaku saat Anda masuk berikutnya."
+
+#: ui/pages.slint
 msgid "Updated every second"
 msgstr "Diperbarui setiap detik"
-
-#: ui/pages.slint
-msgid "Free page cache"
-msgstr "Kosongkan cache memori"
-
-#: ui/pages.slint
-msgid "CPU"
-msgstr "CPU"
-
-#: ui/pages.slint
-msgid "Load {}, {} cores"
-msgstr "Beban {}, {} core"
-
-#: ui/pages.slint
-msgid "Memory"
-msgstr "Memori"
 
 #: ui/pages.slint
 msgid "CPU, last 60 seconds"
@@ -632,6 +687,34 @@ msgstr "Jaringan"
 #: ui/pages.slint
 msgid "↓ {}  ↑ {}"
 msgstr "↓ {}  ↑ {}"
+
+#: ui/pages.slint
+msgid "Top processes"
+msgstr "Proses teratas"
+
+#: ui/pages.slint
+msgid "CPU"
+msgstr "CPU"
+
+#: ui/pages.slint
+msgid "Memory"
+msgstr "Memori"
+
+#: ui/pages.slint
+msgid "End {}"
+msgstr "Akhiri {}"
+
+#: ui/pages.slint
+msgid "Right now"
+msgstr "Saat ini"
+
+#: ui/pages.slint
+msgid "Load"
+msgstr "Beban"
+
+#: ui/pages.slint
+msgid "Cores"
+msgstr "Inti"
 
 #: ui/pages.slint
 msgid "Uptime"
@@ -658,29 +741,16 @@ msgid "None"
 msgstr "Tidak ada"
 
 #: ui/pages.slint
-msgid "Top processes"
-msgstr "Proses teratas"
+msgid "Frees memory that Linux uses to speed up file access. It fills again by itself."
+msgstr "Mengosongkan memori yang dipakai Linux untuk mempercepat akses file. Nanti terisi lagi sendiri."
 
 #: ui/pages.slint
-msgid "End {}"
-msgstr "Akhiri {}"
+msgid "Free page cache"
+msgstr "Kosongkan cache memori"
 
 #: ui/pages.slint
-msgid "{} held. Deleted for good after {n} day."
-msgid_plural "{} held. Deleted for good after {n} days."
-msgstr[0] "{} disimpan. Dihapus selamanya setelah {n} hari."
-
-#: ui/pages.slint
-msgid "Empty…"
-msgstr "Kosongkan…"
-
-#: ui/pages.slint
-msgid "Quarantine is empty"
-msgstr "Karantina kosong"
-
-#: ui/pages.slint
-msgid "When you remove something that might matter, it lands here first, so you can put it back."
-msgstr "Saat Anda membuang sesuatu yang mungkin penting, item itu masuk ke sini dulu supaya bisa dikembalikan."
+msgid "Removed items wait here, so you can put them back"
+msgstr "Item yang dihapus menunggu di sini, jadi bisa dikembalikan"
 
 #: ui/pages.slint
 msgid "{n} item, {}"
@@ -694,6 +764,30 @@ msgstr "Pulihkan"
 #: ui/pages.slint
 msgid "Delete {}"
 msgstr "Hapus {}"
+
+#: ui/pages.slint
+msgid "Quarantine is empty"
+msgstr "Karantina kosong"
+
+#: ui/pages.slint
+msgid "When you remove something that might matter, it lands here first."
+msgstr "Barang yang mungkin penting singgah di sini dulu saat Anda hapus."
+
+#: ui/pages.slint
+msgid "Held for you"
+msgstr "Disimpan untuk Anda"
+
+#: ui/pages.slint
+msgid "Nothing is held"
+msgstr "Tidak ada simpanan"
+
+#: ui/pages.slint
+msgid "Deleted for good after"
+msgstr "Dihapus permanen"
+
+#: ui/pages.slint
+msgid "Empty…"
+msgstr "Kosongkan…"
 
 #: ui/pages.slint
 msgid "Changes are saved right away"
@@ -724,8 +818,8 @@ msgid "Animations"
 msgstr "Animasi"
 
 #: ui/pages.slint
-msgid "Turn off for instant changes without movement"
-msgstr "Matikan agar perubahan terjadi seketika tanpa gerakan"
+msgid "Short transitions and the paper feed"
+msgstr "Transisi singkat dan struk yang keluar"
 
 #: ui/pages.slint
 msgid "Sounds"
@@ -758,15 +852,6 @@ msgstr "Item langsung dihapus selamanya"
 #: ui/pages.slint
 msgid "After that, items are deleted for good"
 msgstr "Setelah itu, item dihapus selamanya"
-
-#: ui/pages.slint
-msgid "Off"
-msgstr "Mati"
-
-#: ui/pages.slint
-msgid "{n} day"
-msgid_plural "{n} days"
-msgstr[0] "{n} hari"
 
 #: ui/pages.slint
 msgid "Select automatically up to"
@@ -857,8 +942,8 @@ msgid "Docnux"
 msgstr "Docnux"
 
 #: ui/pages.slint
-msgid "Checking your system…"
-msgstr "Memeriksa sistem Anda…"
+msgid "A check-up for your system"
+msgstr "Pemeriksaan untuk sistem Anda"
 
 #: ui/pages.slint
 msgid "{n} problem needs attention"
@@ -875,32 +960,48 @@ msgid "Your system is healthy"
 msgstr "Sistem Anda sehat"
 
 #: ui/pages.slint
-msgid "Check again"
-msgstr "Periksa lagi"
+msgid "Checking your system"
+msgstr "Memeriksa sistem Anda"
+
+#: ui/pages.slint
+msgid "Not checked yet"
+msgstr "Belum diperiksa"
 
 #: ui/pages.slint
 msgid "Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."
 msgstr "Memeriksa disk, memori, suhu, layanan, kunci paket, waktu, dan jaringan. Anda melihat perintah persisnya sebelum perbaikan dijalankan."
 
 #: ui/pages.slint
-msgid "Start check"
-msgstr "Mulai pemeriksaan"
+msgid "Check-up"
+msgstr "Pemeriksaan"
 
 #: ui/pages.slint
-msgid "Score"
-msgstr "Skor"
+msgid "The result is listed here."
+msgstr "Hasilnya tercatat di sini."
 
 #: ui/pages.slint
-msgid "Problems"
-msgstr "Masalah"
+msgid "Passed"
+msgstr "Lolos"
 
 #: ui/pages.slint
 msgid "Suggestions"
 msgstr "Saran"
 
 #: ui/pages.slint
-msgid "Passed"
-msgstr "Lolos"
+msgid "Problems"
+msgstr "Masalah"
+
+#: ui/pages.slint
+msgid "Score"
+msgstr "Skor"
+
+#: ui/pages.slint
+msgid "Check again"
+msgstr "Periksa lagi"
+
+#: ui/pages.slint
+msgid "Start check"
+msgstr "Mulai pemeriksaan"
 
 #: ui/pages.slint
 msgid "Disk use and past cleanups"
@@ -944,10 +1045,6 @@ msgid "Stable"
 msgstr "Stabil"
 
 #: ui/pages.slint
-msgid "Cleanups"
-msgstr "Pembersihan"
-
-#: ui/pages.slint
 msgid "Past cleanups"
 msgstr "Pembersihan sebelumnya"
 
@@ -956,13 +1053,29 @@ msgid "Your cleanups will be listed here."
 msgstr "Pembersihan Anda akan tercatat di sini."
 
 #: ui/pages.slint
+msgid "Freed"
+msgstr "Dibebaskan"
+
+#: ui/pages.slint
+msgid "Cleanups"
+msgstr "Pembersihan"
+
+#: ui/pages.slint
 msgid "{n} threat found"
 msgid_plural "{n} threats found"
 msgstr[0] "{n} ancaman ditemukan"
 
 #: ui/pages.slint
+msgid "Viruses and unwanted files in your home folder"
+msgstr "Virus dan file tak diinginkan di folder home"
+
+#: ui/pages.slint
 msgid "ClamAV is not installed"
 msgstr "ClamAV belum terpasang"
+
+#: ui/pages.slint
+msgid "Checking your files"
+msgstr "Memeriksa file Anda"
 
 #: ui/pages.slint
 msgid "The scan did not finish"
@@ -985,13 +1098,28 @@ msgid "Your home folder looks clean."
 msgstr "Folder home Anda tampak bersih."
 
 #: ui/pages.slint
-msgid "Finds viruses and unwanted files, including Windows malware you might pass on. Nothing is deleted."
-msgstr "Mencari virus dan file tak diinginkan, termasuk malware Windows yang bisa Anda teruskan. Tidak ada yang dihapus."
+msgid "Also finds Windows malware you might pass on. Nothing is deleted."
+msgstr "Juga menemukan malware Windows yang bisa menular ke orang lain. Tidak ada yang dihapus."
 
 #: ui/pages.slint
-msgid "{n} update available. Install it with your package manager."
-msgid_plural "{n} updates available. Install them with your package manager."
-msgstr[0] "{n} pembaruan tersedia. Pasang lewat pengelola paket Anda."
+msgid "Virus scan"
+msgstr "Pindai virus"
+
+#: ui/pages.slint
+msgid "Threats"
+msgstr "Ancaman"
+
+#: ui/pages.slint
+msgid "Docnux only reports. You decide what to do."
+msgstr "Docnux hanya melapor. Anda yang memutuskan."
+
+#: ui/pages.slint
+msgid "What your package manager and Flatpak have waiting"
+msgstr "Yang menunggu di pengelola paket dan Flatpak"
+
+#: ui/pages.slint
+msgid "Asking your package manager"
+msgstr "Bertanya ke pengelola paket"
 
 #: ui/pages.slint
 msgid "Everything is up to date"
@@ -1002,16 +1130,24 @@ msgid "There is nothing to install."
 msgstr "Tidak ada yang perlu dipasang."
 
 #: ui/pages.slint
-msgid "Asks your package manager and Flatpak which updates are waiting."
-msgstr "Menanyakan ke pengelola paket dan Flatpak pembaruan apa yang tersedia."
+msgid "Docnux only looks. You install updates with your package manager."
+msgstr "Docnux hanya melihat. Pasang pembaruan lewat pengelola paket Anda."
+
+#: ui/pages.slint
+msgid "Waiting to be installed"
+msgstr "Menunggu dipasang"
+
+#: ui/pages.slint
+msgid "Install them with your package manager."
+msgstr "Pasang lewat pengelola paket Anda."
 
 #: ui/pages.slint
 msgid "Check for updates"
 msgstr "Periksa pembaruan"
 
 #: ui/theme.slint
-msgid "Mint"
-msgstr "Mint"
+msgid "Orange"
+msgstr "Oranye"
 
 #: ui/theme.slint
 msgid "Blue"
@@ -1026,34 +1162,9 @@ msgid "Rose"
 msgstr "Mawar"
 
 #: ui/theme.slint
-msgid "Orange"
-msgstr "Oranye"
+msgid "Mint"
+msgstr "Mint"
 
 #: ui/theme.slint
 msgid "Graphite"
 msgstr "Grafit"
-
-msgid "Everything else"
-msgstr "Lainnya"
-
-msgid "Measuring…"
-msgstr "Mengukur…"
-
-msgid "This folder is empty"
-msgstr "Folder ini kosong"
-
-msgid "Largest first"
-msgstr "Terbesar dulu"
-
-msgid "Click a folder to open it"
-msgstr "Klik folder untuk membukanya"
-
-msgid "No apps were found."
-msgstr "Tidak ada aplikasi yang ditemukan."
-
-msgid "{}. The scan only reads, you decide what gets removed."
-msgstr "{}. Pemindaian hanya membaca, Anda yang menentukan apa yang dihapus."
-
-msgid "{n} item"
-msgid_plural "{n} items"
-msgstr[0] "{n} item"

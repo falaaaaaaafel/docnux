@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+**New look**
+- Every page is redesigned around a receipt. It lists what you picked and what it adds up to, and holds the one button that acts on it.
+- Nothing moves on its own any more. Icons, pictures and lists stay still, and only a running scan or cleanup is animated. An idle window uses no processor time.
+- Smart Care shows every finding in one list instead of four cards
+- In small windows the receipt becomes a bar at the bottom
+- Orange is the new default accent. The other five are still in Settings. If you had kept the old default, Mint, pick it again there.
+
+**Fixed**
+- The tray icon did not load in Quickshell and in other panels that could not find its file. It is now part of the program, so every panel gets it.
+- The tray icon was hard to see on light panels
+- When Docnux started before the panel at login, the tray icon never appeared. It now waits for the panel.
+
 ## 1.0.1
 
 - A new tray icon: a round, one-colour penguin face in place of the coloured app icon. It is white unless your desktop recolours symbolic icons.

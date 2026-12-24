@@ -1,238 +1,143 @@
 import { ListView, ScrollView } from "std-widgets.slint";
-import { Theme, Fx } from "theme.slint";
+import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, InfoRow, Pg, RuleRow, GroupRow, DupRow, Bubble, FileRow, AppRow, StartRow, ProcRow, QRow, CheckRow } from "state.slint";
-import { Penguin, Ring, Radar, Confetti, Drift } from "art.slint";
-import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Chip, Card, Stage, Footer, Row, Label, SizeBar, Cell, Section, StatCard, Chart, Slider, Stepper } from "components.slint";
+import { AppState, InfoRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
+import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank } from "components.slint";
 
-// Shared page metrics: stage, lists and action bar all sit on the same two vertical edges.
-component Page inherits Rectangle {
-    in property <float> t: 1;                 // page entrance, 0..1 (see PageHost)
-    out property <length> inset: max(16px, (root.width - Theme.max-content) / 2);
-    out property <length> inner: root.width - 2 * inset;
-    out property <length> top: (root.height < 640px ? 92px : 116px) + 16px;   // first free line below a folded stage
-}
 
-// Holds what replaces the big stage. It is created together with the results, so its clock starts then.
-component Body inherits Rectangle {
-    in property <float> page-t: 1;
-    property <float> own: 0; animate own { duration: Theme.t-enter; }
-    out property <float> t: min(page-t, own);
-    init => { self.own = 1; }
-}
 
-// ---------- Smart Care ----------
-component GroupCard inherits Press {
-    in property <GroupRow> g;
-    in property <int> index;
-    in property <float> t;
-    in property <bool> ready;
-    property <int> h: Theme.group-hue[g.kind];
-    property <float> e: Fx.pop(t, index + 3);
-    property <float> lift: root.hovered ? 1 : 0; animate lift { duration: Theme.t-panel; easing: cubic-bezier(0.34, 1.5, 0.64, 1); }
-    property <string> name: g.kind == 0 ? @tr("System") : g.kind == 1 ? @tr("Apps") : g.kind == 2 ? @tr("Developer") : @tr("Privacy");
-    label: ready ? @tr("{}, {}", name, g.size) : name; ring-radius: 22px;
-    opacity: Fx.step(t, index + 3);
-    clicked => { AppState.nav(root.g.page); }
-    Rectangle { y: (1 - root.e) * 40px - 5px * root.lift; width: 100%; height: 100%; border-radius: 22px; clip: true;
-        background: @linear-gradient(140deg, Theme.hues[root.h].a 0%, Theme.hues[root.h].b 60%, Theme.hues[root.h].c 100%);
-        Rectangle { width: 130px + 50px * root.lift; height: self.width; border-radius: self.width / 2; x: parent.width - self.width * 0.62; y: -self.width * 0.42 + 5px * sin(Theme.slow * 40deg + root.index * 90deg); background: #ffffff17; }
-        Rectangle { width: 90px + 24px * root.lift; height: self.width; border-radius: self.width / 2; x: -30px + 6px * cos(Theme.slow * 33deg + root.index * 70deg); y: parent.height - self.width * 0.6; background: #ffffff0f; }
-        // light passes over the card while the scan runs
-        if AppState.scan-state == 1 && Theme.motion : Rectangle { width: 90px; height: 100%; x: -90px + (parent.width + 180px) * mod(Theme.s / 1.7 - root.index * 0.13, 1); background: @linear-gradient(100deg, #ffffff00 0%, #ffffff2e 50%, #ffffff00 100%); }
-        Rectangle { x: 16px; y: 16px; width: 38px; height: 38px; border-radius: 12px; background: #ffffff2e;
-            Icon { kind: root.g.kind == 0 ? Ic.hard-drive : root.g.kind == 1 ? Ic.apps : root.g.kind == 2 ? Ic.code : Ic.shield; size: 20px; tint: white; x: 9px; y: 9px; } }
-        Icon { kind: Ic.chevron-right; size: 18px; tint: white; opacity: min(1, 0.55 + 0.45 * root.lift); x: parent.width - 32px + 4px * root.lift; y: 26px; }
-        Text { x: 16px; y: parent.height - 76px; width: parent.width - 32px; text: root.name; font-size: 13px; font-weight: 500; color: Theme.on-hue-2; overflow: elide; }
-        Text { x: 16px; y: parent.height - 59px; width: parent.width - 32px; text: root.ready ? root.g.size : "–"; font-size: 22px; font-weight: 600; letter-spacing: -0.3px; color: white; overflow: elide; }
-        Meter { x: 16px; y: parent.height - 21px; width: parent.width - 32px; height: 5px; value: root.ready ? root.g.frac : 0; tint: white; track: #0000003d; }
-    }
-}
-
-export component SmartPage inherits Page {
-    property <bool> results: AppState.scan-state == 2 || AppState.scan-state == 3;
-    property <bool> wide: root.inner > 700px;
-    // the three bands share the window height, so the page is full without scrolling whenever it can be
-    property <length> free: root.height - 60px;
-    property <length> h-groups: root.wide ? clamp(free * 0.27, 158px, 204px) : 292px;
-    property <length> h-stats: root.wide ? 100px : 204px;
-    property <length> h-hero: root.wide ? clamp(free - h-groups - h-stats, 280px, 460px) : 250px;
-    ScrollView { x: 0; y: 0; width: root.width; height: root.height; mouse-drag-pan-enabled: false; content-width: self.visible-width; content-height: max(self.visible-height, col.y + col.preferred-height);
-        // Fixed height, so switching between idle, scanning and results never moves what is below.
-        hero := Rectangle { x: root.inset; y: 16px; width: root.inner; height: root.h-hero; border-radius: Theme.r-hero; clip: true;
-            property <float> e: Fx.step(root.t, 0);
-            opacity: 0.3 + 0.7 * e;
-            background: @linear-gradient(115deg, Theme.hues[0].a 0%, Theme.hues[0].b 55%, Theme.hues[0].c 100%);
-            property <length> cx: self.width - self.d / 2 - (root.wide ? 72px : 34px);
-            property <length> d: root.wide ? min(self.height * 0.76, root.inner * 0.33) : 164px;
-            Drift { width: 100%; height: 100%; }
-            // dial: progress while scanning, health score afterwards
-            Radar { on: AppState.scan-state == 1 || AppState.scan-state == 3; width: hero.d * 1.5; height: self.width; x: hero.cx - self.width / 2; y: (hero.height - self.height) / 2; }
-            Rectangle { width: hero.d; height: self.width; x: hero.cx - self.width / 2; y: (hero.height - self.height) / 2; border-radius: self.width / 2; background: #ffffff1a; }
-            Ring { width: hero.d; height: self.width; x: hero.cx - self.width / 2; y: (hero.height - self.height) / 2; thick: 9px; track: #ffffff24; tint: white;
-                value: AppState.scan-state == 1 ? AppState.progress : root.results ? AppState.score-frac : 0; }
-            for i in 5 : Rectangle { property <angle> a: Theme.s * (AppState.scan-state == 1 ? 60deg : 16deg) + i * 72deg; width: 30px; height: 30px; border-radius: 15px; background: white; visible: root.wide;
-                x: hero.cx + cos(self.a) * hero.d * 0.5 - 15px; y: hero.height / 2 + sin(self.a) * hero.d * 0.5 - 15px; opacity: Fx.step(root.t, 4 + i);
-                Icon { kind: [Ic.delete, Ic.inventory-2, Ic.code, Ic.shield, Ic.package-2][i]; size: 16px; tint: Theme.hues[0].b; x: 7px; y: 7px; } }
-            Penguin { mood: AppState.scan-state == 1 || AppState.scan-state == 3 ? 1 : root.results && (AppState.tidy || AppState.flash != "") ? 2 : 0; width: hero.d * 0.86 * (0.7 + 0.3 * Fx.pop(root.t, 1)); height: self.width; x: hero.cx - self.width / 2; y: (hero.height - self.height) / 2 + 2px; }
-
-            VerticalLayout { x: 32px + (1 - Fx.step(root.t, 1)) * 30px; y: 0; width: hero.width - hero.d - (root.wide ? 150px : 84px); height: 100%; alignment: center; spacing: 0px; opacity: Fx.step(root.t, 1);
-                HorizontalLayout { alignment: start;
-                    Rectangle { height: 28px; border-radius: 14px; background: Theme.glass; border-width: 1px; border-color: Theme.glass-line;
-                        HorizontalLayout { padding-left: 12px; padding-right: 13px; spacing: 7px; cross-axis-alignment: center;
-                            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: AppState.scan-state == 1 || AppState.scan-state == 3 ? #ffd166 : root.results ? #5ef0b0 : #ffffff; opacity: AppState.scan-state == 1 || AppState.scan-state == 3 ? 0.4 + 0.6 * Fx.wave(Theme.s, 1, 0.5) : 1; }
-                            Text { font-size: 13px; font-weight: 500; color: white;
-                                text: AppState.scan-state == 0 ? @tr("Not scanned yet") : AppState.scan-state == 1 ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.flash != "" ? @tr("Freed {} just now", AppState.flash) : AppState.tidy ? @tr("Scan finished") : @tr("Can be freed"); }
-                        } }
-                }
-                Text { font-size: AppState.scan-state == 0 ? (root.wide ? 32px : 25px) : (root.wide ? 54px : 40px); height: AppState.scan-state == 0 ? (root.wide ? 92px : 76px) : (root.wide ? 72px : 60px); font-weight: 600; color: white; vertical-alignment: center; wrap: AppState.scan-state == 0 ? word-wrap : no-wrap; overflow: elide; letter-spacing: -0.8px; line-height-factor: 1.08;
-                    text: AppState.scan-state == 0 ? @tr("See what is taking up space") : root.results && AppState.tidy ? (AppState.to-review ? @tr("Looking good") : @tr("All clean")) : AppState.found-text; }
-                Text { font-size: 14px; color: Theme.on-hue-2; wrap: word-wrap; line-height-factor: 1.2;
-                    text: AppState.scan-state == 0 ? @tr("The scan only reads. You decide what gets removed.") : AppState.scan-state == 1 ? @tr("Reading caches, logs, packages and build folders. Nothing is deleted.")
-                        : AppState.selected-count == 0 ? @tr("Nothing is selected. Open a category below to choose.") : @tr("{n} category is selected for you ({}). Risky items stay untouched." | "{n} categories are selected for you ({}). Risky items stay untouched." % AppState.selected-count, AppState.selected-text); }
-                Rectangle { height: 18px; }
-                HorizontalLayout { spacing: 10px; alignment: start;
-                    if AppState.scan-state <= 1 : Btn { kind: BtnKind.bright; ink: Theme.hues[0].a; height: 46px; border-radius: 23px; pad: 22px; text: AppState.scan-state == 1 ? @tr("Scanning…") : @tr("Start scan"); icon: Ic.search; enabled: AppState.scan-state == 0; clicked => { AppState.scan(); } }
-                    if root.results : Btn { kind: BtnKind.bright; ink: Theme.hues[0].a; height: 46px; border-radius: 23px; pad: 22px; text: AppState.selected-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", AppState.selected-text) : @tr("Clean {}", AppState.selected-text); icon: Ic.cleaning-services; enabled: AppState.selected-count > 0 && AppState.scan-state == 2; clicked => { AppState.clean(2); } }
-                    if root.results : Btn { kind: BtnKind.glass; height: 46px; border-radius: 23px; pad: 18px; text: @tr("Scan again"); icon: Ic.refresh; enabled: AppState.scan-state == 2; clicked => { AppState.scan(); } }
-                }
-            }
-        }
-        col := VerticalLayout { x: root.inset; y: hero.y + hero.height + 14px; width: root.inner; padding-bottom: 16px; spacing: 14px; alignment: start;
-            Rectangle { property <int> n: root.wide ? 4 : 2; property <length> cw: (root.inner - (n - 1) * 12px) / n; height: root.h-groups;
-                for g[i] in AppState.groups : GroupCard { g: g; index: i; t: root.t; ready: root.results; x: mod(i, parent.n) * (parent.cw + 12px); y: floor(i / parent.n) * 152px; width: parent.cw; height: root.wide ? root.h-groups : 140px; }
-            }
-            Rectangle { property <int> n: root.wide ? 4 : 2; property <length> cw: (root.inner - (n - 1) * 12px) / n; height: root.h-stats;
-                StatCard { x: 0; y: 0; width: parent.cw; t: root.t; index: 7; icon: Ic.hard-drive; hue: 3; label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; gauge: AppState.disk-frac; alert: AppState.disk-frac > 0.9; }
-                StatCard { x: parent.cw + 12px; y: 0; width: parent.cw; t: root.t; index: 8; icon: Ic.monitor-heart; hue: 1; label: @tr("Health score"); value: root.results ? @tr("{} of 100", AppState.score) : "–"; gauge: root.results ? AppState.score-frac : 0;
-                    note: !root.results ? @tr("Run a scan to see it") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
-                StatCard { x: root.wide ? 2 * (parent.cw + 12px) : 0px; y: root.wide ? 0px : 108px; width: parent.cw; t: root.t; index: 9; icon: Ic.system-update; hue: 5; label: @tr("Updates"); value: AppState.upd-busy ? "…" : AppState.upd-done ? AppState.upd-rows.length : "–";
-                    note: AppState.upd-busy ? @tr("Checking…") : !AppState.upd-done ? @tr("Run a scan to see it") : AppState.upd-rows.length == 0 ? @tr("Up to date") : @tr("Ready to install"); }
-                StatCard { x: (root.wide ? 3 : 1) * (parent.cw + 12px); y: root.wide ? 0px : 108px; width: parent.cw; t: root.t; index: 10; icon: Ic.auto-awesome; hue: 9; label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
-            }
-        }
-    }
-    Confetti { width: 100%; height: 100%; p: AppState.party; }
-}
-
-// ---------- System Junk + Privacy ----------
+// ---------- Smart Care, System Junk, Privacy ----------
 component RuleItem inherits Row {
     in property <RuleRow> r;
-    in property <bool> wide;
     callback detail();
-    label: @tr("{}, {}", r.name, r.size); checkable: true; checked: r.selected; pad: 14px;
+    label: @tr("{}, {}", r.name, r.size); checkable: true; checked: r.selected;
     Check { on: root.r.selected; }
-    Chip { icon: root.r.icon; hue: root.r.hue; }
     Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.desc; }
-    if root.wide : Cell { text: @tr("{n} item" | "{n} items" % root.r.count); width: 80px; }
-    Tier { tier: root.r.tier; busy: root.r.in-use; }
-    SizeBar { text: root.r.size; frac: root.r.frac * Fx.step(root.t, root.index + 2); tint: Theme.dark ? Theme.hues[root.r.hue].glow : Theme.hues[root.r.hue].ink; }
+    Tier { tier: root.r.tier; busy: root.r.in-use; width: 62px; }
+    Figure { text: root.r.size; width: 72px; }
     IconBtn { icon: Ic.chevron-right; label: @tr("Details for {}", root.r.name); clicked => { root.detail(); } }
 }
 
-component RuleList inherits Page {
+component Fact inherits VerticalLayout {
+    in property <string> label; in property <string> value; in property <string> note;
+    horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; spacing: 2px; alignment: center;
+    Text { text: root.label; font-size: 13px; color: Theme.text-3; overflow: elide; }
+    Text { text: root.value; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+    if root.note != "" : Text { text: root.note; font-size: 13px; color: Theme.text-3; overflow: elide; }
+}
+
+component RulePage inherits Page {
     in property <[RuleRow]> rows;
     in property <string> sel-text;
     in property <int> sel-count;
-    in property <int> scope;
-    in property <int> page;
-    in property <string> title;
-    in property <string> sub;
+    in property <int> scope;                    // 0 junk, 1 privacy, 2 both
+    in property <string> about;                 // before the first scan
     in property <string> clean-title;
     in property <string> clean-text;
-    property <bool> wide: root.inner > 700px;
-    if root.rows.length > 0 : body := Body { page-t: root.t; x: 0; y: root.top; width: root.width; height: root.height - root.top;
-        VerticalLayout { width: 100%; height: 100%;
-            Rectangle { height: 58px; vertical-stretch: 0; opacity: Fx.step(body.t, 0);
-                HorizontalLayout { padding-left: root.inset; padding-right: root.inset + 4px; spacing: 8px; cross-axis-alignment: center;
-                    Btn { text: @tr("Select safe"); kind: BtnKind.secondary; height: 34px; clicked => { AppState.preset(0); } }
-                    Btn { text: @tr("Select all"); kind: BtnKind.secondary; height: 34px; clicked => { AppState.preset(2); } }
-                    Btn { text: @tr("Clear"); kind: BtnKind.secondary; height: 34px; clicked => { AppState.preset(1); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    if root.scope == 0 && root.wide : HorizontalLayout { spacing: 12px; cross-axis-alignment: center; horizontal-stretch: 0;
-                        Text { horizontal-stretch: 0; max-width: self.preferred-width; text: AppState.target == 0 ? @tr("Pick by size") : @tr("Free at least {} of {}", AppState.target-size, AppState.target-pool); font-size: 13px; color: Theme.text-2; }
-                        Slider { width: 170px; label: @tr("Space to free"); value: AppState.target; changed(v) => { AppState.target = v; AppState.set-target(v); } }
-                    }
-                }
-            }
-            Rectangle { vertical-stretch: 1; clip: true;
-                ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-                    for r[i] in root.rows : Rectangle { height: Theme.row-h + Theme.gap;
-                        RuleItem { x: 0; y: 0; width: root.inner; t: body.t; index: i + 1; r: r; wide: root.wide;
-                            clicked => { AppState.toggle-rule(r.id); }
-                            detail => { AppState.open-detail(r.id); }
-                        }
-                    }
-                }
-            }
-            Footer { inset: root.inset; icon: Ic.cleaning-services;
-                title: root.sel-count == 0 ? @tr("Nothing selected") : @tr("{n} category selected" | "{n} categories selected" % root.sel-count);
-                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be deleted.") : @tr("Safe and system items are deleted. Other items go to Quarantine.");
-                button: root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
-                enabled: root.sel-count > 0 && AppState.scan-state == 2;
-                clicked => { AppState.clean(root.scope); }
-            }
+    property <bool> busy: AppState.scan-state == 1 || AppState.scan-state == 3;
+    property <bool> facts: scope == 2 && root.height > 640px;
+    again: AppState.scan-state >= 2 ? @tr("Scan again") : ""; again-enabled: AppState.scan-state == 2; redo => { AppState.scan(); }
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if root.rows.length > 0 : HorizontalLayout { height: 48px; padding-left: 4px; padding-right: 16px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
+            Btn { text: @tr("Select safe"); height: 32px; pad: 12px; clicked => { AppState.preset(0); } }
+            Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { AppState.preset(2); } }
+            Btn { text: @tr("Clear"); height: 32px; pad: 12px; clicked => { AppState.preset(1); } }
+            if root.scope != 0 : Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            if root.scope == 0 : room := Rectangle { horizontal-stretch: 1; min-width: 80px; height: 38px; VerticalLayout { x: parent.width - self.width; width: min(200px, parent.width - 8px); spacing: 0px;
+                Text { height: 14px; text: AppState.target == 0 ? @tr("Pick by size") : @tr("At least {}", AppState.target-size); font-size: 12px; color: Theme.text-2; overflow: elide; }
+                Slider { label: @tr("Space to free"); value: AppState.target; changed(v) => { AppState.target = v; AppState.set-target(v); } }
+            } }
+        }
+        if root.rows.length > 0 : Line { width: root.lw; }
+        if root.rows.length > 0 : ListView { vertical-stretch: 1;
+            for r in root.rows : RuleItem { width: root.lw; r: r; clicked => { AppState.toggle-rule(r.id); } detail => { AppState.open-detail(r.id); } }
+        }
+        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
+            title: AppState.scan-state == 0 ? @tr("Nothing scanned yet") : root.busy ? @tr("Reading your folders") : root.clean-title;
+            text: AppState.scan-state == 0 ? root.about : root.busy ? @tr("Nothing is deleted. You decide what goes once the list is ready.") : root.clean-text; }
+        if root.facts : Line { width: root.lw; }
+        if root.facts : HorizontalLayout { width: root.lw; height: 91px; vertical-stretch: 0; padding-left: 4px; padding-bottom: 8px; spacing: 16px;
+            Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
+            Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
+            Fact { label: @tr("Updates"); value: AppState.upd-busy ? "…" : AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.upd-busy ? @tr("Checking…") : !AppState.upd-done ? @tr("After a scan") : AppState.upd-rows.length == 0 ? @tr("Up to date") : @tr("Ready to install"); }
+            Fact { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
         }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: root.page; title: root.title; sub: root.sub;
-        big: root.rows.length == 0; busy: AppState.scan-state == 1 || AppState.scan-state == 3; ok: AppState.scan-state == 2;
-        big-title: AppState.scan-state == 0 ? root.title : AppState.scan-state == 1 ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : root.clean-title;
-        text: AppState.scan-state <= 1 ? @tr("{}. The scan only reads, you decide what gets removed.", root.sub) : root.clean-text;
-        action: AppState.scan-state == 0 ? @tr("Start scan") : AppState.scan-state == 2 ? @tr("Scan again") : ""; act => { AppState.scan(); }
-        Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: AppState.scan-state == 2; clicked => { AppState.scan(); } }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.dry-run ? @tr("Dry run, nothing is deleted") : root.title;
+        lines: AppState.scan-state >= 2 ? AppState.lines : []; count: AppState.scan-state >= 2 ? AppState.line-count : 0;
+        empty: AppState.scan-state == 0 ? @tr("What you pick is listed here, with what you get back.") : @tr("Nothing selected");
+        meta: AppState.scan-state >= 2 ? [{ name: @tr("Selected"), value: @tr("{} of {}", root.sel-count, root.rows.length) }, { name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
+        stamp: AppState.flash != "" ? @tr("Freed {}", AppState.flash) : "";
+        total: AppState.scan-state == 0 ? "–" : AppState.scan-state == 1 ? AppState.found-text : root.sel-text; total-label: AppState.scan-state == 1 ? @tr("Found") : @tr("Total");
+        note: AppState.scan-state == 2 ? @tr("Safe and system items are deleted. The rest goes to Quarantine.") : AppState.scan-state == 0 ? @tr("The scan only reads.") : "";
+        busy: root.busy; progress: AppState.scan-state == 1 ? AppState.progress : -1; busy-text: AppState.scan-state == 3 ? @tr("Cleaning…") : @tr("Scanning, {}%", Math.round(AppState.progress * 100));
+        icon: AppState.scan-state == 0 ? Ic.search : -1; enabled: AppState.scan-state == 0 || root.sel-count > 0;
+        button: AppState.scan-state == 0 ? @tr("Start scan") : root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
+        act => { if AppState.scan-state == 0 { AppState.scan(); } else { AppState.clean(root.scope); } }
     }
-    Confetti { width: 100%; height: 100%; p: AppState.party; }
 }
 
-export component JunkPage inherits RuleList {
-    rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; scope: 0; page: Pg.junk;
+export component SmartPage inherits RulePage {
+    title: @tr("Smart Care"); sub: AppState.scan-state < 2 ? @tr("See what is taking up space") : AppState.tidy ? (AppState.to-review ? @tr("Little is safe to remove without a look") : @tr("There is almost nothing to clean")) : @tr("{} can be freed", AppState.found-text);
+    rows: AppState.all-rules; sel-text: AppState.selected-text; sel-count: AppState.selected-count; scope: 2;
+    about: @tr("Looks through caches, logs, packages, build folders and browser traces."); clean-title: @tr("All clean"); clean-text: @tr("There is nothing worth removing right now.");
+}
+
+export component JunkPage inherits RulePage {
     title: @tr("System Junk"); sub: @tr("Caches, logs, packages and build folders");
-    clean-title: @tr("No junk found"); clean-text: @tr("There is nothing worth removing right now.");
+    rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; scope: 0;
+    about: @tr("Finds files that apps and the system rebuild when they need them."); clean-title: @tr("No junk found"); clean-text: @tr("There is nothing worth removing right now.");
 }
 
-export component PrivacyPage inherits RuleList {
-    rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; scope: 1; page: Pg.privacy;
+export component PrivacyPage inherits RulePage {
     title: @tr("Privacy"); sub: @tr("Browser caches, history and activity traces");
-    clean-title: @tr("No traces found"); clean-text: @tr("There are no privacy traces to remove.");
+    rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; scope: 1;
+    about: @tr("Finds what browsers and apps remember about you."); clean-title: @tr("No traces found"); clean-text: @tr("There are no privacy traces to remove.");
 }
 
-// ---------- file lists ----------
+// ---------- pages that move files to Quarantine ----------
+component QReceipt inherits Receipt {
+    in property <int> n; in property <string> sum; in property <bool> found; in property <string> scan-label;
+    callback scan(); callback move();
+    title: AppState.dry-run ? @tr("Dry run, nothing is moved") : @tr("To Quarantine");
+    lines: AppState.lines; count: root.found ? AppState.line-count : 0;
+    empty: root.found ? @tr("Nothing selected") : @tr("What you pick is listed here.");
+    meta: root.found ? [{ name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
+    total: root.found ? root.sum : "–";
+    note: root.found ? @tr("Files move to Quarantine, where you can restore them.") : @tr("The scan only reads.");
+    icon: root.found ? -1 : Ic.search; enabled: !root.found || root.n > 0;
+    button: !root.found ? root.scan-label : root.n == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", root.sum) : @tr("Move {}", root.sum);
+    act => { if root.found { root.move(); } else { root.scan(); } }
+}
+
 component FilePage inherits Page {
-    in property <string> title; in property <string> sub; in property <bool> busy; in property <bool> done;
-    in property <[FileRow]> rows; in property <int> page;
+    in property <bool> busy; in property <bool> done;
+    in property <[FileRow]> rows;
     in property <string> empty-text; in property <string> none-text; in property <string> scan-label;
     in property <string> sel-text; in property <int> sel-count;
     callback scan(); callback toggle(int); callback clean();
-    if root.rows.length > 0 : body := Body { page-t: root.t; x: 0; y: root.top; width: root.width; height: root.height - root.top;
-        VerticalLayout { width: 100%; height: 100%; padding-top: 12px;
-            Rectangle { vertical-stretch: 1; clip: true;
-                ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-                    for f[i] in root.rows : Rectangle { height: Theme.row-h + Theme.gap;
-                        Row { x: 0; y: 0; width: root.inner; pad: 14px; t: body.t; index: i; label: @tr("{}, {}", f.name, f.size); checkable: true; checked: f.checked; clicked => { root.toggle(i); }
-                            Check { on: f.checked; }
-                            Chip { icon: f.icon; hue: Theme.page-hue[root.page]; }
-                            Label { title: f.name; sub: f.sub; }
-                            if root.inner > 640px : Cell { text: f.age; width: 96px; }
-                            SizeBar { text: f.size; frac: f.frac * Fx.step(body.t, i + 2); tint: Theme.dark ? Theme.hues[Theme.page-hue[root.page]].glow : Theme.hues[Theme.page-hue[root.page]].ink; }
-                        } }
-                }
+    again: root.rows.length > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy; redo => { root.scan(); }
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if root.rows.length > 0 : Line { width: root.lw; }
+        if root.rows.length > 0 : ListView { vertical-stretch: 1;
+            for f[i] in root.rows : Row { width: root.lw; label: @tr("{}, {}", f.name, f.size); checkable: true; checked: f.checked; clicked => { root.toggle(i); }
+                Check { on: f.checked; }
+                Icon { kind: f.icon; tint: Theme.text-3; }
+                Label { title: f.name; sub: f.sub; }
+                if root.lw > 480px : Text { text: f.age; font-size: 13px; color: Theme.text-3; width: 88px; horizontal-alignment: right; overflow: elide; }
+                Figure { text: f.size; width: 72px; }
             }
-            Footer { inset: root.inset; enabled: root.sel-count > 0 && !root.busy; icon: Ic.history;
-                title: root.sel-count == 0 ? @tr("Nothing selected") : @tr("{n} file selected" | "{n} files selected" % root.sel-count);
-                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be moved.") : @tr("Files move to Quarantine, where you can restore them.");
-                button: root.sel-count == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Move {}", root.sel-text);
-                clicked => { root.clean(); } }
         }
+        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.done && !root.busy ? root.none-text : root.empty-text; }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: root.page; title: root.title; sub: root.sub; big: root.rows.length == 0; busy: root.busy; ok: root.done;
-        big-title: root.busy ? @tr("Scanning…") : root.done ? @tr("Nothing found") : root.title; text: root.done && !root.busy ? root.none-text : root.empty-text;
-        action: root.busy ? "" : root.done ? @tr("Scan again") : root.scan-label; act => { root.scan(); }
-        Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: !root.busy; clicked => { root.scan(); } }
-    }
+    QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        n: root.sel-count; sum: root.sel-text; found: root.rows.length > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy; busy-text: @tr("Scanning…");
+        scan => { root.scan(); } move => { root.clean(); } }
 }
 
 export component LargePage inherits FilePage {
-    title: @tr("Large & Old Files"); page: Pg.large; busy: AppState.large-busy; done: AppState.large-done; rows: AppState.large;
+    title: @tr("Large & Old Files"); busy: AppState.large-busy; done: AppState.large-done; rows: AppState.large;
     sub: AppState.large.length > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large.length, AppState.large-total) : @tr("The biggest files in your home folder");
     empty-text: @tr("Lists files over {} MB in your home folder, largest first.", AppState.large-mb); none-text: @tr("There are no files over {} MB in your home folder.", AppState.large-mb);
     scan-label: @tr("Find large files"); sel-text: AppState.large-sel-text; sel-count: AppState.large-sel-count;
@@ -240,66 +145,49 @@ export component LargePage inherits FilePage {
 }
 
 export component MediaPage inherits FilePage {
-    title: @tr("Media & Downloads"); page: Pg.media; busy: AppState.media-busy; done: AppState.media-done; rows: AppState.media;
+    title: @tr("Media & Downloads"); busy: AppState.media-busy; done: AppState.media-done; rows: AppState.media;
     sub: AppState.media.length > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media.length, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
     empty-text: @tr("Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."); none-text: @tr("There are no old screenshots, installers or downloads.");
     scan-label: @tr("Scan media"); sel-text: AppState.media-sel-text; sel-count: AppState.media-sel-count;
     scan => { AppState.media-scan(); } toggle(i) => { AppState.media-toggle(i); } clean => { AppState.media-clean(); }
 }
 
-// One card per group: a header row, then its copies. The model is flat, so the card is drawn in slices.
-component DupSlice inherits Rectangle {
+// A group is a heading and its copies. The model is flat.
+component DupItem inherits Rectangle {
     in property <DupRow> d;
-    in property <int> index;
-    in property <float> t;
-    property <float> e: Fx.step(t, index);
     callback toggled();
-    opacity: e;
-    if d.kind == 0 : Rectangle { x: 0; y: 6px + (1 - root.e) * 26px; width: 100%; height: 58px; background: Theme.card; border-top-left-radius: Theme.r-card; border-top-right-radius: Theme.r-card;
-        HorizontalLayout { padding-left: 14px; padding-right: 18px; spacing: 14px; cross-axis-alignment: center;
-            Chip { icon: d.icon; hue: 3; size: 36px; }
-            Section { text: d.title; font-size: 14px; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
-            Rectangle { height: 26px; border-radius: 13px; background: Theme.control; HorizontalLayout { padding-left: 11px; padding-right: 11px; Text { vertical-alignment: center; text: @tr("{n} copy, {} wasted" | "{n} copies, {} wasted" % d.copies, d.size); font-size: 12px; font-weight: 500; color: Theme.text-2; } } }
+    height: d.kind == 0 ? 56px : d.last ? 48px : 36px;
+    if d.kind == 0 : HorizontalLayout { padding-top: 12px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        Icon { kind: d.icon; size: 18px; tint: Theme.text-3; }
+        Text { text: d.title; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        Text { text: @tr("{n} copy, {} wasted" | "{n} copies, {} wasted" % d.copies, d.size); font-size: 13px; color: Theme.text-3; }
+    }
+    if d.kind == 1 : Press { x: 0; y: 0; width: 100%; height: 36px; ring-radius: 6px; ring-gap: -2px; label: d.sub; accessible-role: checkbox; accessible-checkable: true; accessible-checked: d.checked; clicked => { root.toggled(); }
+        background: self.hovered ? Theme.hover : transparent;
+        HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+            Check { on: d.checked; }
+            Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+            if !d.checked : Text { text: @tr("Keep"); font-size: 13px; font-weight: 500; color: Theme.good; }
+            Figure { text: d.size; strong: d.checked; width: 72px; }
         }
     }
-    if d.kind == 1 : Rectangle { x: 0; y: (1 - root.e) * 26px; width: 100%; height: 44px + (d.last ? 6px : 0px); background: Theme.card; border-bottom-left-radius: d.last ? Theme.r-card : 0px; border-bottom-right-radius: self.border-bottom-left-radius;
-        hit := Press { x: 8px; y: 1px; width: parent.width - 16px; height: 42px; border-radius: 12px; ring-gap: -2px; label: d.sub; accessible-role: checkbox; accessible-checkable: true; accessible-checked: d.checked; clicked => { root.toggled(); }
-            background: self.hovered ? Theme.hover : transparent; animate background { duration: Theme.t-state; }
-            HorizontalLayout { padding-left: 13px; padding-right: 10px; spacing: 14px; cross-axis-alignment: center;
-                Check { on: d.checked; }
-                Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
-                if !d.checked : Rectangle { height: 24px; border-radius: 12px; background: Theme.good.mix(Theme.card, 0.15); HorizontalLayout { padding-left: 10px; padding-right: 10px; Text { text: @tr("Keep"); font-size: 12px; font-weight: 600; color: Theme.good; vertical-alignment: center; } } }
-                Cell { text: d.size; width: 76px; }
-            }
-        }
-    }
+    if d.last : Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 
 export component DupesPage inherits Page {
-    if AppState.dupes.length > 0 : body := Body { page-t: root.t; x: 0; y: root.top; width: root.width; height: root.height - root.top;
-        VerticalLayout { width: 100%; height: 100%; padding-top: 6px;
-            Rectangle { vertical-stretch: 1; clip: true;
-                ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-                    for d[i] in AppState.dupes : Rectangle { height: d.kind == 0 ? 64px : d.last ? 56px : 44px;
-                        DupSlice { x: 0; y: 0; width: root.inner; d: d; index: i; t: body.t; toggled => { AppState.dupe-toggle(i); } }
-                    }
-                }
-            }
-            Footer { inset: root.inset; enabled: AppState.dupe-sel-count > 0 && !AppState.dupe-busy; icon: Ic.history;
-                title: AppState.dupe-sel-count == 0 ? @tr("Nothing selected") : @tr("{n} copy selected" | "{n} copies selected" % AppState.dupe-sel-count);
-                info: AppState.dry-run ? @tr("Dry run is on, so nothing will be moved.") : @tr("Copies move to Quarantine, where you can restore them.");
-                button: AppState.dupe-sel-count == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", AppState.dupe-sel-text) : @tr("Move {}", AppState.dupe-sel-text);
-                clicked => { AppState.dupes-clean(); } }
-        }
+    title: @tr("Duplicates"); sub: AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
+    again: AppState.dupes.length > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy; redo => { AppState.dupes-scan(); }
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.dupes.length > 0 : Line { width: root.lw; }
+        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } } }
+        if AppState.dupes.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
+            title: AppState.dupe-busy ? @tr("Comparing files") : AppState.dupe-done ? @tr("No duplicates") : @tr("Nothing scanned yet");
+            text: AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.dupes; title: @tr("Duplicates"); big: AppState.dupes.length == 0; busy: AppState.dupe-busy; ok: AppState.dupe-done;
-        sub: AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
-        big-title: AppState.dupe-busy ? @tr("Comparing files…") : AppState.dupe-done ? @tr("No duplicates") : @tr("Duplicates");
-        text: AppState.dupe-busy ? (AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned))
-            : AppState.dupe-done ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept.");
-        action: AppState.dupe-busy ? "" : AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); act => { AppState.dupes-scan(); }
-        Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: !AppState.dupe-busy; clicked => { AppState.dupes-scan(); } }
-    }
+    QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupes.length > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy;
+        busy-text: AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
+        scan => { AppState.dupes-scan(); } move => { AppState.dupes-clean(); } }
 }
 
 // ---------- Space Lens ----------
@@ -308,391 +196,296 @@ component BubbleView inherits Press {
     in property <int> index;
     in property <length> unit;                 // canvas unit in px
     in property <length> ox; in property <length> oy;   // centre of the canvas
-    in property <length> cover;                // radius that covers the whole canvas
-    property <bool> entering: AppState.lens-open == index;
-    property <float> zz: AppState.lens-zoom;
-    // each bubble leaves the centre a little later than the one before it
-    property <float> e: Fx.back(clamp((AppState.lens-burst * 1000 - min(index, 14) * 34) / 520, 0, 1));
-    property <float> hot: AppState.lens-hover == index ? 1 : 0; animate hot { duration: Theme.t-panel; easing: cubic-bezier(0.34, 1.6, 0.64, 1); }
-    property <length> r0: b.r * unit * (1 + 0.045 * hot);
-    out property <length> r: max(1px, entering ? Fx.mix(r0, cover, zz * zz) : r0 * max(0, e) * (1 - zz));
-    property <float> away: max(0, e) * (entering ? 1 - zz : AppState.lens-open >= 0 ? 1 + 0.5 * zz : 1 - zz);
-    property <length> cx: ox + b.x * unit * away + 3px * sin(Theme.s * 44deg + index * 77deg);
-    property <length> cy: oy + b.y * unit * away + 4px * cos(Theme.s * 53deg + index * 51deg);
-    property <color> c: b.rest ? (Theme.dark ? #8a93a6 : #a9b2c3) : Theme.bubbles[b.tint];
-    x: cx - r; y: cy - r; width: 2 * r; height: 2 * r; border-radius: r; ring-radius: r; ring-gap: 1px; ring-tint: Theme.text;
-    label: @tr("{}, {}", b.rest ? @tr("Everything else") : b.name, b.size);
-    opacity: AppState.lens-open >= 0 && !entering ? max(0, 1 - zz * 1.6) : min(1, max(0, e) * 1.5);
+    property <length> r: max(2px, b.r * unit);
+    property <bool> hot: AppState.lens-hover == index;
+    x: ox + b.x * unit - r; y: oy + b.y * unit - r; width: 2 * r; height: 2 * r; border-radius: r; ring-radius: r; ring-gap: 1px; ring-tint: Theme.text;
+    label: @tr("{}, {}", b.rest ? @tr("Everything else") : b.name, b.size); enabled: !b.rest;
     clicked => { AppState.lens-click(root.index); }
     changed hovered => { if self.hovered { AppState.lens-hover = root.index; } else if AppState.lens-hover == root.index { AppState.lens-hover = -1; } }
-    background: @radial-gradient(circle at 0.68 * root.r 0.55 * root.r, root.c.mix(white, 0.38) 0%, root.c.mix(white, 0.8) 22%, root.c 55%, root.c.mix(#0b1220, 0.7) 100%);
-    if root.b.selected : Rectangle { x: -5px; y: -5px; width: parent.width + 10px; height: parent.height + 10px; border-radius: self.width / 2; border-width: 3px; border-color: Theme.text; }
-    if root.r > 36px && !(root.entering && root.zz > 0.02) : VerticalLayout { x: root.r * 0.2; width: root.r * 1.6; y: 0; height: 100%; alignment: center; spacing: 1px;
-        if root.r > 54px : HorizontalLayout { alignment: center; padding-bottom: 3px; Icon { kind: root.b.is-dir ? Ic.folder : Ic.draft; size: 18px; tint: Theme.bubble-ink; } }
-        Text { text: root.b.rest ? @tr("Everything else") : root.b.name; font-size: root.r > 80px ? 17px : root.r > 54px ? 14px : 12px; font-weight: 600; color: Theme.bubble-ink; horizontal-alignment: center; overflow: elide; }
-        Text { text: root.b.size; font-size: root.r > 80px ? 14px : 12px; font-weight: 500; color: Theme.bubble-ink; horizontal-alignment: center; overflow: elide; }
+    // folders carry the accent, files stay neutral
+    background: b.is-dir ? Theme.accent.mix(Theme.bg, hot ? 0.34 : 0.22) : hot ? Theme.control-hi : Theme.control;
+    border-width: b.selected ? 3px : 1px; border-color: b.selected ? Theme.text : b.is-dir ? Theme.accent.mix(Theme.bg, 0.5) : Theme.line-strong.mix(Theme.bg, 0.5);
+    if root.r > 34px : VerticalLayout { x: root.r * 0.2; width: root.r * 1.6; y: 0; height: 100%; alignment: center; spacing: 1px;
+        if root.r > 56px : HorizontalLayout { alignment: center; padding-bottom: 4px; Icon { kind: root.b.is-dir ? Ic.folder : Ic.draft; tint: Theme.text; } }
+        Text { text: root.b.rest ? @tr("Everything else") : root.b.name; font-size: root.r > 80px ? 15px : 13px; font-weight: 500; color: Theme.text; horizontal-alignment: center; overflow: elide; }
+        Text { text: root.b.size; font-family: Theme.mono; font-size: root.r > 80px ? 13px : 12px; color: Theme.text; horizontal-alignment: center; overflow: elide; }
     }
 }
 
 export component LensPage inherits Page {
-    property <length> side: clamp(root.inner * 0.32, 224px, 330px);
-    Body { page-t: root.t; x: 0; y: root.top + 12px; width: root.width; height: root.height - root.top - 28px - (AppState.lens-has-sel ? 76px : 0px);
-        canvas := Card { x: root.inset; y: 0; width: root.inner - root.side - 12px; height: parent.height; glow: 4; opacity: Fx.step(root.t, 2);
-            property <length> unit: min((self.width - 36px) / AppState.lens-w, (self.height - 36px) / AppState.lens-h);
-            // distant dots, so the drift is easy to read
-            for i in 14 : Rectangle { width: 2px + mod(i, 3) * 1px; height: self.width; border-radius: self.width / 2; background: Theme.text; opacity: 0.08 + 0.10 * Fx.wave(Theme.slow, 4 + mod(i, 4), i * 0.21); x: mod(i * 0.381, 1) * parent.width; y: mod(i * 0.617 + 0.09, 1) * parent.height; }
-            for b[i] in AppState.bubbles : BubbleView { b: b; index: i; unit: canvas.unit; ox: canvas.width / 2; oy: canvas.height / 2; cover: canvas.width + canvas.height; }
-            if AppState.lens-busy && (AppState.bubbles.length == 0 || AppState.lens-zoom >= 1) : Rectangle { width: 100%; height: 100%;
-                property <bool> on-c: AppState.lens-open >= 0;
-                Rectangle { width: 210px; height: 210px; x: (parent.width - 210px) / 2; y: (parent.height - 210px) / 2; border-radius: 105px; background: Theme.hues[4].b; }
-                Radar { on: true; width: 300px; height: 300px; x: (parent.width - 300px) / 2; y: (parent.height - 300px) / 2; }
-                VerticalLayout { x: (parent.width - 180px) / 2; width: 180px; y: 0; height: 100%; alignment: center; spacing: 4px;
-                    HorizontalLayout { alignment: center; Icon { kind: Ic.folder; size: 30px; tint: white; } }
-                    Text { text: @tr("Measuring…"); color: white; font-size: 16px; font-weight: 600; horizontal-alignment: center; }
-                }
-            }
-            if !AppState.lens-busy && AppState.bubbles.length == 0 : Text { width: 100%; height: 100%; text: @tr("This folder is empty"); color: Theme.text-2; horizontal-alignment: center; vertical-alignment: center; }
+    title: @tr("Space Lens"); sub: @tr("Open a folder to look inside, or pick a file to move it");
+    Rectangle { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
+        HorizontalLayout { x: 4px; y: 0; width: parent.width - 4px; height: 32px; spacing: 8px; cross-axis-alignment: center;
+            Btn { height: 32px; pad: 12px; text: @tr("Up"); icon: Ic.arrow-upward; clicked => { AppState.lens-up(); } }
+            Btn { height: 32px; pad: 12px; text: @tr("Home"); clicked => { AppState.lens-goto(0); } }
+            Btn { height: 32px; pad: 12px; text: @tr("Disk"); clicked => { AppState.lens-goto(1); } }
+            Figure { text: AppState.lens-path; strong: false; horizontal-stretch: 1; min-width: 0px; horizontal-alignment: right; }
         }
-        Card { x: root.inset + root.inner - root.side; y: 0; width: root.side; height: parent.height; opacity: Fx.step(root.t, 4);
-            VerticalLayout { padding-top: 16px; spacing: 8px;
-                VerticalLayout { padding-left: 18px; padding-right: 18px; spacing: 1px; vertical-stretch: 0;
-                    Section { text: @tr("Largest first"); }
-                    Text { text: @tr("Click a folder to open it"); font-size: 13px; color: Theme.text-3; overflow: elide; }
-                }
-                ListView { vertical-stretch: 1;
-                    for b[i] in AppState.bubbles : Rectangle { height: 54px; opacity: Fx.step(AppState.lens-burst, i);
-                        hit := Press { x: 8px + (1 - Fx.step(AppState.lens-burst, i)) * 24px; y: 1px; width: root.side - 18px; height: 52px; border-radius: 13px; ring-gap: -2px; label: @tr("{}, {}", b.rest ? @tr("Everything else") : b.name, b.size); enabled: !b.rest;
-                            background: AppState.lens-hover == i || b.selected ? Theme.control : transparent; animate background { duration: Theme.t-state; }
-                            clicked => { AppState.lens-click(i); }
-                            changed hovered => { if self.hovered { AppState.lens-hover = i; } else if AppState.lens-hover == i { AppState.lens-hover = -1; } }
-                            Rectangle { x: 10px; y: 12px; width: 12px; height: 12px; border-radius: 6px; background: b.rest ? #8a93a6 : Theme.bubbles[b.tint]; }
-                            Text { x: 32px; y: 8px; width: parent.width - 32px - 92px; text: b.rest ? @tr("Everything else") : b.name; font-size: 13px; font-weight: 500; color: Theme.text; overflow: elide; }
-                            Text { x: parent.width - 90px; width: 80px; y: 8px; text: b.size; font-size: 13px; font-weight: 600; color: Theme.text; horizontal-alignment: right; }
-                            Meter { x: 32px; y: 35px; width: parent.width - 32px - 56px; height: 4px; value: b.frac * AppState.lens-burst; tint: b.rest ? #8a93a6 : Theme.bubbles[b.tint]; }
-                            Text { x: parent.width - 50px; width: 40px; y: 29px; text: b.pct; font-size: 12px; color: Theme.text-3; horizontal-alignment: right; }
-                        }
-                    }
-                }
-            }
+        canvas := Rectangle { x: 0; y: 48px; width: parent.width; height: parent.height - 48px - 44px;
+            property <length> unit: min(self.width / AppState.lens-w, self.height / AppState.lens-h) * 0.985;
+            if !AppState.lens-busy : Rectangle { width: 100%; height: 100%; for b[i] in AppState.bubbles : BubbleView { b: b; index: i; unit: canvas.unit; ox: canvas.width / 2; oy: canvas.height / 2; } }
+            if AppState.lens-busy : Blank { width: 100%; height: 100%; title: @tr("Measuring folders"); text: AppState.lens-path; }
+            if !AppState.lens-busy && AppState.bubbles.length == 0 : Blank { width: 100%; height: 100%; title: @tr("This folder is empty"); text: AppState.lens-path; }
         }
+        // small circles have no room for a name, so the one under the pointer is spelled out here
+        Text { x: 4px; y: parent.height - 36px; width: parent.width - 8px; height: 20px; font-size: 13px; color: Theme.text-2; overflow: elide;
+            text: AppState.lens-hover >= 0 && AppState.lens-hover < AppState.bubbles.length ? @tr("{}, {} ({})", AppState.bubbles[AppState.lens-hover].rest ? @tr("Everything else") : AppState.bubbles[AppState.lens-hover].name, AppState.bubbles[AppState.lens-hover].size, AppState.bubbles[AppState.lens-hover].pct) : @tr("Bigger circles take up more space"); }
     }
-    if AppState.lens-has-sel : Footer { x: 0; y: parent.height - 92px; width: 100%; inset: root.inset; icon: Ic.history; title: AppState.lens-sel-name; info: @tr("Moves to Quarantine, where you can restore it."); button: @tr("Move {}", AppState.lens-sel-size); clicked => { AppState.lens-trash(); } }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.lens; title: @tr("Space Lens"); busy: AppState.lens-busy;
-        sub: AppState.lens-busy ? AppState.lens-path : @tr("{} in {}", AppState.lens-total, AppState.lens-path);
-        Btn { text: @tr("Up"); icon: Ic.arrow-upward; kind: BtnKind.glass; clicked => { AppState.lens-up(); } }
-        Btn { text: @tr("Home"); kind: BtnKind.glass; clicked => { AppState.lens-goto(0); } }
-        Btn { text: @tr("Disk"); kind: BtnKind.glass; clicked => { AppState.lens-goto(1); } }
-    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.lens-has-sel ? AppState.lens-sel-name : AppState.lens-path; lines: AppState.lines; count: AppState.line-count; empty: AppState.lens-busy ? "" : @tr("This folder is empty");
+        pickable: true; hot: AppState.lens-hover; picked(i) => { AppState.lens-click(i); } hover(i) => { AppState.lens-hover = i; }
+        busy: AppState.lens-busy; busy-text: @tr("Measuring…"); total: AppState.lens-busy ? "…" : AppState.lens-total;
+        note: AppState.lens-has-sel ? @tr("Moves to Quarantine, where you can restore it.") : @tr("Click a line to open it");
+        button: AppState.lens-has-sel ? (AppState.dry-run ? @tr("Simulate {}", AppState.lens-sel-size) : @tr("Move {}", AppState.lens-sel-size)) : ""; act => { AppState.lens-trash(); } }
 }
 
 // ---------- Uninstaller ----------
 export component AppsPage inherits Page {
-    if AppState.apps.length > 0 || AppState.app-query != "" : body := Body { page-t: root.t; x: 0; y: root.top; width: root.width; height: root.height - root.top;
-        VerticalLayout { width: 100%; height: 100%;
-            Rectangle { height: 62px; vertical-stretch: 0; opacity: Fx.step(body.t, 0);
-                field := Rectangle { x: root.inset; y: 12px; width: root.inner; height: 42px; border-radius: 14px; background: Theme.card; border-width: input.has-focus ? 2px : 1px; border-color: input.has-focus ? Theme.accent : Theme.line; animate border-color { duration: Theme.t-state; }
-                    HorizontalLayout { padding-left: 15px; padding-right: 15px; spacing: 10px; cross-axis-alignment: center;
-                        Icon { kind: Ic.search; size: 17px; tint: input.has-focus ? Theme.accent : Theme.text-3; }
-                        Rectangle { horizontal-stretch: 1; height: 22px; clip: true;
-                            if AppState.app-query == "" : Text { x: 0; width: 100%; height: 100%; text: @tr("Search apps"); color: Theme.text-3; font-size: 14px; vertical-alignment: center; }
-                            input := TextInput { x: 0; width: 100%; height: 100%; text <=> AppState.app-query; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
-                                accessible-label: @tr("Search apps"); edited => { AppState.app-query-edited(self.text); } }
-                        }
-                    }
+    title: @tr("Uninstaller"); sub: @tr("Remove apps together with the files they leave behind");
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.apps.length > 0 || AppState.app-query != "" : Rectangle { height: 48px; vertical-stretch: 0;
+            Rectangle { x: 0; y: 0; width: root.lw; height: 36px; border-radius: Theme.r-ctl; background: Theme.control; border-width: input.has-focus ? 2px : 0px; border-color: Theme.accent;
+                Icon { x: 12px; y: 10px; kind: Ic.search; tint: Theme.text-3; }
+                Rectangle { x: 38px; y: 0; width: parent.width - 50px; height: 100%; clip: true;
+                    if AppState.app-query == "" : Text { x: 0; width: 100%; height: 100%; text: @tr("Search apps"); color: Theme.text-3; font-size: 14px; vertical-alignment: center; }
+                    input := TextInput { x: 0; width: 100%; height: 100%; text <=> AppState.app-query; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
+                        accessible-label: @tr("Search apps"); edited => { AppState.app-query-edited(self.text); } }
                 }
             }
-            if AppState.apps.length == 0 : Rectangle { vertical-stretch: 1; VerticalLayout { alignment: center; spacing: 6px;
-                Text { text: @tr("No app matches"); font-size: 17px; font-weight: 600; color: Theme.text; horizontal-alignment: center; } Text { text: @tr("Try a shorter name."); font-size: 14px; color: Theme.text-2; horizontal-alignment: center; } } }
-            if AppState.apps.length > 0 : Rectangle { vertical-stretch: 1; clip: true;
-                ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-                    for a[i] in AppState.apps : Rectangle { height: Theme.row-h + Theme.gap;
-                        Row { x: 0; y: 0; width: root.inner; pad: 14px; t: body.t; index: i + 1; label: a.name; checkable: true; checked: AppState.app-sel == i; clicked => { AppState.app-select(i); }
-                            Check { round: true; on: AppState.app-sel == i; }
-                            Rectangle { width: 40px; height: 40px; border-radius: 12px; background: @linear-gradient(140deg, Theme.hues[a.hue].b 0%, Theme.hues[a.hue].c 100%);
-                                Text { text: a.initial; font-size: 17px; font-weight: 600; color: white; width: 100%; height: 100%; horizontal-alignment: center; vertical-alignment: center; } }
-                            Label { title: a.name; sub: a.desc; }
-                            if root.inner > 640px : Cell { text: a.kind; width: 72px; }
-                            SizeBar { text: a.size; frac: a.frac * Fx.step(body.t, i + 2); tint: Theme.dark ? Theme.hues[a.hue].glow : Theme.hues[a.hue].ink; }
-                        }
-                    }
-                }
-            }
-            if AppState.app-sel >= 0 : Footer { inset: root.inset; danger: true; icon: Ic.delete; enabled: !AppState.apps-busy; title: AppState.app-name; button: @tr("Uninstall…");
-                info: AppState.app-left-count == 0 ? @tr("No leftover files found.") : @tr("{n} leftover folder, {}" | "{n} leftover folders, {}" % AppState.app-left-count, AppState.app-left-size);
-                clicked => { AppState.ask(2, "", AppState.app-name); }
-                if AppState.app-left-count > 0 : HorizontalLayout { spacing: 10px; cross-axis-alignment: center;
-                    Text { text: @tr("Remove leftovers too"); font-size: 13px; color: Theme.text-2; }
-                    Switch { label: @tr("Remove leftovers too"); on: AppState.app-left; toggled => { AppState.app-left = !AppState.app-left; } }
-                }
-            }
-            if AppState.app-sel < 0 : Rectangle { height: 8px; vertical-stretch: 0; }
         }
+        if AppState.apps.length > 0 : Line { width: root.lw; }
+        if AppState.apps.length > 0 : ListView { vertical-stretch: 1;
+            for a[i] in AppState.apps : Row { width: root.lw; label: a.name; checkable: true; checked: AppState.app-sel == i; clicked => { AppState.app-select(i); }
+                Check { round: true; on: AppState.app-sel == i; }
+                Label { title: a.name; sub: a.desc; }
+                if root.lw > 480px : Text { text: a.kind; width: 64px; font-size: 13px; color: Theme.text-3; }
+                Figure { text: a.size; width: 72px; }
+            }
+        }
+        if AppState.apps.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
+            title: AppState.app-query != "" ? @tr("No app matches") : AppState.apps-busy ? @tr("Loading apps") : @tr("No apps were found");
+            text: AppState.app-query != "" ? @tr("Try a shorter name.") : AppState.apps-busy ? @tr("Reading the list from your package manager.") : @tr("Your package manager lists no apps with a window."); }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.apps; title: @tr("Uninstaller"); sub: @tr("Remove apps together with the files they leave behind"); big: AppState.apps.length == 0 && AppState.app-query == ""; busy: AppState.apps-busy;
-        big-title: AppState.apps-busy ? @tr("Loading apps…") : @tr("Uninstaller"); text: AppState.apps-busy ? @tr("Reading the list from your package manager.") : @tr("No apps were found."); }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.app-sel >= 0 ? AppState.app-name : @tr("No app picked"); lines: AppState.lines; count: AppState.app-sel >= 0 ? AppState.line-count : 0; empty: @tr("Pick an app to see what goes with it.");
+        option: AppState.app-sel >= 0 && AppState.app-left-count > 0 ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
+        busy: AppState.apps-busy; busy-text: @tr("Loading apps…"); danger: true; total: AppState.app-sel >= 0 ? AppState.app-sum : "–";
+        note: AppState.app-sel < 0 ? "" : AppState.app-left-count == 0 ? @tr("No leftover files found.") : @tr("Leftovers move to Quarantine.");
+        button: @tr("Uninstall…"); enabled: AppState.app-sel >= 0; act => { AppState.ask(2, "", AppState.app-name); } }
 }
 
 // ---------- Startup ----------
 export component StartupPage inherits Page {
-    if AppState.startup.length > 0 : body := Body { page-t: root.t; x: 0; y: root.top + 12px; width: root.width; height: root.height - root.top - 12px; clip: true;
-        ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-            for s[i] in AppState.startup : Rectangle { height: Theme.row-h + Theme.gap;
-                Row { x: 0; y: 0; width: root.inner; t: body.t; index: i; clickable: false;
-                    Chip { icon: Ic.power-settings-new; hue: s.enabled ? 5 : 8; }
-                    Label { title: s.name; sub: s.desc; }
-                    if root.inner > 640px : Cell { text: s.kind; width: 130px; }
-                    Switch { label: s.name; on: s.enabled; toggled => { AppState.startup-toggle(i); } }
-                }
+    title: @tr("Startup"); sub: @tr("Programs that open when you sign in");
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.startup.length > 0 : Line { width: root.lw; }
+        if AppState.startup.length > 0 : ListView { vertical-stretch: 1;
+            for s[i] in AppState.startup : Row { width: root.lw; clickable: false;
+                Label { title: s.name; sub: s.desc; }
+                if root.lw > 480px : Text { text: s.kind; width: 120px; font-size: 13px; color: Theme.text-3; overflow: elide; }
+                Switch { label: s.name; on: s.enabled; toggled => { AppState.startup-toggle(i); } }
             }
         }
+        if AppState.startup.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: @tr("Nothing starts by itself"); text: @tr("There are no autostart programs or user services."); }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.startup; title: @tr("Startup"); sub: @tr("Programs that open when you sign in"); big: AppState.startup.length == 0; ok: true; big-title: @tr("Nothing starts by itself"); text: @tr("There are no autostart programs or user services."); }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("At sign-in"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing starts by itself"); total-label: @tr("Programs"); total: AppState.line-count; note: @tr("Changes apply the next time you sign in."); }
 }
 
 // ---------- Monitor ----------
-component ChartCard inherits Card {
-    in property <string> title; in property <string> value; in property <string> line; in property <string> area; in property <float> end; in property <int> hue; in property <float> t; in property <int> index; in property <length> body-h: 124px;
-    glow: hue; opacity: Fx.step(t, index); horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; height: body-h + 70px;
-    HorizontalLayout { x: 20px; y: 16px; width: parent.width - 40px; height: 22px; spacing: 12px; Section { text: root.title; horizontal-stretch: 1; overflow: elide; min-width: 0px; } Text { text: root.value; font-size: 13px; font-weight: 500; color: Theme.text-2; } }
-    Chart { x: 20px; y: 50px; width: parent.width - 40px; height: root.body-h; line: root.line; area: root.area; end: root.end; t: Fx.lin(root.t, root.index); tint: Theme.dark ? Theme.hues[root.hue].glow : Theme.hues[root.hue].ink; }
+component ChartBlock inherits VerticalLayout {
+    in property <string> title; in property <string> value; in property <string> line; in property <string> area;
+    horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; spacing: 10px;
+    HorizontalLayout { spacing: 12px; height: 20px; Section { text: root.title; horizontal-stretch: 1; overflow: elide; min-width: 0px; vertical-alignment: center; } Figure { text: root.value; strong: false; } }
+    Chart { height: 104px; line: root.line; area: root.area; }
 }
 
 export component MonitorPage inherits Page {
-    ScrollView { x: 0; y: root.top; width: root.width; height: root.height - root.top; mouse-drag-pan-enabled: false; content-width: self.visible-width;
-        VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 12px; padding-bottom: 16px; spacing: 12px; alignment: start;
-            HorizontalLayout { spacing: 12px;
-                StatCard { t: root.t; index: 1; hue: 3; icon: Ic.speed; label: @tr("CPU"); value: AppState.cpu-text; note: @tr("Load {}, {} cores", AppState.load, AppState.cores); gauge: AppState.cpu-frac; }
-                StatCard { t: root.t; index: 2; hue: 9; icon: Ic.memory; label: @tr("Memory"); value: AppState.mem-text; note: AppState.mem-sub; gauge: AppState.mem-frac; alert: AppState.mem-frac > 0.92; }
-                StatCard { t: root.t; index: 3; hue: 1; icon: Ic.hard-drive; label: @tr("Disk"); value: AppState.disk-pct; note: AppState.disk-text; gauge: AppState.disk-frac; alert: AppState.disk-frac > 0.9; }
-            }
-            HorizontalLayout { spacing: 12px;
-                ChartCard { t: root.t; index: 4; hue: 3; title: @tr("CPU, last 60 seconds"); value: AppState.cpu-text; line: AppState.cpu-line; area: AppState.cpu-area; end: AppState.cpu-end; }
-                ChartCard { t: root.t; index: 5; hue: 6; title: @tr("Network"); value: @tr("↓ {}  ↑ {}", AppState.net-down, AppState.net-up); line: AppState.net-line; area: AppState.net-area; end: AppState.net-end; }
-            }
-            HorizontalLayout { spacing: 12px;
-                StatCard { t: root.t; index: 6; hue: 4; icon: Ic.schedule; label: @tr("Uptime"); value: AppState.up-text; }
-                StatCard { t: root.t; index: 7; hue: 7; icon: Ic.thermostat; label: @tr("Temperature"); value: AppState.temp-text == "" ? @tr("No sensor") : AppState.temp-text; }
-                StatCard { t: root.t; index: 8; hue: 5; icon: AppState.batt-charging ? Ic.battery-charging-full : Ic.battery-full; label: AppState.batt-charging ? @tr("Battery, charging") : @tr("Battery"); value: AppState.batt-text == "" ? @tr("None") : AppState.batt-text; }
-            }
-            Card { opacity: Fx.step(root.t, 9);
-                VerticalLayout { padding-left: 20px; padding-right: 14px; padding-top: 16px; padding-bottom: 10px;
-                    HorizontalLayout { spacing: 16px; padding-bottom: 6px; cross-axis-alignment: center;
-                        Section { text: @tr("Top processes"); horizontal-stretch: 1; }
-                        Cell { text: @tr("CPU"); width: 130px; }
-                        Cell { text: @tr("Memory"); width: 84px; }
-                        Rectangle { width: 34px; height: 1px; }
-                    }
-                    for p[i] in AppState.procs : HorizontalLayout { height: 44px; spacing: 16px; cross-axis-alignment: center;
-                        Text { text: p.name; font-size: 14px; font-weight: 500; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
-                        Meter { width: 70px; value: p.frac; tint: Theme.dark ? Theme.hues[3].glow : Theme.hues[3].ink; }
-                        Cell { text: p.cpu; width: 44px; }
-                        Cell { text: p.mem; width: 84px; }
+    title: @tr("Monitor"); sub: @tr("Updated every second");
+    ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
+        VerticalLayout { width: root.lw; padding-left: 4px; padding-right: 4px; padding-bottom: 20px; alignment: start; spacing: 28px;
+            ChartBlock { title: @tr("CPU, last 60 seconds"); value: AppState.cpu-text; line: AppState.cpu-line; area: AppState.cpu-area; }
+            ChartBlock { title: @tr("Network"); value: @tr("↓ {}  ↑ {}", AppState.net-down, AppState.net-up); line: AppState.net-line; area: AppState.net-area; }
+            VerticalLayout {
+                HorizontalLayout { height: 32px; spacing: 16px; cross-axis-alignment: center;
+                    Section { text: @tr("Top processes"); horizontal-stretch: 1; }
+                    Text { text: @tr("CPU"); width: 52px; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; }
+                    Text { text: @tr("Memory"); width: 80px; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; }
+                    Rectangle { width: 32px; }
+                }
+                for p in AppState.procs : Rectangle { height: 40px;
+                    Line { x: 0; y: 0; width: 100%; }
+                    HorizontalLayout { spacing: 16px; cross-axis-alignment: center;
+                        Text { text: p.name; font-size: 14px; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+                        Figure { text: p.cpu; width: 52px; }
+                        Figure { text: p.mem; width: 80px; }
                         IconBtn { icon: Ic.close; label: @tr("End {}", p.name); clicked => { AppState.ask(3, p.pid, p.name); } }
                     }
                 }
             }
         }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.monitor; title: @tr("Monitor"); sub: @tr("Updated every second");
-        Btn { text: @tr("Free page cache"); icon: Ic.bolt; kind: BtnKind.glass; clicked => { AppState.boost-memory(); } } }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Right now");
+        lines: [{ name: @tr("Load"), value: AppState.load }, { name: @tr("Cores"), value: AppState.cores }, { name: @tr("Memory"), value: AppState.mem-sub }, { name: @tr("Disk"), value: AppState.disk-text }, { name: @tr("Uptime"), value: AppState.up-text },
+            { name: @tr("Temperature"), value: AppState.temp-text == "" ? @tr("No sensor") : AppState.temp-text }, { name: AppState.batt-charging ? @tr("Battery, charging") : @tr("Battery"), value: AppState.batt-text == "" ? @tr("None") : AppState.batt-text }];
+        meta: [{ name: @tr("CPU"), value: AppState.cpu-text }]; total-label: @tr("Memory"); total: AppState.mem-text; note: @tr("Frees memory that Linux uses to speed up file access. It fills again by itself.");
+        button: @tr("Free page cache"); act => { AppState.boost-memory(); } }
 }
 
 // ---------- Quarantine ----------
 export component QuarantinePage inherits Page {
-    if AppState.qrows.length > 0 : body := Body { page-t: root.t; x: 0; y: root.top + 12px; width: root.width; height: root.height - root.top - 12px; clip: true;
-        ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-            for q[i] in AppState.qrows : Rectangle { height: Theme.row-h + Theme.gap;
-                Row { x: 0; y: 0; width: root.inner; t: body.t; index: i; clickable: false;
-                    Chip { icon: Ic.inventory-2; hue: 7; }
-                    Label { title: q.label; sub: @tr("{n} item, {}" | "{n} items, {}" % q.count, q.when); }
-                    SizeBar { text: q.size; }
-                    Btn { text: @tr("Restore"); icon: Ic.history; kind: BtnKind.secondary; clicked => { AppState.q-restore(q.id); } }
-                    IconBtn { icon: Ic.delete; label: @tr("Delete {}", q.label); clicked => { AppState.ask(1, q.id, q.label); } }
-                }
+    title: @tr("Quarantine"); sub: @tr("Removed items wait here, so you can put them back");
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.qrows.length > 0 : Line { width: root.lw; }
+        if AppState.qrows.length > 0 : ListView { vertical-stretch: 1;
+            for q in AppState.qrows : Row { width: root.lw; clickable: false;
+                Label { title: q.label; sub: @tr("{n} item, {}" | "{n} items, {}" % q.count, q.when); }
+                Figure { text: q.size; width: 72px; }
+                Btn { height: 32px; pad: 12px; text: @tr("Restore"); clicked => { AppState.q-restore(q.id); } }
+                IconBtn { icon: Ic.delete; label: @tr("Delete {}", q.label); clicked => { AppState.ask(1, q.id, q.label); } }
             }
         }
+        if AppState.qrows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: @tr("Quarantine is empty"); text: @tr("When you remove something that might matter, it lands here first."); }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.quarantine; title: @tr("Quarantine"); big: AppState.qrows.length == 0;
-        sub: @tr("{} held. Deleted for good after {n} day." | "{} held. Deleted for good after {n} days." % AppState.q-days, AppState.q-total);
-        big-title: @tr("Quarantine is empty"); text: @tr("When you remove something that might matter, it lands here first, so you can put it back.");
-        Btn { text: @tr("Empty…"); icon: Ic.delete; kind: BtnKind.glass; clicked => { AppState.ask(0, "", AppState.q-total); } } }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Held for you"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing is held"); total: AppState.q-total; note: @tr("Deleted for good after"); note-value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days);
+        button: AppState.qrows.length > 0 ? @tr("Empty…") : ""; danger: true; act => { AppState.ask(0, "", AppState.q-total); } }
 }
 
 // ---------- Settings ----------
 component SetRow inherits Rectangle {
-    in property <string> label; in property <string> sub; in property <bool> last: false; in property <int> icon; in property <int> hue;
-    height: 64px;
-    HorizontalLayout { padding-left: 16px; padding-right: 16px; spacing: 14px; cross-axis-alignment: center;
-        Chip { icon: root.icon; hue: root.hue; size: 38px; }
-        Label { title: root.label; sub: root.sub; }
+    in property <string> label; in property <string> sub;
+    height: 60px;
+    HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 20px; cross-axis-alignment: center;
+        VerticalLayout { spacing: 1px; horizontal-stretch: 1; alignment: center; min-width: 0px;
+            Text { text: root.label; font-size: 14px; font-weight: 500; color: Theme.text; overflow: elide; }
+            if root.sub != "" : Text { text: root.sub; font-size: 13px; color: Theme.text-3; overflow: elide; } }
         @children
     }
-    if !root.last : Line { x: 68px; y: parent.height - 1px; width: parent.width - 84px; }
+    Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 component SetGroup inherits VerticalLayout {
-    in property <string> title; in property <float> t; in property <int> index; in property <int> glow: -1;
-    spacing: 8px; padding-top: 0px;
-    Rectangle { height: 20px; opacity: Fx.step(root.t, root.index); Section { x: 4px; text: root.title; } }
-    Card { glow: root.glow; opacity: Fx.step(root.t, root.index + 1); VerticalLayout { @children } }
+    in property <string> title;
+    HorizontalLayout { padding-left: 4px; Section { text: root.title; height: 32px; vertical-alignment: center; } }
+    Line { }
+    @children
 }
 
 export component SettingsPage inherits Page {
-    ScrollView { x: 0; y: root.top; width: root.width; height: root.height - root.top; mouse-drag-pan-enabled: false; content-width: self.visible-width;
-        VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 18px + (1 - Fx.step(root.t, 1)) * 30px; padding-bottom: 16px; spacing: 22px; alignment: start;
-            SetGroup { title: @tr("Appearance"); t: root.t; index: 1;
-                SetRow { icon: Ic.contrast; hue: 4; label: @tr("Theme");
-                    Segmented { options: [@tr("Dark"), @tr("Light")]; index: Theme.dark ? 0 : 1; picked(i) => { AppState.set-dark(i == 0); } }
-                }
-                SetRow { icon: Ic.palette; hue: 2; label: @tr("Accent colour"); sub: Theme.accents[Theme.accent-id].name;
+    title: @tr("Settings"); sub: @tr("Changes are saved right away"); has-receipt: false;
+    ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
+        VerticalLayout { width: root.lw; padding-bottom: 32px; spacing: 32px; alignment: start;
+            SetGroup { title: @tr("Appearance");
+                SetRow { label: @tr("Theme"); Segmented { options: [@tr("Dark"), @tr("Light")]; index: Theme.dark ? 0 : 1; picked(i) => { AppState.set-dark(i == 0); } } }
+                SetRow { label: @tr("Accent colour"); sub: Theme.accents[Theme.accent-id].name;
                     HorizontalLayout { spacing: 10px;
-                        for a[i] in Theme.accents : Press { width: 32px; height: 32px; border-radius: 16px; ring-radius: 16px; ring-gap: 2px; label: a.name; accessible-checkable: true; accessible-checked: i == Theme.accent-id;
-                            property <float> k: i == Theme.accent-id ? 1 : self.hovered ? 0.92 : 0.78; animate k { duration: Theme.t-panel; easing: cubic-bezier(0.34, 1.7, 0.64, 1); }
+                        for a[i] in Theme.accents : Press { width: 26px; height: 26px; border-radius: 13px; ring-radius: 13px; ring-gap: 2px; label: a.name; accessible-checkable: true; accessible-checked: i == Theme.accent-id; background: Theme.dark ? a.dark : a.light;
                             clicked => { AppState.set-accent(i); }
-                            Rectangle { width: 32px * parent.k; height: self.width; x: (32px - self.width) / 2; y: self.x; border-radius: self.width / 2; background: Theme.dark ? a.dark : a.light; }
-                            if i == Theme.accent-id : Icon { kind: Ic.check; size: 17px; x: 7.5px; y: 7.5px; tint: Theme.dark ? a.on-dark : #ffffff; }
-                        }
-                    }
-                }
-                SetRow { icon: Ic.auto-awesome; hue: 9; label: @tr("Animations"); sub: @tr("Turn off for instant changes without movement"); Switch { label: @tr("Animations"); on: Theme.motion; toggled => { AppState.set-motion(!Theme.motion); } } }
-                SetRow { icon: Ic.music-note; hue: 6; label: @tr("Sounds"); sub: @tr("Soft tones for clicks and finished scans"); last: true; Switch { label: @tr("Sounds"); on: AppState.sound-on; toggled => { AppState.set-sound(!AppState.sound-on); } } }
+                            if i == Theme.accent-id : Icon { kind: Ic.check; x: 5px; y: 5px; tint: Theme.dark ? a.on-dark : #ffffff; } } } }
+                SetRow { label: @tr("Animations"); sub: @tr("Short transitions and the paper feed"); Switch { label: @tr("Animations"); on: Theme.motion; toggled => { AppState.set-motion(!Theme.motion); } } }
+                SetRow { label: @tr("Sounds"); sub: @tr("Soft tones for clicks and finished scans"); Switch { label: @tr("Sounds"); on: AppState.sound-on; toggled => { AppState.set-sound(!AppState.sound-on); } } }
             }
-            SetGroup { title: @tr("Cleaning"); t: root.t; index: 3; glow: -2;
-                SetRow { icon: Ic.visibility; hue: 3; label: @tr("Dry run"); sub: @tr("Show what would happen without deleting anything"); Switch { label: @tr("Dry run"); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } } }
-                SetRow { icon: Ic.history; hue: 7; label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
-                SetRow { icon: Ic.shield; hue: 1; label: @tr("Select automatically up to"); sub: @tr("Items at or below this risk are preselected"); last: true; Stepper { label: @tr("Select automatically up to"); value: @tr("{}% risk", AppState.risk-pct); minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } } }
+            SetGroup { title: @tr("Cleaning");
+                SetRow { label: @tr("Dry run"); sub: @tr("Show what would happen without deleting anything"); Switch { label: @tr("Dry run"); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } } }
+                SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
+                SetRow { label: @tr("Select automatically up to"); sub: @tr("Items at or below this risk are preselected"); Stepper { label: @tr("Select automatically up to"); value: @tr("{}% risk", AppState.risk-pct); minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } } }
             }
-            SetGroup { title: @tr("Finding files"); t: root.t; index: 5; glow: -2;
-                SetRow { icon: Ic.code; hue: 3; label: @tr("Old build folders"); sub: @tr("Suggest node_modules and target after this long"); Stepper { label: @tr("Old build folders"); value: @tr("{n} day" | "{n} days" % AppState.artifact-days); minus => { AppState.bump(2, -1); } plus => { AppState.bump(2, 1); } } }
-                SetRow { icon: Ic.content-copy; hue: 4; label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
-                SetRow { icon: Ic.inventory-2; hue: 5; label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); last: true; Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
+            SetGroup { title: @tr("Finding files");
+                SetRow { label: @tr("Old build folders"); sub: @tr("Suggest node_modules and target after this long"); Stepper { label: @tr("Old build folders"); value: @tr("{n} day" | "{n} days" % AppState.artifact-days); minus => { AppState.bump(2, -1); } plus => { AppState.bump(2, 1); } } }
+                SetRow { label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
+                SetRow { label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
             }
-            SetGroup { title: @tr("Schedule"); t: root.t; index: 7; glow: -2;
-                SetRow { icon: Ic.schedule; hue: 6; label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you");
-                    Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } }
-                }
-                SetRow { icon: Ic.bolt; hue: 5; label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); last: true; Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }
+            SetGroup { title: @tr("Schedule");
+                SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you"); Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } } }
+                SetRow { label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }
             }
-            SetGroup { title: @tr("About"); t: root.t; index: 9; glow: -2;
-                SetRow { icon: Ic.lock; hue: 8; label: @tr("Admin helper"); sub: AppState.helper-path != "" ? AppState.helper-path : @tr("Not installed, so system folders are skipped");
-                    Text { text: AppState.helper-path != "" ? @tr("Ready") : @tr("Missing"); font-size: 13px; font-weight: 500; color: AppState.helper-path != "" ? Theme.good : Theme.warn; }
-                }
-                SetRow { icon: Ic.info; hue: 0; label: @tr("Docnux"); sub: AppState.distro; last: true; Text { text: AppState.version; font-size: 13px; color: Theme.text-2; } }
+            SetGroup { title: @tr("About");
+                SetRow { label: @tr("Admin helper"); sub: AppState.helper-path != "" ? AppState.helper-path : @tr("Not installed, so system folders are skipped"); Text { text: AppState.helper-path != "" ? @tr("Ready") : @tr("Missing"); font-size: 13px; font-weight: 500; color: AppState.helper-path != "" ? Theme.good : Theme.warn; } }
+                SetRow { label: @tr("Docnux"); sub: AppState.distro; Figure { text: AppState.version; strong: false; } }
             }
         }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.settings; title: @tr("Settings"); sub: @tr("Changes are saved right away"); }
 }
 
 // ---------- Linux Doctor ----------
 component CheckItem inherits Rectangle {
-    in property <CheckRow> c; in property <float> t; in property <int> index;
+    in property <CheckRow> c;
     callback fix();
     property <color> tone: c.status == 0 ? Theme.good : c.status == 1 ? Theme.warn : Theme.bad;
-    min-height: 68px; opacity: Fx.step(t, index);
-    Rectangle { width: 100%; height: 100%; border-radius: Theme.r-card; background: Theme.card; border-width: 1px; border-color: c.status == 0 ? Theme.line : root.tone.mix(Theme.card, 0.45); }
-    HorizontalLayout { spacing: 14px; padding: 13px; padding-left: 16px; padding-right: 16px; cross-axis-alignment: center;
-        Rectangle { width: 40px; height: 40px; border-radius: 13px; background: root.tone.mix(Theme.card, 0.15);
-            Icon { kind: c.status == 0 ? Ic.check-circle : c.status == 1 ? Ic.warning : Ic.error; tint: root.tone; size: 20px * max(0.1, Fx.pop(root.t, root.index + 1)); x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; } }
-        VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px;
-            Text { text: c.title; font-size: 14px; font-weight: 500; color: Theme.text; overflow: elide; }
-            Text { text: c.detail; font-size: 13px; color: Theme.text-3; wrap: word-wrap; }
+    min-height: 60px;
+    HorizontalLayout { spacing: 14px; padding: 10px; padding-left: 4px; padding-right: 4px; cross-axis-alignment: center;
+        Icon { kind: c.status == 0 ? Ic.check-circle : c.status == 1 ? Ic.warning : Ic.error; tint: root.tone; size: 18px; }
+        VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 2px; alignment: center;
+            Text { text: c.title; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+            Text { text: c.detail; font-size: 13px; line-height-factor: 1.15; color: Theme.text-3; wrap: word-wrap; }
         }
-        if c.has-metric : Meter { width: 120px; value: c.metric * Fx.step(root.t, root.index + 2); tint: c.status == 0 ? Theme.accent : root.tone; }
-        if c.fix-label != "" : Btn { text: c.fix-label; kind: BtnKind.secondary; clicked => { root.fix(); } }
+        if c.has-metric : Meter { width: 72px; value: c.metric; tint: c.status == 0 ? Theme.accent : root.tone; }
+        if c.fix-label != "" : Btn { height: 32px; pad: 12px; text: c.fix-label; clicked => { root.fix(); } }
     }
+    Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 
 export component DoctorPage inherits Page {
-    if AppState.doctor-done : body := Body { page-t: root.t; x: 0; y: root.top; width: root.width; height: root.height - root.top;
-        ScrollView { width: 100%; height: 100%; mouse-drag-pan-enabled: false; content-width: self.visible-width;
-            VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 12px + (1 - Fx.step(body.t, 0)) * 30px; padding-bottom: 16px; spacing: 8px; alignment: start;
-                HorizontalLayout { spacing: 12px; padding-bottom: 4px;
-                    StatCard { t: body.t; index: 0; hue: 6; icon: Ic.monitor-heart; label: @tr("Score"); value: @tr("{} of 100", AppState.doctor-score); gauge: AppState.doctor-score / 100; }
-                    StatCard { t: body.t; index: 1; hue: 7; icon: Ic.error; label: @tr("Problems"); value: AppState.doctor-bad; }
-                    StatCard { t: body.t; index: 2; hue: 5; icon: Ic.warning; label: @tr("Suggestions"); value: AppState.doctor-warn; }
-                    if root.inner > 640px : StatCard { t: body.t; index: 3; hue: 1; icon: Ic.check-circle; label: @tr("Passed"); value: AppState.doctor-ok; }
-                }
-                for c[i] in AppState.checks : CheckItem { c: c; t: body.t; index: i + 3; fix => { AppState.doctor-fix(i); } }
-            }
+    title: @tr("Linux Doctor"); sub: !AppState.doctor-done ? @tr("A check-up for your system") : AppState.doctor-bad > 0 ? @tr("{n} problem needs attention" | "{n} problems need attention" % AppState.doctor-bad) : AppState.doctor-warn > 0 ? @tr("Healthy, with {n} suggestion" | "Healthy, with {n} suggestions" % AppState.doctor-warn) : @tr("Your system is healthy");
+    if AppState.doctor-done : ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
+        VerticalLayout { width: root.lw; padding-bottom: 20px; alignment: start;
+            Line { }
+            for c[i] in AppState.checks : CheckItem { c: c; fix => { AppState.doctor-fix(i); } }
         }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.doctor; title: @tr("Linux Doctor"); big: !AppState.doctor-done; busy: AppState.doctor-busy; action-icon: Ic.stethoscope;
-        sub: AppState.doctor-busy ? @tr("Checking your system…") : AppState.doctor-bad > 0 ? @tr("{n} problem needs attention" | "{n} problems need attention" % AppState.doctor-bad) : AppState.doctor-warn > 0 ? @tr("Healthy, with {n} suggestion" | "Healthy, with {n} suggestions" % AppState.doctor-warn) : @tr("Your system is healthy");
-        big-title: AppState.doctor-busy ? @tr("Checking your system…") : @tr("Linux Doctor");
-        text: @tr("Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs.");
-        action: AppState.doctor-busy ? "" : @tr("Start check"); act => { AppState.doctor-run(); }
-        Btn { text: @tr("Check again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: !AppState.doctor-busy; clicked => { AppState.doctor-run(); } }
-    }
+    if !AppState.doctor-done : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t; title: AppState.doctor-busy ? @tr("Checking your system") : @tr("Not checked yet"); text: @tr("Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."); }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Check-up"); empty: @tr("The result is listed here.");
+        lines: AppState.doctor-done ? [{ name: @tr("Passed"), value: AppState.doctor-ok }, { name: @tr("Suggestions"), value: AppState.doctor-warn }, { name: @tr("Problems"), value: AppState.doctor-bad }] : []; count: AppState.doctor-done ? 3 : 0;
+        total-label: @tr("Score"); total: AppState.doctor-done ? AppState.doctor-score + "/100" : "–"; busy: AppState.doctor-busy; busy-text: @tr("Checking…");
+        button: AppState.doctor-done ? @tr("Check again") : @tr("Start check"); icon: AppState.doctor-done ? -1 : Ic.stethoscope; act => { AppState.doctor-run(); } }
 }
 
 // ---------- History ----------
 export component HistoryPage inherits Page {
-    ScrollView { x: 0; y: root.top; width: root.width; height: root.height - root.top; mouse-drag-pan-enabled: false; content-width: self.visible-width;
-        VerticalLayout { padding-left: root.inset; padding-right: root.inset; padding-top: 12px; padding-bottom: 16px; spacing: 12px; alignment: start;
-            Rectangle { height: 234px;
-                ChartCard { width: 100%; height: 100%; body-h: 164px; t: root.t; index: 1; hue: 4; title: @tr("Disk use"); line: AppState.hist-line; area: AppState.hist-area; end: AppState.hist-end;
-                    value: AppState.hist-trend == 0 ? @tr("The trend appears after a few hours of use") : AppState.hist-trend == 1 ? @tr("Growing {} a day, full in about {n} day" | "Growing {} a day, full in about {n} days" % AppState.hist-full-days, AppState.hist-rate)
-                        : AppState.hist-trend == 2 ? @tr("Growing {} a day", AppState.hist-rate) : AppState.hist-trend == 3 ? @tr("Shrinking {} a day", AppState.hist-rate) : @tr("Stable"); }
-                for m[i] in [AppState.hist-max, AppState.hist-min] : Rectangle { x: 26px; y: i == 0 ? 58px : 182px; width: ml.preferred-width + 16px; height: 22px; border-radius: 11px; background: Theme.raised; opacity: Fx.step(root.t, 6); ml := Text { x: 8px; height: 100%; text: m; font-size: 12px; font-weight: 500; color: Theme.text-2; vertical-alignment: center; } }
-            }
-            HorizontalLayout { spacing: 12px;
-                StatCard { t: root.t; index: 3; hue: 1; icon: Ic.auto-awesome; label: @tr("Freed so far"); value: AppState.total-freed; }
-                StatCard { t: root.t; index: 4; hue: 9; icon: Ic.cleaning-services; label: @tr("Cleanups"); value: AppState.cleans; }
-            }
-            Card { opacity: Fx.step(root.t, 6);
-                VerticalLayout { padding: 16px; padding-left: 20px; padding-right: 20px; padding-bottom: 8px;
-                    Section { text: @tr("Past cleanups"); height: 28px; vertical-alignment: top; }
-                    if AppState.hist-rows.length == 0 : Text { text: @tr("Your cleanups will be listed here."); font-size: 14px; color: Theme.text-2; height: 48px; vertical-alignment: center; }
-                    for h[i] in AppState.hist-rows : Rectangle { height: 46px; if i > 0 : Line { x: 0; y: 0; width: 100%; }
-                        HorizontalLayout { spacing: 14px; cross-axis-alignment: center;
-                            Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Theme.accent; }
-                            Text { text: h.label; font-size: 14px; font-weight: 500; color: Theme.text; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
-                            Cell { text: h.when; width: 96px; }
-                            Cell { text: h.freed; strong: true; width: 84px; }
-                        }
-                    }
-                }
-            }
-        }
+    title: @tr("History"); sub: @tr("Disk use and past cleanups");
+    VerticalLayout { x: root.pad + 4px; y: root.top; width: root.lw - 8px; height: root.body-h; opacity: root.t; spacing: 16px; alignment: start;
+        Segmented { options: [@tr("7 days"), @tr("30 days"), @tr("90 days")]; index: AppState.hist-days == 7 ? 0 : AppState.hist-days == 30 ? 1 : 2; picked(i) => { AppState.hist-range(i == 0 ? 7 : i == 1 ? 30 : 90); } }
+        HorizontalLayout { height: 24px; Section { text: @tr("Disk use"); horizontal-stretch: 1; } Figure { text: AppState.hist-max; strong: false; } }
+        Chart { height: clamp(root.body-h - 200px, 140px, 360px); line: AppState.hist-line; area: AppState.hist-area; }
+        HorizontalLayout { height: 24px; spacing: 16px;
+            Text { horizontal-stretch: 1; min-width: 0px; font-size: 14px; color: Theme.text-2; overflow: elide; text: AppState.hist-trend == 0 ? @tr("The trend appears after a few hours of use") : AppState.hist-trend == 1 ? @tr("Growing {} a day, full in about {n} day" | "Growing {} a day, full in about {n} days" % AppState.hist-full-days, AppState.hist-rate)
+                : AppState.hist-trend == 2 ? @tr("Growing {} a day", AppState.hist-rate) : AppState.hist-trend == 3 ? @tr("Shrinking {} a day", AppState.hist-rate) : @tr("Stable"); }
+            Figure { text: AppState.hist-min; strong: false; } }
     }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.history; title: @tr("History"); sub: @tr("Disk use and past cleanups");
-        Segmented { on-hue: true; option-w: 74px; options: [@tr("7 days"), @tr("30 days"), @tr("90 days")]; index: AppState.hist-days == 7 ? 0 : AppState.hist-days == 30 ? 1 : 2; picked(i) => { AppState.hist-range(i == 0 ? 7 : i == 1 ? 30 : 90); } }
-    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Past cleanups"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Your cleanups will be listed here."); total-label: @tr("Freed"); total: AppState.total-freed; note: @tr("Cleanups"); note-value: AppState.cleans; }
 }
 
 // ---------- Malware + Updates ----------
-component InfoList inherits Body {
-    in property <[InfoRow]> rows; in property <int> icon; in property <int> hue; in property <length> inset; in property <length> inner;
-    clip: true;
-    ListView { x: root.inset; width: parent.width - self.x; height: 100%;
-        for r[i] in root.rows : Rectangle { height: Theme.row-h + Theme.gap;
-            Row { x: 0; y: 0; width: root.inner; t: root.t; index: i; clickable: false;
-                Chip { icon: root.icon; hue: root.hue; }
-                Label { title: r.title; sub: r.sub; }
-                Cell { text: r.tag; width: 180px; }
-            }
-        }
+component InfoList inherits VerticalLayout {
+    in property <[InfoRow]> rows; in property <length> lw; in property <length> tag-w: 84px;
+    Line { width: root.lw; }
+    ListView { vertical-stretch: 1;
+        for r in root.rows : Row { width: root.lw; clickable: false; Label { title: r.title; sub: r.sub; } Text { text: r.tag; width: root.tag-w; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; overflow: elide; } }
     }
 }
 
 export component MalwarePage inherits Page {
-    if AppState.mal-rows.length > 0 : InfoList { page-t: root.t; x: 0; y: root.top + 12px; width: root.width; height: root.height - root.top - 12px; inset: root.inset; inner: root.inner; rows: AppState.mal-rows; icon: Ic.bug-report; hue: 7; }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.malware; title: @tr("Malware"); big: AppState.mal-rows.length == 0; busy: AppState.mal-busy; ok: AppState.mal-done && AppState.mal-available && AppState.mal-error == "";
-        sub: @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length);
-        big-title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Scanning…") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Malware");
-        text: !AppState.mal-available ? @tr("Install the clamav package, then open Docnux again.") : AppState.mal-busy ? @tr("This can take a while. You can keep using Docnux.") : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? @tr("Your home folder looks clean.") : @tr("Finds viruses and unwanted files, including Windows malware you might pass on. Nothing is deleted.");
-        action: !AppState.mal-available || AppState.mal-busy ? "" : AppState.mal-done ? @tr("Scan again") : @tr("Start scan"); act => { AppState.mal-run(); }
-        Btn { text: @tr("Scan again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: !AppState.mal-busy; clicked => { AppState.mal-run(); } }
-    }
+    title: @tr("Malware"); sub: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : @tr("Viruses and unwanted files in your home folder");
+    if AppState.mal-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; tag-w: min(200px, root.lw * 0.4); rows: AppState.mal-rows; }
+    if AppState.mal-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
+        title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Checking your files") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Nothing scanned yet");
+        text: !AppState.mal-available ? @tr("Install the clamav package, then open Docnux again.") : AppState.mal-busy ? @tr("This can take a while. You can keep using Docnux.") : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? @tr("Your home folder looks clean.") : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Virus scan"); lines: AppState.lines; count: AppState.line-count; empty: AppState.mal-done && AppState.mal-error == "" ? @tr("No threats found") : @tr("The result is listed here.");
+        total-label: @tr("Threats"); total: AppState.mal-done && AppState.mal-error == "" ? AppState.mal-rows.length : "–"; note: @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
+        button: AppState.mal-done ? @tr("Scan again") : @tr("Start scan"); icon: AppState.mal-done ? -1 : Ic.search; enabled: AppState.mal-available; act => { AppState.mal-run(); } }
 }
 
 export component UpdatesPage inherits Page {
-    if AppState.upd-rows.length > 0 : InfoList { page-t: root.t; x: 0; y: root.top + 12px; width: root.width; height: root.height - root.top - 12px; inset: root.inset; inner: root.inner; rows: AppState.upd-rows; icon: Ic.package-2; hue: 1; }
-    Stage { width: 100%; height: 100%; t: root.t; inset: root.inset; page: Pg.updates; title: @tr("Updates"); big: AppState.upd-rows.length == 0; busy: AppState.upd-busy; ok: AppState.upd-done;
-        sub: @tr("{n} update available. Install it with your package manager." | "{n} updates available. Install them with your package manager." % AppState.upd-rows.length);
-        big-title: AppState.upd-busy ? @tr("Checking…") : AppState.upd-done ? @tr("Everything is up to date") : @tr("Updates");
-        text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : @tr("Asks your package manager and Flatpak which updates are waiting.");
-        action: AppState.upd-busy ? "" : AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); act => { AppState.upd-refresh(); }
-        Btn { text: @tr("Check again"); icon: Ic.refresh; kind: BtnKind.glass; enabled: !AppState.upd-busy; clicked => { AppState.upd-refresh(); } }
-    }
+    title: @tr("Updates"); sub: @tr("What your package manager and Flatpak have waiting");
+    if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; }
+    if AppState.upd-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
+        title: AppState.upd-busy ? @tr("Asking your package manager") : AppState.upd-done ? @tr("Everything is up to date") : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : @tr("Docnux only looks. You install updates with your package manager."); }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? @tr("There is nothing to install.") : @tr("The result is listed here.");
+        total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
+        button: AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); act => { AppState.upd-refresh(); } }
 }

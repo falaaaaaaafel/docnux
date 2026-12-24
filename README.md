@@ -3,10 +3,10 @@
 <img src="docs/banner.webp" alt="Docnux. See what is filling your Linux disk, and clean it without breaking anything.">
 
 [![CI](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml/badge.svg)](https://github.com/falaaaaaaafel/docnux/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/falaaaaaaafel/docnux?color=45d6a0)](https://github.com/falaaaaaaafel/docnux/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/falaaaaaaafel/docnux/total?color=45d6a0)](https://github.com/falaaaaaaafel/docnux/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-45d6a0)](LICENSE)
-[![Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-ff9f5a)](https://slint.dev)
+[![Release](https://img.shields.io/github/v/release/falaaaaaaafel/docnux?color=ef8354)](https://github.com/falaaaaaaafel/docnux/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/falaaaaaaafel/docnux/total?color=ef8354)](https://github.com/falaaaaaaafel/docnux/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ef8354)](LICENSE)
+[![Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-ef8354)](https://slint.dev)
 
 **[Install](#install)** · **[Tour](#tour)** · **[Safety](#how-it-stays-safe)** · **[Command line](#command-line)** · **[FAQ](#questions)** · **[Contribute](#contributing)**
 
@@ -16,7 +16,7 @@ Docnux is a desktop cleaner for Linux. One scan shows what is taking up space, r
 
 It is free, open source, and has no account, no ads and no telemetry.
 
-<img src="docs/motion.webp" alt="A scan running in Smart Care, then a folder bubble opening in Space Lens">
+<img src="docs/motion.webp" alt="A scan running in Smart Care. When it ends, the receipt comes out with everything that is safe to clean.">
 
 ## Install
 
@@ -87,7 +87,7 @@ The pictures use a made-up home folder.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screens/smart.webp" alt="Smart Care: 1.48 GB can be freed, split into System, Apps, Developer and Privacy"><br><b>Smart Care</b><br>One scan, one number, one button. Shows disk use, a health score and waiting updates.</td>
+<td width="50%"><img src="docs/screens/smart.webp" alt="Smart Care: every finding in one list, and a receipt with the total"><br><b>Smart Care</b><br>One scan, one list, one button. The receipt adds up what you pick. Below it: disk use, a health score and waiting updates.</td>
 <td width="50%"><img src="docs/screens/junk.webp" alt="System Junk: each category with its rating and size"><br><b>System Junk</b><br>Caches, logs, crash dumps, trash, old packages and forgotten build folders. <b>Pick by size</b> selects just enough to free what you need.</td>
 </tr>
 <tr>
@@ -104,7 +104,7 @@ The pictures use a made-up home folder.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to burst it open.</td>
+<td width="50%"><img src="docs/screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside.</td>
 <td width="50%"><img src="docs/screens/large.webp" alt="Large and Old Files, largest first, two selected"><br><b>Large & Old Files</b><br>Everything over 100 MB in your home folder, largest first, with its age.</td>
 </tr>
 <tr>
@@ -132,7 +132,7 @@ The pictures use a made-up home folder.
 
 ### Make it yours
 
-<img src="docs/accents.webp" alt="System Junk in Mint, Blue, Violet, Rose, Orange and Graphite">
+<img src="docs/accents.webp" alt="System Junk in Orange, Blue, Violet, Rose, Mint and Graphite">
 
 <table>
 <tr>
@@ -140,14 +140,14 @@ The pictures use a made-up home folder.
 <td width="50%"><img src="docs/screens/indonesian.webp" alt="Smart Care in Indonesian"><br><b>English and Indonesian</b><br>Follows your system language. Names of cleanup categories are in English for now.</td>
 </tr>
 <tr>
-<td><img src="docs/settings-light.webp" alt="Settings in the light theme"><br><b>Quiet when you want it</b><br>Animations and sounds can be turned off. Movement stops by itself when the window is in the background.</td>
+<td><img src="docs/settings-light.webp" alt="Settings in the light theme"><br><b>It holds still</b><br>Only a running scan or cleanup is animated. An idle window uses no processor time. The last bits of motion, and the sounds, can be turned off.</td>
 <td><img src="docs/screens/settings.webp" alt="Settings: appearance and cleaning options"><br><b>Your limits</b><br>Set how long Quarantine keeps files, what is preselected, and what counts as large or old.</td>
 </tr>
 </table>
 
-<img src="docs/tray.webp" width="40" align="left" alt="The tray icon: a round, one-colour penguin face">
+<img src="docs/tray.webp" width="96" align="left" alt="The tray icon on a dark and a light panel">
 
-**In the system tray** Docnux has a round, one-colour icon. Desktops that recolour symbolic icons match it to the panel. Elsewhere it is white, made for dark panels.
+**In the system tray** Docnux has a round, one-colour icon with a thin edge, so you can see it on dark and light panels. It works with any panel that shows StatusNotifier icons, such as Waybar, Quickshell and KDE Plasma. GNOME needs the AppIndicator extension.
 
 <br clear="left">
 
@@ -267,7 +267,7 @@ Docnux is the new name. On first start it moves your settings, history and quara
 
 <p align="center"><img src="docs/diagrams/architecture.webp" alt="The app and the core run as you; a helper runs as administrator only when needed and checks everything again before touching system folders, packages or services" width="720"></p>
 
-Three Rust crates, with the interface in [Slint](https://slint.dev). The illustrations are drawn in code. See **[How Docnux works](docs/how-it-works.md)** for the details.
+Three Rust crates, with the interface in [Slint](https://slint.dev). See **[How Docnux works](docs/how-it-works.md)** for the details.
 
 ## Contributing
 
@@ -277,4 +277,4 @@ Bug reports, ideas, translations and pull requests are welcome. [CONTRIBUTING.md
 
 ## License
 
-[MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC). The font is a subset of [Inter](https://rsms.me/inter/), renamed as its [licence](crates/app/assets/fonts/OFL.txt) requires.
+[MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC). The fonts are subsets of [Instrument Sans](https://github.com/Instrument/instrument-sans) and [IBM Plex Mono](https://github.com/IBM/plex), renamed under their [licence](crates/app/assets/fonts/OFL.txt).

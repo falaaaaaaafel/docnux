@@ -1,6 +1,6 @@
 # Build from a repo checkout: cd packaging/arch && makepkg -f
 pkgname=docnux
-pkgver=1.0.1
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Smart Linux cleaner: junk, duplicates, privacy, monitor'
 arch=(x86_64 aarch64)
@@ -26,7 +26,6 @@ package() {
   install -Dm644 crates/app/assets/icon-256.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/docnux.png"
   install -Dm644 crates/app/assets/icon-512.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/docnux.png"
   install -Dm644 crates/app/assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/docnux.svg"
-  install -Dm644 crates/app/assets/tray.svg "$pkgdir/usr/share/icons/hicolor/symbolic/apps/docnux-symbolic.svg"
   sed 's|@HELPER@|/usr/libexec/docnux/docnux-helper|' $p/org.docnux.helper.policy.in \
     | install -Dm644 /dev/stdin "$pkgdir/usr/share/polkit-1/actions/org.docnux.helper.policy"
 }
