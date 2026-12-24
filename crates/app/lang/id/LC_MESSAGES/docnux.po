@@ -1328,3 +1328,7 @@ msgstr "DocMac hanya melihat. Anda memasang pembaruan di Pengaturan Sistem atau 
 #: ui/pages.slint
 msgid "Install them in System Settings, or with “brew upgrade”."
 msgstr "Pasang di Pengaturan Sistem, atau dengan “brew upgrade”."
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access. {}"
+msgstr "Perlu Akses Disk Penuh. {}"

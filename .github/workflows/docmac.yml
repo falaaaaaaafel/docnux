@@ -88,6 +88,17 @@ jobs:
           echo "PNG-BEGIN screen"; base64 -i "$RUNNER_TEMP/screen.png" -b 200; echo "PNG-END"
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i docmac && exit 1 || true
           pkill -x docmac
+  shots: # TEMPORARY, for the pictures in the docs
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: bash .github/shots.sh
   publish:
     if: github.ref_type == 'tag'
     needs: [test, try]

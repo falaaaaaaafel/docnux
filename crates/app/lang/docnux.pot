@@ -262,6 +262,10 @@ msgid "{} Needs admin."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Needs Full Disk Access. {}"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Open Messages"
 msgstr ""
 

@@ -12,8 +12,8 @@ component RuleItem inherits Row {
     callback detail();
     label: @tr("{}, {}", r.name, r.size); checkable: r.hold == 0; checked: r.selected;
     if root.r.hold == 0 : Check { on: root.r.selected; }
-    if root.r.hold != 0 : Icon { kind: root.r.hold == 1 ? Ic.visibility : Ic.lock; tint: Theme.text-3; }
-    Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.desc; }
+    if root.r.hold != 0 : Icon { kind: root.r.hold == 1 ? Ic.visibility : Ic.lock; size: 18px; tint: Theme.text-3; }
+    Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.hold == 2 ? @tr("Needs Full Disk Access. {}", root.r.desc) : root.r.desc; }
     if root.r.hold == 1 : Btn { height: 32px; pad: 12px; text: root.r.id == "messages" ? @tr("Open Messages") : @tr("Open Finder"); clicked => { AppState.open-place(root.r.id); } }
     if root.r.hold == 2 : Btn { height: 32px; pad: 12px; text: @tr("Allow…"); label: @tr("Allow access to {}", root.r.name); clicked => { AppState.grant(); } }
     if root.r.hold == 0 : Tier { tier: root.r.tier; busy: root.r.in-use; width: 62px; }
