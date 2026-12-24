@@ -30,6 +30,12 @@ fn sudo(args: &[&str]) -> String {
 }
 /// Instead of the question for a password, which nobody can answer here.
 fn ask(r: &Request, _: &str) -> Result<Answer, String> {
+    let t = std::time::Instant::now();
+    let a = ask_root(r);
+    println!("{:>6.1} s for {}", t.elapsed().as_secs_f32(), serde_json::to_string(r).unwrap().chars().take(150).collect::<String>());
+    a
+}
+fn ask_root(r: &Request) -> Result<Answer, String> {
     let json = format!("DOCMAC_ROOT_REQUEST={}", serde_json::to_string(r).unwrap());
     let me = std::env::current_exe().unwrap();
     let o = sudo(&["env", "HOME=/private/var/root", &json, me.to_str().unwrap(), "--ignored", "--exact", "root_side", "--nocapture"]);
@@ -83,7 +89,9 @@ fn as_administrator() {
     assert_eq!(app.kind, apps::Kind::Admin);
 
     // ---- everything is found, and only what is certain is ticked
+    let t = std::time::Instant::now();
     let parts = apps::parts_in(&app, &dirs);
+    println!("{:>6.1} s for the list of files", t.elapsed().as_secs_f32());
     let own = h.join("Library/Caches").join(ID);
     let (daemon, tool, prefs, support) = (format!("/Library/LaunchDaemons/{HELPER}.plist"), format!("/Library/PrivilegedHelperTools/{HELPER}"), format!("/Library/Preferences/{ID}.plist"), format!("/Library/Application Support/{ID}"));
     let mut got: Vec<(String, By, bool, bool)> = parts.iter().map(|p| (p.path.to_string_lossy().into_owned(), p.by, p.admin, p.on)).collect();

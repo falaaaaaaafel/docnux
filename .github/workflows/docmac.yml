@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --no-self-update
       # these Macs are thrown away afterwards, so the administrator part is tried on the real /Applications and /Library
-      - run: cargo test -p docnux-core --locked
+      - run: cargo test -p docnux-core --locked -- --show-output
         env:
           DOCMAC_ROOT_TEST: 1
   build:

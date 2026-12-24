@@ -14,7 +14,7 @@ pub const RECEIPTS: &str = "/private/var/db/receipts";
 
 pub fn valid_id(id: &str) -> bool { !id.is_empty() && id.len() < 200 && !id.starts_with(['-', '.']) && id.chars().all(|c| c.is_alphanumeric() || ".-_ +".contains(c)) }
 
-/// Every package on this Mac. `None` when one of them cannot be read: then nobody knows which files are its own, so
+/// Every package on this Mac that is not from Apple. `None` when one of them cannot be read: then nobody knows which files are its own, so
 /// none may be taken for those of another package.
 pub fn all() -> Option<Arc<Vec<Pkg>>> {
     static SEEN: Mutex<Option<((i64, i64), Arc<Vec<Pkg>>)>> = Mutex::new(None);
@@ -30,17 +30,14 @@ pub fn all() -> Option<Arc<Vec<Pkg>>> {
 
 fn read() -> Option<Vec<Pkg>> {
     let ids = run_cmd("/usr/sbin/pkgutil", &["--pkgs"])?;
-    let ids: Vec<&str> = ids.lines().filter(|l| !l.is_empty()).collect();
+    let ids: Vec<&str> = ids.lines().filter(|l| !l.is_empty() && !l.starts_with("com.apple.")).collect();
     let v: Option<Vec<Option<Pkg>>> = ids.into_par_iter().map(|id| {
         if id.starts_with('-') { return None; }
         let info = plist::Value::from_reader(std::io::Cursor::new(run_cmd("/usr/sbin/pkgutil", &["--pkg-info-plist", id])?)).ok()?.into_dictionary()?;
         let text = |k: &str| info.get(k).and_then(|v| v.as_string()).unwrap_or("").to_string();
         if !matches!(text("volume").as_str(), "/" | "") { return Some(None); }
         let base = Path::new("/").join(text("install-location"));
-        let files = run_cmd("/usr/sbin/pkgutil", &["--files", id])?;
-        // Apple's own can have a hundred thousand files, and only the few in places like these matter
-        let apple = id.starts_with("com.apple.");
-        Some(Some(Pkg { id: id.into(), files: files.lines().filter_map(|l| real(&base.join(l))).filter(|f| !apple || admin::place(f, true)).collect() }))
+        Some(Some(Pkg { id: id.into(), files: run_cmd("/usr/sbin/pkgutil", &["--files", id])?.lines().filter_map(|l| real(&base.join(l))).collect() }))
     }).collect();
     Some(v?.into_iter().flatten().collect())
 }
@@ -56,7 +53,7 @@ fn real(p: &Path) -> Option<PathBuf> {
 pub fn of<'a>(app: &Path, bundle: &str, all: &'a [Pkg]) -> Vec<&'a Pkg> {
     let id = bundle.to_lowercase();
     let named = |p: &str| id.matches('.').count() >= 2 && p.to_lowercase().strip_prefix(&id).is_some_and(|r| r.is_empty() || r.starts_with('.'));
-    all.iter().filter(|p| valid_id(&p.id) && !p.id.starts_with("com.apple.")).filter(|p| p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
+    all.iter().filter(|p| valid_id(&p.id)).filter(|p| p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
 }
 
 /// Another app that is still here and came with the same packages. It may need the same files.
@@ -89,6 +86,9 @@ pub fn payload(mine: &[&Pkg], all: &[Pkg]) -> Vec<PathBuf> {
         if admin::place(p, true) && free(p) && if dir { whole(p, &listed) } else { !homebrew(p) } { out.push(p.to_path_buf()); }
         else if dir { tops.extend(below.remove(p).unwrap_or_default()); }
     }
+    // Apple's packages can have a hundred thousand files, so ask about the few that matter here
+    let only = |p: &PathBuf| p.to_str().and_then(|s| run_cmd("/usr/sbin/pkgutil", &["--file-info", s])).is_some_and(|o| o.lines().filter_map(|l| l.strip_prefix("pkgid: ")).all(|id| mine.iter().any(|m| m.id == id.trim())));
+    let mut out: Vec<PathBuf> = out.into_par_iter().filter(only).collect();
     out.sort();
     out
 }
