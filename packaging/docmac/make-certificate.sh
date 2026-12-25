@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Make the certificate that signs DocMac, and store it in GitHub Secrets. Run it once, on a Mac: ./make-certificate.sh
+# Make the certificate that signs DocMac, and store it in GitHub Secrets. Run it once, on a Mac or on Linux: ./make-certificate.sh
 # It is free and has no Apple account behind it, so macOS still asks before the first launch. What it does: every version
 # has the same signature, so macOS can recognise an update and keep Full Disk Access.
 #
@@ -187,7 +187,7 @@ export GH_REPO="${GH_REPO:-falaaaaaaafel/docnux}"
 KEEP="$HOME/DocMac certificate"
 
 # new_certificate DIR writes DocMac.p12 (certificate and private key) and password.txt into DIR.
-# /usr/bin/openssl is the one of macOS. A newer one from Homebrew writes files that the keychain cannot read.
+# The keychain of macOS cannot read what a newer openssl writes by default, so the older format is named.
 new_certificate() (
   umask 077
   mkdir -p "$1"; cd "$1"
@@ -205,28 +205,39 @@ keyUsage = critical, digitalSignature
 extendedKeyUsage = critical, codeSigning
 CNF
   /usr/bin/openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -config request.cnf -keyout key.pem -out cert.pem 2>/dev/null
-  /usr/bin/openssl pkcs12 -export -name "DocMac (self-signed)" -inkey key.pem -in cert.pem -out DocMac.p12 -passout file:password.txt
+  /usr/bin/openssl pkcs12 -export -name "DocMac (self-signed)" -inkey key.pem -in cert.pem -out DocMac.p12 \
+    -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -passout file:password.txt
   rm key.pem cert.pem request.cnf
 )
 
 # For the test on GitHub: only make the files.
 if [[ "${1:-}" == --files ]]; then new_certificate "$2"; exit; fi
 
+# copy VALUE puts it on the clipboard. On Wayland it is marked as sensitive, so that a clipboard history leaves it out.
+copy() {
+  if command -v pbcopy >/dev/null 2>&1; then printf '%s' "$1" | pbcopy
+  elif [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy >/dev/null 2>&1; then
+    printf '%s' "$1" | wl-copy --sensitive >/dev/null 2>&1 || printf '%s' "$1" | wl-copy >/dev/null 2>&1
+  elif command -v xclip >/dev/null 2>&1; then printf '%s' "$1" | xclip -selection clipboard >/dev/null 2>&1
+  else return 1; fi
+}
+
 # give NAME VALUE stores a secret with gh, or puts it on the clipboard for the web page.
 give() {
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && gh secret list >/dev/null 2>&1; then set_secret "$1" "$2"; return; fi
-  printf '%s' "$2" | pbcopy
+  [[ -t 0 ]] || { echo "Nothing was stored in GitHub. Sign in with “gh auth login”, or run this in a terminal." >&2; exit 1; }
+  copy "$2" || { echo "Nothing was stored in GitHub. Install wl-clipboard, xclip or gh, then run this again." >&2; exit 1; }
   open_url "https://github.com/$GH_REPO/settings/secrets/actions/new"
   step "Name:   ${BOLD}$1${RESET}"
-  step "Secret: press ⌘V. The value is already on your clipboard."
+  step "Secret: press $PASTE. The value is already on your clipboard."
   step "Press Add secret."
   pause "Press Enter when the secret is saved"
-  printf '' | pbcopy
+  copy ""
 }
 
 TOTAL_STAGES=3
 
-[[ "$(uname -s)" == Darwin ]] || { echo "Please run this on your Mac."; exit 1; }
+PASTE="Ctrl+V"; if [[ "$(uname -s)" == Darwin ]]; then PASTE="⌘V"; fi
 banner "Certificate for DocMac"
 
 stage "Make the certificate"
@@ -251,7 +262,8 @@ step "Put DocMac.p12 and password.txt in your password manager, or on a disk tha
 step "Then delete the folder “$KEEP”."
 warn "Never put them in the repository or in a chat. With them, others can sign as DocMac."
 note "If you ever lose them, run this again. People then have to allow Full Disk Access once more."
-open "$KEEP"
+if [[ -t 0 ]]; then { open "$KEEP" || xdg-open "$KEEP"; } >/dev/null 2>&1 || true; fi
 pause
 
 finish
+[[ ${#SKIPPED[@]} -eq 0 ]]

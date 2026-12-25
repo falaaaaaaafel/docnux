@@ -49,7 +49,7 @@ jobs:
             printf %s "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/c/DocMac.p12"; printf %s "$PASSWORD" > "$RUNNER_TEMP/c/password.txt"
             echo "::notice::Signed with the certificate of DocMac"
           elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "::error::A release needs the certificate. Run packaging/docmac/make-certificate.sh on a Mac, then run this again."; exit 1
+            echo "::error::A release needs the certificate. Run packaging/docmac/make-certificate.sh, then run this again."; exit 1
           else
             packaging/docmac/make-certificate.sh --files "$RUNNER_TEMP/c"
             echo "::notice::There is no certificate of DocMac here, so this build is signed with one that is thrown away"
