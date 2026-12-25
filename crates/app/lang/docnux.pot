@@ -76,6 +76,10 @@ msgid "Settings"
 msgstr ""
 
 #: ui/app.slint
+msgid "Maintenance"
+msgstr ""
+
+#: ui/app.slint
 msgid "Disk"
 msgstr ""
 
@@ -206,6 +210,10 @@ msgid "Remove the leftovers of {}?"
 msgstr ""
 
 #: ui/app.slint
+msgid "Remove local snapshots?"
+msgstr ""
+
+#: ui/app.slint
 msgid "Delete {n} item for good?"
 msgid_plural "Delete {n} items for good?"
 msgstr[0] ""
@@ -221,6 +229,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "You will not be able to restore these items."
+msgstr ""
+
+#: ui/app.slint
+msgid "They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay."
 msgstr ""
 
 #: ui/app.slint
@@ -1512,6 +1524,52 @@ msgid "Start check"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Small repairs that macOS does itself"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Helps when a website does not open although the internet works."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Helps when a search misses files. Searching is slow until the new index is ready."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Gives back the space that Time Machine uses on this disk. The backups on your other disk stay."
+msgstr ""
+
+#: ui/pages.slint
+msgid "There are no snapshots right now"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} snapshot on this disk"
+msgid_plural "{n} snapshots on this disk"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Last done: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To do"
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS asks for the password of an administrator."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Run"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Disk use and past cleanups"
 msgstr ""
 
@@ -1681,6 +1739,18 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "Flush the DNS cache"
+msgstr ""
+
+#: ui/state.slint
+msgid "Rebuild the Spotlight index"
+msgstr ""
+
+#: ui/state.slint
+msgid "Thin out local snapshots"
 msgstr ""
 
 #: ui/theme.slint

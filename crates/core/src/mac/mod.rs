@@ -13,6 +13,7 @@ pub mod access;
 pub mod admin;
 pub mod brew;
 pub mod broken;
+pub mod care;
 pub mod cloud;
 pub mod disks;
 pub mod family;

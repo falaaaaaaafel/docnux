@@ -1678,3 +1678,72 @@ msgstr "Keluarkan {} dari daftar abaikan"
 #: ui/app.slint
 msgid "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
 msgstr "Letaknya di disk lain, jadi Karantina tidak bisa menyimpannya. Kamu tidak akan bisa memulihkannya."
+
+#: ui/app.slint
+msgid "Maintenance"
+msgstr "Perawatan"
+
+#: ui/app.slint
+msgid "Remove local snapshots?"
+msgstr "Hapus snapshot lokal?"
+
+#: ui/app.slint
+msgid "They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay."
+msgstr "Isinya keadaan berkasmu beberapa jam terakhir. Kamu tidak akan bisa kembali ke sana. Cadangan di disk lain tetap ada."
+
+#: ui/pages.slint
+msgid "Small repairs that macOS does itself"
+msgstr "Perbaikan kecil yang dikerjakan macOS sendiri"
+
+#: ui/pages.slint
+msgid "Helps when a website does not open although the internet works."
+msgstr "Membantu saat sebuah situs tidak terbuka padahal internet jalan."
+
+#: ui/pages.slint
+msgid "Helps when a search misses files. Searching is slow until the new index is ready."
+msgstr "Membantu saat pencarian melewatkan berkas. Pencarian lambat sampai indeks baru siap."
+
+#: ui/pages.slint
+msgid "Gives back the space that Time Machine uses on this disk. The backups on your other disk stay."
+msgstr "Mengembalikan ruang yang dipakai Time Machine di disk ini. Cadangan di disk lain tetap ada."
+
+#: ui/pages.slint
+msgid "There are no snapshots right now"
+msgstr "Sekarang tidak ada snapshot"
+
+#: ui/pages.slint
+msgid "{n} snapshot on this disk"
+msgid_plural "{n} snapshots on this disk"
+msgstr[0] "{n} snapshot di disk ini"
+
+#: ui/pages.slint
+msgid "Last done: {}"
+msgstr "Terakhir: {}"
+
+#: ui/pages.slint
+msgid "To do"
+msgstr "Akan dikerjakan"
+
+#: ui/pages.slint
+msgid "macOS asks for the password of an administrator."
+msgstr "macOS meminta kata sandi administrator."
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr "Sedang bekerja…"
+
+#: ui/pages.slint
+msgid "Run"
+msgstr "Jalankan"
+
+#: ui/state.slint
+msgid "Flush the DNS cache"
+msgstr "Kosongkan cache DNS"
+
+#: ui/state.slint
+msgid "Rebuild the Spotlight index"
+msgstr "Buat ulang indeks Spotlight"
+
+#: ui/state.slint
+msgid "Thin out local snapshots"
+msgstr "Kurangi snapshot lokal"

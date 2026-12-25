@@ -8,7 +8,7 @@ import { Theme, Motion } from "theme.slint";
 import { Ic } from "icons.slint";
 import { AppState, Pg } from "state.slint";
 import { Icon, Mark, Press, Btn, BtnKind, IconBtn, Tier, Meter, Line, Section, Label, Figure, Row, RowMenu, MenuKind, Check } from "components.slint";
-import { SmartPage, JunkPage, PrivacyPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage } from "pages.slint";
+import { SmartPage, JunkPage, PrivacyPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage, CarePage } from "pages.slint";
 export { AppState, Theme }
 
 struct NavEntry { icon: int, label: string, page: int, y: length }
@@ -107,6 +107,8 @@ export component MainWindow inherits Window {
     default-font-weight: 400;
     property <bool> compact: root.width < 1140px;
     property <length> side-w: compact ? 64px : 240px;
+    // DocMac has one entry more, below its doctor
+    property <length> m: AppState.mac ? 34px : 0px;
     property <[NavEntry]> items: [
         { icon: Ic.auto-awesome, label: @tr("Smart Care"), page: Pg.smart, y: 0px },
         { icon: Ic.delete, label: @tr("System Junk"), page: Pg.junk, y: 46px },
@@ -117,16 +119,17 @@ export component MainWindow inherits Window {
         { icon: Ic.content-copy, label: @tr("Duplicates"), page: Pg.dupes, y: 228px },
         { icon: Ic.photo-library, label: @tr("Media & Downloads"), page: Pg.media, y: 262px },
         { icon: Ic.stethoscope, label: AppState.mac ? @tr("Mac Doctor") : @tr("Linux Doctor"), page: Pg.doctor, y: 308px },
-        { icon: Ic.monitor-heart, label: @tr("Monitor"), page: Pg.monitor, y: 342px },
-        { icon: Ic.power-settings-new, label: @tr("Startup"), page: Pg.startup, y: 376px },
-        { icon: Ic.apps, label: @tr("Uninstaller"), page: Pg.apps, y: 410px },
-        { icon: Ic.system-update, label: @tr("Updates"), page: Pg.updates, y: 444px },
-        { icon: Ic.trending-up, label: @tr("History"), page: Pg.history, y: 490px },
-        { icon: Ic.history, label: @tr("Quarantine"), page: Pg.quarantine, y: 524px },
-        { icon: Ic.tune, label: @tr("Settings"), page: Pg.settings, y: 558px } ];
-    property <length> nav-h: 592px;
+        { icon: Ic.monitor-heart, label: @tr("Monitor"), page: Pg.monitor, y: 342px + m },
+        { icon: Ic.power-settings-new, label: @tr("Startup"), page: Pg.startup, y: 376px + m },
+        { icon: Ic.apps, label: @tr("Uninstaller"), page: Pg.apps, y: 410px + m },
+        { icon: Ic.system-update, label: @tr("Updates"), page: Pg.updates, y: 444px + m },
+        { icon: Ic.trending-up, label: @tr("History"), page: Pg.history, y: 490px + m },
+        { icon: Ic.history, label: @tr("Quarantine"), page: Pg.quarantine, y: 524px + m },
+        { icon: Ic.tune, label: @tr("Settings"), page: Pg.settings, y: 558px + m },
+        { icon: Ic.construction, label: @tr("Maintenance"), page: Pg.care, y: 342px } ];
+    property <length> nav-h: 592px + m;
     // y of the active entry, indexed by page id (see Pg)
-    property <[length]> slot: [0px, 46px, 80px, 228px, 160px, 194px, 410px, 376px, 342px, 524px, 558px, 262px, 308px, 490px, 114px, 444px];
+    property <[length]> slot: [0px, 46px, 80px, 228px, 160px, 194px, 410px + m, 376px + m, 342px + m, 524px + m, 558px + m, 262px, 308px, 490px + m, 114px, 444px + m, 342px];
     property <int> tip: -1;
 
     init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
@@ -152,7 +155,7 @@ export component MainWindow inherits Window {
         if !root.compact : Text { x: 56px; y: 20px; height: 30px; text: AppState.brand; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
         nav := Flickable { x: 12px; y: 68px; width: parent.width - 24px; height: parent.height - 68px - (root.compact ? 12px : 48px); mouse-drag-pan-enabled: false;
             content-height: root.nav-h + 4px;
-            for it[i] in root.items : NavItem { x: 0; y: it.y; width: 100%; icon: it.icon; label: it.label; active: AppState.page == it.page; compact: root.compact; silent: true;
+            for it[i] in root.items : NavItem { visible: it.page != Pg.care || AppState.mac; x: 0; y: it.y; width: 100%; icon: it.icon; label: it.label; active: AppState.page == it.page; compact: root.compact; silent: true;
                 clicked => { AppState.nav(it.page); }
                 changed hovered => { if self.hovered { root.tip = i; } else if root.tip == i { root.tip = -1; } } }
         }
@@ -178,6 +181,7 @@ export component MainWindow inherits Window {
         h13 := PageHost { idx: Pg.malware; MalwarePage { on: h13.on; t: h13.t; width: parent.width; height: parent.height; } }
         h14 := PageHost { idx: Pg.updates; UpdatesPage { on: h14.on; t: h14.t; width: parent.width; height: parent.height; } }
         h15 := PageHost { idx: Pg.history; HistoryPage { on: h15.on; t: h15.t; width: parent.width; height: parent.height; } }
+        h17 := PageHost { idx: Pg.care; CarePage { on: h17.on; t: h17.t; width: parent.width; height: parent.height; } }
         h16 := PageHost { idx: Pg.settings; SettingsPage { on: h16.on; t: h16.t; width: parent.width; height: parent.height; } }
     }
 
@@ -268,12 +272,14 @@ export component MainWindow inherits Window {
                 : AppState.ask-kind == 2 ? (AppState.ask-count > 1 ? @tr("Uninstall {n} app?" | "Uninstall {n} apps?" % AppState.ask-count) : @tr("Uninstall {}?", AppState.ask-name))
                 : AppState.ask-kind == 4 ? @tr("Reset {}?", AppState.ask-name)
                 : AppState.ask-kind == 5 ? (AppState.ask-count > 1 ? @tr("Remove the leftovers of {n} app?" | "Remove the leftovers of {n} apps?" % AppState.ask-count) : @tr("Remove the leftovers of {}?", AppState.ask-name))
+                : AppState.ask-kind == 8 ? @tr("Remove local snapshots?")
                 : AppState.ask-kind >= 6 ? @tr("Delete {n} item for good?" | "Delete {n} items for good?" % AppState.ask-count)
                 : @tr("End {}?", AppState.ask-name); }
         Rectangle { height: 8px; }
         Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: AppState.ask-kind == 0 ? @tr("This permanently deletes {}. You will not be able to restore anything.", AppState.ask-name)
                 : AppState.ask-kind == 1 ? @tr("You will not be able to restore these items.")
+                : AppState.ask-kind == 8 ? @tr("They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay.")
                 : AppState.ask-kind == 7 ? @tr("They are on another disk, where Quarantine cannot keep them. You will not be able to restore them.")
                 : AppState.ask-kind == 6 ? @tr("Quarantine is off in Settings, so you will not be able to restore them.")
                 : AppState.ask-kind == 3 ? @tr("Unsaved work in this program may be lost.")
@@ -309,7 +315,7 @@ export component MainWindow inherits Window {
         Rectangle { height: 24px; }
         HorizontalLayout { spacing: 8px; alignment: end;
             Btn { text: @tr("Cancel"); kind: BtnKind.secondary; clicked => { AppState.ask-no(); } }
-            Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 || AppState.ask-kind >= 6 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : AppState.ask-kind == 3 ? @tr("End process") : AppState.ask-kind == 4 ? @tr("Reset") : @tr("Remove"); clicked => { AppState.ask-yes(); } }
+            Btn { kind: BtnKind.danger; text: AppState.ask-kind == 0 ? @tr("Empty Quarantine") : AppState.ask-kind == 1 || AppState.ask-kind == 6 || AppState.ask-kind == 7 ? @tr("Delete") : AppState.ask-kind == 2 ? @tr("Uninstall") : AppState.ask-kind == 3 ? @tr("End process") : AppState.ask-kind == 4 ? @tr("Reset") : @tr("Remove"); clicked => { AppState.ask-yes(); } }
         }
     }
 

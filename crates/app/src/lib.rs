@@ -1,5 +1,6 @@
 //! The app, for Docnux and for DocMac. What the two systems do differently is in `os`.
 mod anim;
+mod care;
 mod cli;
 mod copies;
 mod files;
@@ -549,6 +550,7 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
         8 => { mon_tick(ui, st); st.mon_timer.start(TimerMode::Repeated, Duration::from_millis(1000), || { ctx(|ui, st| mon_tick(ui, st)); }); }
         9 => held::load(ui, st),
         13 => load_hist(ui, st),
+        16 => care::open(),
         _ => {}
     }
 }
@@ -774,6 +776,8 @@ fn wire(ui: &MainWindow) {
             });
         });
     }); });
+    a.on_care_toggle(|i| { ctx(|ui, _| care::toggle(ui, i)); });
+    a.on_care_run(|| { ctx(care::start); });
     a.on_hist_range(|d| { ctx(|ui, st| { ui.global::<AppState>().set_hist_days(d); load_hist(ui, st); }); });
     a.on_set_schedule(|v| { ctx(|ui, st| {
         let f = match v { 1 => schedule::Freq::Daily, 2 => schedule::Freq::Weekly, _ => schedule::Freq::Off };

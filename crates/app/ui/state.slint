@@ -34,6 +34,7 @@ export global Pg {
     out property <int> history: 13;
     out property <int> malware: 14;
     out property <int> updates: 15;
+    out property <int> care: 16;      // DocMac
 }
 
 export global AppState {
@@ -74,7 +75,7 @@ export global AppState {
     in-out property <string> stamped: "";      // date and time printed on it
     in-out property <float> feed: 1;           // 0..1 the paper comes out
     // something is running, so the reader on the receipt may move
-    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || lens-busy || apps-busy || app-working || q-busy || scan-state == 3;
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || app-working || q-busy || scan-state == 3;
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -264,6 +265,13 @@ export global AppState {
     in-out property <bool> mal-available: true;
     in-out property <string> mal-error: "";
     in-out property <[InfoRow]> mal-rows: [];
+    // Maintenance: addresses of websites, search index, snapshots
+    out property <[string]> care-names: [@tr("Flush the DNS cache"), @tr("Rebuild the Spotlight index"), @tr("Thin out local snapshots")];
+    in-out property <[bool]> care-on: [true, false, false];
+    in-out property <int> care-count: 1;
+    in-out property <[string]> care-last: ["", "", ""];
+    in-out property <int> care-snaps: -1;
+    in-out property <bool> care-busy: false;
     in-out property <bool> upd-busy: false;
     in-out property <bool> upd-done: false;
     in-out property <[InfoRow]> upd-rows: [];
@@ -332,6 +340,8 @@ export global AppState {
     callback ask-reveal();
     callback mal-run();
     callback upd-refresh();
+    callback care-toggle(int);
+    callback care-run();
     callback doctor-run();
     callback doctor-fix(int);
     callback fix-confirm();

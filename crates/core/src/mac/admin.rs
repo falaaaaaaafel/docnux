@@ -5,6 +5,7 @@
 //! is what that copy does. It believes nothing that it is told: it looks at every place and every file again by itself.
 use super::live::Live;
 use super::service::{self, Stopped};
+use super::care::{self, Task};
 use super::{bundle_id, family, halt, pkg, sys, system, vet};
 use crate::quarantine::{self, Restored, Store};
 use crate::{paths, walk};
@@ -35,6 +36,8 @@ pub enum Request {
     Purge { ids: Vec<i64> },
     /// Old caches, logs and reports of the whole Mac, see `system`.
     Sweep { uid: u32, paths: Vec<PathBuf> },
+    /// See `care`.
+    Care { tasks: Vec<Task> },
     /// Switch a service of the whole Mac on or off. It counts from the next start.
     Service { label: String, on: bool },
 }
@@ -43,7 +46,7 @@ pub enum Request {
 pub struct Moved { pub ok: bool, pub note: String, pub bytes: u64, pub stayed: Vec<String> }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "snake_case")]
-pub enum Answer { Moved(Vec<Moved>), Batches(Vec<(i64, Result<Restored, String>)>), Done, No(String) }
+pub enum Answer { Moved(Vec<Moved>), Batches(Vec<(i64, Result<Restored, String>)>), Care(Vec<(Task, Result<String, String>)>), Done, No(String) }
 
 pub const CANCELLED: &str = "Skipped because no password was given";
 
@@ -165,6 +168,7 @@ fn run(json: &str) -> Result<Answer, String> {
             Answer::Moved(wants.iter().map(|w| remove(w, uid, &all, &live)).collect())
         }
         Request::Sweep { uid, paths } => { store()?; Answer::Moved(vec![sweep(&paths, uid)]) }
+        Request::Care { tasks } => Answer::Care(tasks.into_iter().map(|t| (t, care::perform(t))).collect()),
         Request::Restore { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, restore(id))).collect()) }
         Request::Purge { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, purge(id))).collect()) }
         Request::Service { label, on } => {

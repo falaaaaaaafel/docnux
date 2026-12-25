@@ -1,7 +1,7 @@
 //! What DocMac does as administrator, tried on the real /Applications and /Library of a Mac that is thrown away afterwards.
 //! Only the runners of GitHub set DOCMAC_ROOT_TEST; do not set it on a Mac that you use.
 #![cfg(target_os = "macos")]
-use docnux_core::mac::{access, admin::{self, Answer, Request, Want}, system};
+use docnux_core::mac::{access, admin::{self, Answer, Request, Want}, care, system};
 use docnux_core::quarantine::{self, Store};
 use docnux_core::uninstall::{By, Job};
 use docnux_core::{apps, config::Config, startup};
@@ -289,6 +289,11 @@ fn as_administrator() {
     let id = quarantine::list_in(Store::Locked)[0].id;
     let v = batches(Request::Restore { ids: vec![id] });
     assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0 && r.done == all.len()) && all.iter().all(|p| there(p)), "{v:?}");
+    // ---- maintenance: the real commands, with whatever this Mac answers
+    let r = care::go_with(&care::Task::ALL, &ask).unwrap();
+    println!("maintenance: {r:?}, snapshots: {:?}", care::snapshots());
+    assert!(r.len() == 3 && r[0].1.is_ok() && care::done().contains_key(&care::Task::Dns), "{r:?}");
+    assert!(r[1].1.is_ok() || r[1].1.as_ref().unwrap_err().contains("switched off"), "{r:?}");
     // what this Mac really has
     let real = [system::caches(), system::logs(), system::reports(), system::services()].concat();
     println!("system junk of this Mac: {} items, such as {:?}", real.len(), real.iter().take(12).collect::<Vec<_>>());

@@ -495,6 +495,35 @@ export component DoctorPage inherits Page {
         button: AppState.doctor-done ? @tr("Check again") : @tr("Start check"); icon: AppState.doctor-done ? -1 : Ic.stethoscope; act => { AppState.doctor-run(); } }
 }
 
+// ---------- Maintenance ----------
+export component CarePage inherits Page {
+    title: @tr("Maintenance"); sub: @tr("Small repairs that macOS does itself");
+    property <[{icon: int, text: string}]> tasks: [
+        { icon: Ic.dns, text: @tr("Helps when a website does not open although the internet works.") },
+        { icon: Ic.search, text: @tr("Helps when a search misses files. Searching is slow until the new index is ready.") },
+        { icon: Ic.settings-backup-restore, text: @tr("Gives back the space that Time Machine uses on this disk. The backups on your other disk stay.") } ];
+    ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
+        VerticalLayout { width: root.lw; padding-bottom: 20px; alignment: start;
+            Line { }
+            for t[i] in root.tasks : Row { height: body.preferred-height + 28px; label: AppState.care-names[i]; checkable: true; checked: AppState.care-on[i]; clicked => { if !AppState.care-busy { AppState.care-toggle(i); } }
+                Check { on: AppState.care-on[i]; }
+                Icon { kind: t.icon; tint: Theme.text-2; }
+                body := VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px; alignment: center;
+                    Text { text: AppState.care-names[i]; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+                    Text { text: t.text; font-size: 13px; line-height-factor: 1.15; color: Theme.text-2; wrap: word-wrap; }
+                    if i == 2 && AppState.care-snaps >= 0 : Text { text: AppState.care-snaps == 0 ? @tr("There are no snapshots right now") : @tr("{n} snapshot on this disk" | "{n} snapshots on this disk" % AppState.care-snaps); font-size: 13px; color: Theme.text-3; overflow: elide; }
+                    if AppState.care-last[i] != "" : Text { text: @tr("Last done: {}", AppState.care-last[i]); font-size: 13px; color: Theme.text-3; overflow: elide; }
+                }
+            }
+        }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("To do"); boxed: true; count: 3;
+        lines: [{ name: AppState.care-names[0], on: AppState.care-on[0] }, { name: AppState.care-names[1], on: AppState.care-on[1] }, { name: AppState.care-names[2], on: AppState.care-on[2] }];
+        total-label: @tr("Selected"); total: AppState.care-count; note: @tr("macOS asks for the password of an administrator."); busy: AppState.care-busy; busy-text: @tr("Working…");
+        button: @tr("Run"); icon: Ic.play-arrow; enabled: AppState.care-count > 0; act => { AppState.care-run(); } }
+}
+
 // ---------- History ----------
 export component HistoryPage inherits Page {
     title: @tr("History"); sub: @tr("Disk use and past cleanups");

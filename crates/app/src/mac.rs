@@ -133,6 +133,17 @@ pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine:
     let (req, why) = if restore { (Request::Restore { ids }, "DocMac wants to put files back from its locked Quarantine.") } else { (Request::Purge { ids }, "DocMac wants to delete files in its locked Quarantine for good.") };
     match admin::call(&req, why)? { Answer::Batches(v) => Ok(v), _ => Err("no answer".into()) }
 }
+/// See `care::Info`.
+pub fn care_info() -> care::Info {
+    use docnux_core::mac::care::{done, snapshots, Task};
+    let d = done();
+    care::Info { last: Task::ALL.iter().map(|t| d.get(t).copied()).collect(), snapshots: snapshots() }
+}
+pub fn care_run(v: &[usize]) -> Result<Vec<(usize, Result<String, String>)>, String> {
+    use docnux_core::mac::care::{go, Task};
+    let tasks: Vec<Task> = v.iter().filter_map(|i| Task::ALL.get(*i).copied()).collect();
+    Ok(go(&tasks)?.into_iter().map(|(t, r)| (Task::ALL.iter().position(|x| *x == t).unwrap_or(0), r)).collect())
+}
 pub fn startup_kind(e: &startup::Entry) -> &'static str { match e.kind { startup::Kind::Agent => "Launch agent", startup::Kind::Everyone => "Launch agent, all users", startup::Kind::Daemon => "Background service, admin" } }
 pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled", 2 => "Weekly scan enabled", _ => "Scheduled scan disabled" } }
 
