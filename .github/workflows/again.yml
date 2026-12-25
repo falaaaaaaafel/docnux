@@ -1,0 +1,29 @@
+# TEMPORARY: pictures of every page for the docs, with a DMG that was built already
+name: Again
+on:
+  push:
+    branches: ["claude/festive-darwin-otk2z4"]
+    paths: [".github/workflows/again.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  again:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+          run-id: 51728412405
+          github-token: ${{ github.token }}
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: bash .github/shots.sh
+  servers:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test -p docnux-core --lib -- --ignored makers --nocapture
