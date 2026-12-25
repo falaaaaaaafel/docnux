@@ -694,7 +694,7 @@ fn what_cannot_work_any_more() {
     // each of these may still start something, or is not certain
     let tool = h.put("bin/tool", "x");
     for (label, program) in [("com.example.here", tool.to_str().unwrap()), ("com.example.shell", "/bin/sh"), ("com.example.path", "node"), ("com.example.usb", "/Volumes/Not Here/x"), ("com.apple.example", "/Applications/Not There.app/x"),
-        ("com.example.cloud", "/Users/nobody/Library/CloudStorage/x/y"), ("com.example.elsewhere", "/net/server/x")] { agent(&h, label, program); }
+        ("com.example.cloud", "/Users/nobody/Library/CloudStorage/x/y"), ("com.example.box", "/Users/nobody/Dropbox/y"), ("com.example.elsewhere", "/net/server/x")] { agent(&h, label, program); }
     let late = agent(&h, "com.example.late", h.h.join("bin/late").to_str().unwrap());
     let bad = h.put("Library/Preferences/com.example.bad.plist", "<plist><dict><key>half");
     h.put("Library/Preferences/com.example.good.plist", r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>a</key><true/></dict></plist>"#);
@@ -729,7 +729,9 @@ fn trash_on_another_disk() {
         std::os::unix::fs::symlink(disk.join("photo.jpg"), mine.join("link")).unwrap();
         let shut = put(mine.join("safe.kdbx"));
         let open = put(mine.join("open"));
-        let _held = fs::File::open(&open).unwrap();
+        // held by another program: DocMac does not mind what it has open itself
+        let held = Running(Command::new("/usr/bin/tail").args(["-f"]).arg(&open).stdout(std::process::Stdio::null()).spawn().unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(500));
         let f: Vec<Finding> = scan_with(1, |r| r.id == "trash-disks");
         let mut got = found(&f, "trash-disks");
         got.retain(|p| p.starts_with(&disk));
@@ -740,6 +742,7 @@ fn trash_on_another_disk() {
         for p in [&disk, &keep, &other, &mine, &a, &h.put("Documents/x", "x")] { refused(clean_all(&[Finding { guard: GuardMode::Disk, ..forged(p) }]), p); }
         let r = clean_all(&f);
         assert!(r.errors.len() == 2 && !mine.join("old").exists() && open.exists() && shut.exists() && keep.exists() && other.exists(), "{r:?}");
+        drop(held);
         assert!(quarantine::list().is_empty());
     });
     ok(Command::new("hdiutil").args(["detach", "-force"]).arg(&disk));

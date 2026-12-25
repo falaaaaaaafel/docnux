@@ -34,7 +34,7 @@ fn signed(dir: &Path) -> bool {
 
 /// Is this the name of a sync folder? Some are also plain words, and those only count directly below the home folder.
 pub fn named(dir: &Path) -> bool { dir.file_name().is_some_and(|n| provider(&n.to_string_lossy().to_lowercase())) }
-fn provider_name(n: &str) -> bool { let n = n.to_lowercase(); n == "box" || n == "sync" || provider(&n) }
+pub(super) fn provider_name(n: &str) -> bool { let n = n.to_lowercase(); n == "box" || n == "sync" || provider(&n) }
 fn provider(n: &str) -> bool {
     PROVIDERS.iter().any(|p| n.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric())))
 }

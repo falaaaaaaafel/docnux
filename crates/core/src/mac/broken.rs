@@ -13,9 +13,10 @@ fn missing(p: &Path) -> bool {
     if !p.is_absolute() || !p.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_))) { return false; }
     if !["/Applications", "/Library", "/Users", "/usr/local", "/opt"].iter().any(|r| p.starts_with(r)) && !p.starts_with(home()) { return false; }
     let low = p.to_string_lossy().to_lowercase();
-    if cloud::holds(p, &cloud::known()) || low.contains("/library/cloudstorage/") || low.contains("/library/mobile documents/") { return false; }
-    // a folder on another disk, or one that cannot be opened, says nothing
-    let Some(Ok(d)) = p.ancestors().skip(1).map(std::fs::metadata).find(|m| !m.as_ref().is_err_and(|e| e.kind() == ErrorKind::NotFound)) else { return false };
+    if low.contains("/library/cloudstorage/") || low.contains("/library/mobile documents/") || (p.starts_with("/Users") && p.components().any(|c| cloud::provider_name(&c.as_os_str().to_string_lossy()))) { return false; }
+    // the folder that is still there. One on another disk, in the cloud, or that cannot be opened says nothing
+    let Some((dir, Ok(d))) = p.ancestors().skip(1).map(|a| (a, std::fs::metadata(a))).find(|(_, m)| !m.as_ref().is_err_and(|e| e.kind() == ErrorKind::NotFound)) else { return false };
+    if cloud::holds(dir, &cloud::known()) { return false; }
     let Ok(top) = std::fs::metadata(home()) else { return false };
     d.dev() == top.dev() && matches!(std::fs::metadata(p), Err(e) if e.kind() == ErrorKind::NotFound)
 }
