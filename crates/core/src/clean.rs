@@ -154,9 +154,9 @@ const CHANGED: &str = "changed since the scan";
 /// `trash_files`, for a list that was made at `seen`. A file that changed since then stays.
 pub fn trash_seen(paths: &[(PathBuf, u64)], seen: i64, cfg: &Config, label: &str) -> Report { trash_if(paths, seen, cfg, label, &|_| Ok(())) }
 
-/// One of several files with the same content, and those that are to stay.
+/// One of several files that are the same or look the same, and those that are to stay, with their sizes.
 #[derive(Clone, Debug)]
-pub struct Duplicate { pub path: PathBuf, pub bytes: u64, pub stays: Vec<PathBuf> }
+pub struct Duplicate { pub path: PathBuf, pub bytes: u64, pub stays: Vec<(PathBuf, u64)> }
 
 /// Move duplicates. Right before each of them goes, one of the others has to be there still, as the scan saw it.
 pub fn trash_duplicates(v: &[Duplicate], seen: i64, cfg: &Config, label: &str) -> Report {
@@ -165,7 +165,7 @@ pub fn trash_duplicates(v: &[Duplicate], seen: i64, cfg: &Config, label: &str) -
     trash_if(&list, seen, cfg, label, &|i| {
         let d = &v[i];
         if !ok(&d.path, d.bytes) { return Err(CHANGED.into()); }
-        if !d.stays.iter().any(|s| *s != d.path && ok(s, d.bytes)) { return Err("the copy that was to stay is gone or changed, so this one stays".into()); }
+        if !d.stays.iter().any(|(s, n)| *s != d.path && ok(s, *n)) { return Err("the copy that was to stay is gone or changed, so this one stays".into()); }
         Ok(())
     })
 }

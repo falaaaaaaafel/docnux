@@ -9,6 +9,7 @@ pub fn hidden() -> bool { false }
 pub fn full_disk() -> bool { true }
 pub fn open_place(_: &str) {}
 pub fn open_update(_: &str) {}
+pub fn photos(_: &dupes::Progress) -> Vec<Vec<copies::Photo>> { vec![] }
 pub fn frame(_: &MainWindow) {}
 pub fn heat(s: &monitor::Snapshot) -> String { s.temp.map_or(String::new(), |t| format!("{:.0} °C", t)) }
 pub fn app_kind(a: &apps::App) -> &'static str { if a.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" } }

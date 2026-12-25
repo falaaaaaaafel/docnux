@@ -840,3 +840,67 @@ fn the_ignore_list_wins_everywhere() {
     assert!(!ignore::now().broken);
     assert_eq!(trash(&big).removed, 1);
 }
+
+/// A picture that macOS can turn into any other kind: soft spots, the same for the same `seed`, with some noise.
+fn picture(p: &Path, seed: u32, dx: i32) {
+    let (w, h) = (1600usize, 1200usize);
+    let mut x = seed.wrapping_mul(2654435761) | 1;
+    let mut next = || { x ^= x << 13; x ^= x >> 17; x ^= x << 5; (x >> 8) as f32 / (1 << 24) as f32 };
+    let spots: Vec<[f32; 6]> = (0..14).map(|_| [next() * 2000.0 - 200.0, next() * 1400.0 - 100.0, 80.0 + next() * 220.0, next() * 255.0, next() * 255.0, next() * 255.0]).collect();
+    let mut b = vec![];
+    b.extend(b"BM"); b.extend(((54 + w * h * 3) as u32).to_le_bytes()); b.extend([0; 4]); b.extend(54u32.to_le_bytes());
+    b.extend(40u32.to_le_bytes()); b.extend((w as i32).to_le_bytes()); b.extend((h as i32).to_le_bytes()); b.extend(1u16.to_le_bytes()); b.extend(24u16.to_le_bytes()); b.extend([0; 24]);
+    for y in 0..h { for x in 0..w {
+        let mut c = [40f32; 3];
+        for s in &spots { let k = (-((x as f32 + dx as f32 - s[0]).powi(2) + (y as f32 - s[1]).powi(2)) / (2.0 * s[2] * s[2])).exp(); for i in 0..3 { c[i] += (s[3 + i] - c[i]) * k; } }
+        let n = next() * 30.0;
+        b.extend(c.map(|v| (v + n) as u8));
+    } }
+    fs::write(p, b).unwrap();
+}
+fn sips(args: &[&str], from: &Path, to: &Path) -> bool {
+    Command::new("/usr/bin/sips").args(args).arg(from).arg("--out").arg(to).output().unwrap().status.success() && to.is_file()
+}
+
+#[test]
+fn similar_photos() {
+    use docnux_core::mac::photos;
+    let h = home();
+    let pics = h.h.join("Pictures");
+    fs::create_dir_all(pics.join("Trip.photoslibrary/originals")).unwrap();
+    let raw = |n: &str| h.h.join(format!("{n}.bmp"));
+    picture(&raw("a"), 1, 0); picture(&raw("a2"), 1, 40); picture(&raw("b"), 2, 0);
+    let to = |from: &str, name: &str, args: &[&str]| { let p = pics.join(name); assert!(sips(args, &raw(from), &p), "{name}"); p };
+    let big = to("a", "a.jpg", &["-s", "format", "jpeg"]);
+    let next = to("a2", "a2.png", &["-s", "format", "png"]);
+    let half = to("a", "half.jpg", &["-s", "format", "jpeg", "-Z", "1000"]);
+    let other = to("b", "b.jpg", &["-s", "format", "jpeg"]);
+    // the library of Photos is never looked into, and a second name of a file is no second photo
+    to("a", "Trip.photoslibrary/originals/x.jpg", &["-s", "format", "jpeg"]);
+    fs::hard_link(&other, pics.join("b2.jpg")).unwrap();
+    fs::write(pics.join("broken.jpg"), vec![7; 300_000]).unwrap();
+    let heic = pics.join("a.heic");
+    let heic = sips(&["-s", "format", "heic"], &raw("a"), &heic).then_some(heic).filter(|p| fs::metadata(p).unwrap().len() > 110_000);
+    eprintln!("HEIC: {heic:?}");
+    let g = photos::find(&photos::roots(), &dupes::Progress::default());
+    assert_eq!(g.len(), 1, "{g:?}");
+    let mut names: Vec<PathBuf> = g[0].files.iter().map(|f| f.path.clone()).collect();
+    names.sort();
+    let mut want: Vec<PathBuf> = [Some(big.clone()), Some(next.clone()), Some(half.clone()), heic].into_iter().flatten().collect();
+    want.sort();
+    assert_eq!(names, want);
+    let best = &g[0].files[g[0].best];
+    assert!((best.w, best.h) == (1600, 1200) && best.path != half);
+    let s = photos::small(&half, 112).unwrap();
+    assert!((s.w, s.h) == (112, 84) && s.rgba.len() == 112 * 84 * 4);
+
+    // the small one goes, and only while the one that stays is as it was
+    let bytes = |p: &Path| fs::metadata(p).unwrap().len();
+    let seen = docnux_core::fmt::now();
+    let d = clean::Duplicate { path: half.clone(), bytes: bytes(&half), stays: vec![(big.clone(), bytes(&big))] };
+    let wrong = clean::Duplicate { stays: vec![(big.clone(), 5)], ..d.clone() };
+    refused(clean::trash_duplicates(&[wrong], seen, &Config::default(), "t"), &half);
+    let r = clean::trash_duplicates(&[d], seen, &Config::default(), "t");
+    assert!(r.removed == 1 && !half.exists() && big.is_file() && r.errors.is_empty(), "{r:?}");
+    assert_eq!(quarantine::list().iter().map(|b| b.entries.len()).sum::<usize>(), 1);
+}

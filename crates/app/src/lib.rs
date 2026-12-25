@@ -68,6 +68,8 @@ struct State {
     dup_prog: Arc<dupes::Progress>,
     snd: sound::Sound,
     dupes: copies::Groups,
+    photos: copies::Groups,
+    photos_open: bool,
     sheet: String,                            // the line of the scan in the details drawer
     lens_at: i64,                             // when the list was made
     lens_path: PathBuf,
@@ -221,7 +223,7 @@ fn receipt(ui: &MainWindow, st: &State) {
     let mut total = None;
     let v: Vec<RLine> = match a.get_page() {
         0 => rules(2), 1 => rules(0), 2 => rules(1),
-        3 => { total = Some(st.dupes.picked().count()); st.dupes.picked().take(RECEIPT_LINES).map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect() }
+        3 => { total = Some(copies::now(st).picked().count()); copies::now(st).picked().take(RECEIPT_LINES).map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect() }
         4 => a.get_bubbles().iter().map(|b| RLine { name: b.name, value: b.size, on: b.selected }).collect(),
         5 => st.large.picked().map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect(),
         6 => { let v = uninst::lines(ui, st); total = Some(v.len()); v.into_iter().take(RECEIPT_LINES).map(|(n, b)| l(&n, fmt::bytes(b))).collect() }
@@ -666,6 +668,7 @@ fn wire(ui: &MainWindow) {
     a.on_dupe_toggle(|i| { ctx(|ui, st| copies::toggle(ui, st, i)); });
     a.on_dupes_all(|on| { ctx(|ui, st| copies::all(ui, st, on)); });
     a.on_dupes_clean(|| { ctx(copies::clean); });
+    a.on_dupes_tab(|i| { ctx(|ui, st| copies::tab(ui, st, i == 1)); });
     a.on_dupes_look(|| { ctx(copies::show); });
 
     // lens
@@ -967,7 +970,7 @@ pub fn run(version: &'static str) {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: Default::default(), hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), photos: Default::default(), photos_open: false, sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
         large: Default::default(), apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], upd: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));

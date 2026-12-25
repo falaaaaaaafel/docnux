@@ -1,16 +1,29 @@
-//! The Duplicates page: files that are the same, in groups. One of each group always stays.
+//! The Duplicates page: files that are the same, and photos that look alike, in groups. One of each group always stays.
 use crate::*;
+use slint::Image;
 use std::ops::RangeInclusive;
 
-pub struct File { pub path: PathBuf, pub bytes: u64, pub on: bool, /// The one the scan would keep
-    pub keep: bool }
+#[derive(Clone, Default)]
+pub struct File {
+    pub path: PathBuf, pub bytes: u64, pub on: bool,
+    /// The one the scan would keep.
+    pub keep: bool,
+    /// Of a photo: a small copy, and its size in points.
+    pub pic: Option<Image>, pub size: (u32, u32),
+}
+/// The same as it comes from the scan: a picture for the window can only be made by the thread that draws it.
+pub struct Photo { pub path: PathBuf, pub bytes: u64, pub keep: bool, pub size: (u32, u32), pub small: Option<(u32, u32, Vec<u8>)> }
 #[derive(Default)]
 pub struct Groups {
     pub all: Vec<Vec<File>>,
     /// Rows on the page: a group, and which of its files. `None` is the heading.
     view: Vec<(usize, Option<usize>)>,
     pub at: i64,
+    done: bool,
 }
+/// The list of the tab that is open.
+pub fn now(st: &State) -> &Groups { if st.photos_open { &st.photos } else { &st.dupes } }
+fn list(st: &mut State) -> &mut Groups { if st.photos_open { &mut st.photos } else { &mut st.dupes } }
 
 fn wasted(g: &[File]) -> u64 { g.iter().filter(|f| !f.keep).map(|f| f.bytes).sum() }
 fn first(g: &[File]) -> &File { g.iter().find(|f| f.keep).unwrap_or(&g[0]) }
@@ -37,7 +50,7 @@ impl Groups {
     }
     /// The ticked files, each with those of its group that have no tick.
     fn jobs(&self) -> Vec<clean::Duplicate> {
-        self.all.iter().flat_map(|g| { let stays: Vec<PathBuf> = g.iter().filter(|f| !f.on).map(|f| f.path.clone()).collect(); g.iter().filter(|f| f.on).map(move |f| clean::Duplicate { path: f.path.clone(), bytes: f.bytes, stays: stays.clone() }) }).collect()
+        self.all.iter().flat_map(|g| { let stays: Vec<(PathBuf, u64)> = g.iter().filter(|f| !f.on).map(|f| (f.path.clone(), f.bytes)).collect(); g.iter().filter(|f| f.on).map(move |f| clean::Duplicate { path: f.path.clone(), bytes: f.bytes, stays: stays.clone() }) }).collect()
     }
     /// Drop files that `gone` names, and groups that are down to one: that is no duplicate any more.
     pub fn drop(&mut self, gone: impl Fn(&File) -> bool) {
@@ -57,18 +70,20 @@ fn busy(ui: &MainWindow) -> bool { let a = ui.global::<AppState>(); a.get_dupe_b
 pub fn show(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     st.last_click = None;
-    st.dupes.sort(&a.get_dupe_query(), a.get_dupe_sort());
+    list(st).sort(&a.get_dupe_query(), a.get_dupe_sort());
+    a.set_dupe_done(now(st).done);
     totals(ui, st);
 }
 
 fn totals(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
-    let d = &st.dupes;
+    let photos = st.photos_open;
+    let d = now(st);
     let rows = d.view.iter().map(|(g, f)| {
         let v = &d.all[*g];
         match f {
-            None => { let n = files::name(&first(v).path); DupRow { kind: 0, icon: file_icon(&n), title: ss(n), sub: ss(""), copies: v.len() as i32, size: ss(fmt::bytes(wasted(v))), checked: false, keep: false, last: false } }
-            Some(i) => { let f = &v[*i]; DupRow { kind: 1, title: ss(""), sub: ss(tilde(&f.path)), copies: 0, size: ss(fmt::bytes(f.bytes)), checked: f.on, keep: f.keep, icon: 0, last: i + 1 == v.len() } }
+            None => { let n = files::name(&first(v).path); DupRow { kind: 0, icon: file_icon(&n), title: ss(n), sub: ss(""), copies: v.len() as i32, size: ss(fmt::bytes(wasted(v))), checked: false, keep: false, last: false, photo: photos, pic: Image::default() } }
+            Some(i) => { let f = &v[*i]; DupRow { kind: 1, title: ss(if photos { files::name(&f.path) } else { String::new() }), sub: ss(if photos { format!("{} × {} · {}", f.size.0, f.size.1, tilde(f.path.parent().unwrap_or(&f.path))) } else { tilde(&f.path) }), copies: 0, size: ss(fmt::bytes(f.bytes)), checked: f.on, keep: f.keep, icon: 0, last: i + 1 == v.len(), photo: photos, pic: f.pic.clone().unwrap_or_default() } }
         }
     }).collect();
     if let Some(m) = sync(a.get_dupes(), rows) { a.set_dupes(m); }
@@ -80,7 +95,8 @@ fn totals(ui: &MainWindow, st: &mut State) {
 pub fn scan(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     if busy(ui) { return; }
-    st.dupes = Groups { at: fmt::now(), ..Groups::default() };
+    let photos = st.photos_open;
+    *list(st) = Groups { at: fmt::now(), ..Groups::default() };
     a.set_dupe_busy(true); a.set_dupe_query(ss(""));
     show(ui, st);
     let pr = Arc::new(dupes::Progress::default()); st.dup_prog = pr.clone();
@@ -91,15 +107,29 @@ pub fn scan(ui: &MainWindow, st: &mut State) {
     }); });
     let min = st.cfg.dup_min_kb * 1024;
     std::thread::spawn(move || {
-        let v = dupes::find(&roots(), min, &pr).into_iter().take(400).map(|g| { let (size, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| File { path: f.path, bytes: size, on: i != keep, keep: i == keep }).collect() }).collect();
+        let v: Vec<Vec<Photo>> = if photos { os::photos(&pr) } else {
+            dupes::find(&roots(), min, &pr).into_iter().take(400).map(|g| { let (bytes, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| Photo { path: f.path, bytes, keep: i == keep, size: (0, 0), small: None }).collect() }).collect()
+        };
         post(move |ui, st| {
             st.dup_timer.stop();
-            st.dupes.all = v;
-            let a = ui.global::<AppState>();
-            a.set_dupe_busy(false); a.set_dupe_done(true);
+            let pic = |(w, h, b): (u32, u32, Vec<u8>)| (b.len() == w as usize * h as usize * 4).then(|| Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&b, w, h)));
+            let d = list(st);
+            // no photo is ticked: which of two is the better one is up to you
+            d.all = v.into_iter().map(|g| g.into_iter().map(|p| File { path: p.path, bytes: p.bytes, on: !photos && !p.keep, keep: p.keep, pic: p.small.and_then(pic), size: p.size }).collect()).collect();
+            d.done = true;
+            ui.global::<AppState>().set_dupe_busy(false);
             show(ui, st);
         });
     });
+}
+
+/// Open the other tab.
+pub fn tab(ui: &MainWindow, st: &mut State, photos: bool) {
+    if busy(ui) { return; }
+    let a = ui.global::<AppState>();
+    st.photos_open = photos;
+    a.set_dupe_tab(photos as i32); a.set_dupe_query(ss(""));
+    show(ui, st);
 }
 
 /// Where your own files are.
@@ -111,29 +141,32 @@ fn roots() -> Vec<PathBuf> {
 
 pub fn toggle(ui: &MainWindow, st: &mut State, i: i32) {
     if busy(ui) { return; }
-    let len = st.dupes.view.len();
+    let len = now(st).view.len();
     let Some((i, span)) = pick::click(ui, st, i, len) else { return };
-    let Some(f) = st.dupes.row(i) else { return };
+    let Some(f) = now(st).row(i) else { return };
     let to = !f.on;
-    if !st.dupes.tick(span, to) { toast(ui, st, "One copy of each always stays"); }
+    if !list(st).tick(span, to) { toast(ui, st, "One of each always stays"); }
     totals(ui, st);
 }
 
 pub fn all(ui: &MainWindow, st: &mut State, to: bool) {
     if busy(ui) { return; }
     // all of them, except the copy that the scan chose to keep. "Clear" also reaches what a search hides
-    if to { let v = st.dupes.view.clone(); for (g, f) in v { if let Some(f) = f { let f = &mut st.dupes.all[g][f]; f.on = !f.keep; } } } else { for f in st.dupes.all.iter_mut().flatten() { f.on = false; } }
+    let d = list(st);
+    if to { let v = d.view.clone(); for (g, f) in v { if let Some(f) = f { let f = &mut d.all[g][f]; f.on = !f.keep; } } } else { for f in d.all.iter_mut().flatten() { f.on = false; } }
     totals(ui, st);
 }
 
 pub fn clean(ui: &MainWindow, st: &mut State) {
-    let (list, seen, dry) = (st.dupes.jobs(), st.dupes.at, st.cfg.dry_run);
+    let photos = st.photos_open;
+    let (list, seen, dry) = (now(st).jobs(), now(st).at, st.cfg.dry_run);
     if list.is_empty() || busy(ui) { return; }
-    unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_duplicates(&list, seen, cfg, "Duplicates"), move |ui, st, rep| {
+    unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_duplicates(&list, seen, cfg, if photos { "Similar photos" } else { "Duplicates" }), move |ui, st, rep| {
         report(ui, st, &rep, dry);
         if dry { return; }
         st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
-        st.dupes.drop(|f| f.on && gone(&f.path));
+        // what went can stand in both lists
+        for d in [&mut st.dupes, &mut st.photos] { d.drop(|f| gone(&f.path)); }
         show(ui, st);
     }));
 }
@@ -142,7 +175,7 @@ pub fn clean(ui: &MainWindow, st: &mut State) {
 mod tests {
     use super::*;
     fn groups(v: &[&[(&str, bool)]]) -> Groups {
-        let mut g = Groups { all: v.iter().map(|g| g.iter().enumerate().map(|(i, (p, on))| File { path: p.into(), bytes: 7, on: *on, keep: i == 0 }).collect()).collect(), ..Groups::default() };
+        let mut g = Groups { all: v.iter().map(|g| g.iter().enumerate().map(|(i, (p, on))| File { path: p.into(), bytes: 7, on: *on, keep: i == 0, ..File::default() }).collect()).collect(), ..Groups::default() };
         g.sort("", 0);
         g
     }
@@ -151,7 +184,7 @@ mod tests {
     #[test]
     fn each_copy_knows_what_stays() {
         let v = groups(&[&[("/a", true), ("/b", false), ("/c", true)], &[("/d", false), ("/e", true)]]).jobs();
-        let got: Vec<(&str, Vec<&str>)> = v.iter().map(|d| (d.path.to_str().unwrap(), d.stays.iter().map(|p| p.to_str().unwrap()).collect())).collect();
+        let got: Vec<(&str, Vec<&str>)> = v.iter().map(|d| (d.path.to_str().unwrap(), d.stays.iter().map(|p| p.0.to_str().unwrap()).collect())).collect();
         assert_eq!(got, [("/a", vec!["/b"]), ("/c", vec!["/b"]), ("/e", vec!["/d"])]);
     }
 

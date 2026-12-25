@@ -16,7 +16,7 @@ fn row(ui: &MainWindow, st: &State, list: i32, i: usize) -> Option<(PathBuf, Ent
     match list {
         LARGE => path(&st.large.row(i)?.path),
         MEDIA => path(&st.media.row(i)?.path),
-        COPIES => path(&st.dupes.row(i)?.path),
+        COPIES => path(&copies::now(st).row(i)?.path),
         APPS => { let a = uninst::row_app(ui, st, i)?; let (id, p) = (os::app_id(a), os::app_place(a)); if id.contains('.') { Some((p, Entry { kind: Kind::App, id: id.into(), name: a.name.clone() })) } else { path(&p) } }
         PARTS => path(&uninst::part(st, i)?.path),
         DETAILS => match &st.findings.iter().find(|f| f.id == st.sheet)?.items.get(i)?.target { scan::Target::Path(p) => path(p), _ => None },
@@ -46,7 +46,7 @@ pub fn add(ui: &MainWindow, st: &mut State, v: Vec<Entry>) {
     // the lists on the pages follow at once
     st.large.all.retain(|f| os::offered(&f.path));
     st.media.all.retain(|f| os::offered(&f.path));
-    st.dupes.drop(|f| !os::offered(&f.path));
+    for d in [&mut st.dupes, &mut st.photos] { d.drop(|f| !os::offered(&f.path)); }
     let left = ignore::now();
     st.findings.retain_mut(|f| {
         let n = f.items.len();

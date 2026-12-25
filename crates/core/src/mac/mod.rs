@@ -22,6 +22,7 @@ pub mod live;
 pub mod makers;
 pub mod models;
 pub mod package;
+pub mod photos;
 pub mod pkg;
 pub mod rules;
 pub mod service;

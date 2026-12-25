@@ -96,10 +96,7 @@ fn when(s: &str) -> Option<i64> {
     let n: Vec<i64> = s.trim().split([' ', '-', ':', '+']).filter(|x| !x.is_empty()).map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let [y, m, d, h, min, sec, 0] = n[..] else { return None };
     if !(1970..3000).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) { return None; }
-    // days from the calendar date, counting years from March
-    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
-    let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719468;
-    Some(days * 86400 + h * 3600 + min * 60 + sec)
+    Some(fmt::days(y, m, d) * 86400 + h * 3600 + min * 60 + sec)
 }
 
 /// The app at `p`, without its size. `None` for DocMac itself and for what belongs to macOS.

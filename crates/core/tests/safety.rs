@@ -270,7 +270,7 @@ fn a_duplicate_only_goes_while_another_copy_is_there() {
     let (a, b, c) = (f("a"), f("b"), f("c"));
     let now = docnux_core::fmt::now();
     let cfg = Config::default();
-    let dup = |p: &PathBuf, stays: &[&PathBuf]| clean::Duplicate { path: p.clone(), bytes: 4, stays: stays.iter().map(|p| (*p).clone()).collect() };
+    let dup = |p: &PathBuf, stays: &[&PathBuf]| clean::Duplicate { path: p.clone(), bytes: 4, stays: stays.iter().map(|p| ((*p).clone(), 4)).collect() };
     let go = |v: &[clean::Duplicate], seen: i64| clean::trash_duplicates(v, seen, &cfg, "t");
     // the copy that was to stay is gone, is another file now, or was never named
     fs::remove_file(&c).unwrap();

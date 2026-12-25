@@ -1831,3 +1831,45 @@ msgstr "Tidak ada pembaruan"
 #: ui/pages.slint
 msgid "DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself."
 msgstr "DocMac hanya memeriksa. Anda memasang pembaruan di Pengaturan Sistem, lewat Homebrew, atau di aplikasinya sendiri."
+
+#: ui/pages.slint
+msgid "{n} photo, {} to gain"
+msgid_plural "{n} photos, {} to gain"
+msgstr[0] "{n} foto, {} bisa dihemat"
+
+#: ui/pages.slint
+msgid "Best one"
+msgstr "Terbaik"
+
+#: ui/pages.slint
+msgid "{n} group, {} to gain"
+msgid_plural "{n} groups, {} to gain"
+msgstr[0] "{n} grup, {} bisa dihemat"
+
+#: ui/pages.slint
+msgid "Photos in your folders that look nearly the same"
+msgstr "Foto di folder Anda yang hampir sama"
+
+#: ui/pages.slint
+msgid "Identical files"
+msgstr "File identik"
+
+#: ui/pages.slint
+msgid "Similar photos"
+msgstr "Foto mirip"
+
+#: ui/pages.slint
+msgid "Comparing photos"
+msgstr "Membandingkan foto"
+
+#: ui/pages.slint
+msgid "No similar photos"
+msgstr "Tidak ada foto mirip"
+
+#: ui/pages.slint
+msgid "Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes."
+msgstr "Mencari di Gambar, Desktop, Unduhan, dan Dokumen, tetapi tidak pernah di perpustakaan aplikasi Foto. Anda yang memilih apa yang dihapus."
+
+#: ui/pages.slint
+msgid "Find similar photos"
+msgstr "Cari foto mirip"

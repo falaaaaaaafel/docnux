@@ -2,7 +2,7 @@ export struct RuleRow { id: string, name: string, desc: string, size: string, co
 export struct RLine { name: string, value: string, on: bool }  // one line of the receipt; an empty name reads "Everything else". `on` is its tick, where lines have one
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
-export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool }
+export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool, photo: bool, pic: image }
 // Space Lens entry: a circle, centre and radius on the packed canvas. `rest` stands for everything too small to show.
 export struct Bubble { x: float, y: float, r: float, name: string, size: string, is-dir: bool, rest: bool, selected: bool, pct: string }
 export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
@@ -102,6 +102,7 @@ export global AppState {
 
     // duplicates
     in-out property <[DupRow]> dupes: [];
+    in-out property <int> dupe-tab: 0;         // 0 the same, 1 photos that look alike
     in-out property <bool> dupe-busy: false;
     in-out property <bool> dupe-done: false;
     in-out property <int> dupe-phase: 0;
@@ -302,6 +303,7 @@ export global AppState {
     callback open-detail(string);
     callback close-sheet();
     callback dupes-scan();
+    callback dupes-tab(int);
     callback dupe-toggle(int);
     callback dupes-all(bool);
     callback dupes-clean();

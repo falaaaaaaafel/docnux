@@ -59,6 +59,19 @@ pub fn open_update(what: &str) {
     std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg(what).status(); });
 }
 
+/// Photos that look alike, the most to gain first, each with a small copy to show.
+pub fn photos(pr: &dupes::Progress) -> Vec<Vec<copies::Photo>> {
+    use docnux_core::mac::photos;
+    use rayon::prelude::*;
+    let mut v = photos::find(&photos::roots(), pr);
+    v.sort_by_key(|g| std::cmp::Reverse(g.files.iter().enumerate().filter(|f| f.0 != g.best).map(|f| f.1.bytes).sum::<u64>()));
+    v.truncate(400);
+    v.into_par_iter().map(|g| { let best = g.best; g.files.into_par_iter().enumerate().map(|(i, p)| {
+        let small = photos::small(&p.path, 112).map(|s| (s.w, s.h, s.rgba));
+        copies::Photo { path: p.path, bytes: p.bytes, keep: i == best, size: (p.w, p.h), small }
+    }).collect() }).collect()
+}
+
 /// The title bar takes the colours of the app, not those of the Mac.
 pub fn frame(ui: &MainWindow) {
     let Some(m) = MainThreadMarker::new() else { return };

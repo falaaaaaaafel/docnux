@@ -37,6 +37,8 @@ pub mod proto;
 pub mod quarantine;
 pub mod risk;
 pub mod scan;
+#[cfg(any(target_os = "macos", test))]
+pub mod similar;
 #[cfg_attr(target_os = "macos", path = "mac/schedule.rs")]
 pub mod schedule;
 #[cfg_attr(target_os = "macos", path = "mac/startup.rs")]
