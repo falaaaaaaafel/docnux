@@ -74,7 +74,7 @@ The pictures use a made-up home folder.
 <table>
 <tr>
 <td width="50%"><img src="screens/junk.webp" alt="System Junk: caches, logs, Xcode data and simulators with their rating and size"><br><b>System Junk</b><br>Caches, logs, Xcode data, Homebrew downloads and forgotten build folders. <b>Pick by size</b> selects just enough to free what you need.</td>
-<td width="50%"><img src="screens/privacy.webp" alt="Privacy: browser caches and shell history"><br><b>Privacy</b><br>Browser caches, history, cookies and recent items. History and cookies are never picked for you. A second tab shows <a href="#permissions">what apps may do</a>.</td>
+<td width="50%"><img src="screens/privacy.webp" alt="Privacy: caches, history, open tabs and cookies of browsers"><br><b>Privacy</b><br>Browser caches, history, cookies and recent items. History and cookies are never picked for you. A second tab shows <a href="#permissions">what apps may do</a>.</td>
 </tr>
 <tr>
 <td><img src="screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside.</td>
@@ -82,11 +82,15 @@ The pictures use a made-up home folder.
 </tr>
 <tr>
 <td><img src="screens/media.webp" alt="Media and Downloads: old installers, archives and screenshots"><br><b>Media & Downloads</b><br>Old screenshots, disk images, archives and downloads you forgot about.</td>
-<td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept. A second tab finds photos that look nearly the same, and ticks none of them.</td>
+<td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept.</td>
 </tr>
 <tr>
-<td><img src="screens/apps.webp" alt="Uninstaller: four apps ticked, and a receipt that adds them up"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. [More below](#uninstalling).</td>
+<td><img src="screens/apps.webp" alt="Uninstaller: four apps ticked, and a receipt that adds them up"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. <a href="#uninstalling">More below</a>.</td>
 <td><img src="screens/doctor.webp" alt="Mac Doctor: a score, and a list of checks"><br><b>Mac Doctor</b><br>Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing.</td>
+</tr>
+<tr>
+<td><img src="screens/photos.webp" alt="Similar photos: pairs of pictures with their size, the better one marked Best one, none ticked"><br><b>Similar photos</b><br>Shots that look nearly the same, side by side. You choose which one goes.</td>
+<td><img src="screens/updates.webp" alt="Updates: new versions of macOS and of Homebrew packages, each with where it comes from"><br><b>Updates</b><br>New versions from Apple, Homebrew, the App Store and the makers of your apps. <a href="#updates">More below</a>.</td>
 </tr>
 <tr>
 <td><img src="screens/monitor.webp" alt="Monitor: CPU, memory, disk, network and top processes"><br><b>Monitor</b><br>Processor, memory, network and heat every second, with the busiest programs.</td>
@@ -101,6 +105,8 @@ There is also **Malware** (with ClamAV, if you install it), **Startup** (what ap
 **Leave it alone.** Right-click a row and choose **Always leave alone**, and DocMac never offers it again. **Settings → Ignore list** shows what is on it, and takes files, folders and apps too. A right-click also shows a file in Finder, or opens it in Quick Look.
 
 ### In the menu bar
+
+<img src="screens/menu.webp" width="331" alt="The menu of DocMac: processor, memory, disk and network, the two busiest apps, and Open DocMac, Run Smart Scan, Maintenance and Quit">
 
 Closing the window hides DocMac. It stays in the menu bar and in the Dock until you quit it with ⌘Q. The menu shows processor, memory, disk, battery and network, and the apps that use the most, with a way to quit them. In Settings you choose what stands next to the icon. DocMac tells you when the disk is nearly full or memory runs out, and offers to clean up after an app you moved to the Trash. You can turn that off.
 
