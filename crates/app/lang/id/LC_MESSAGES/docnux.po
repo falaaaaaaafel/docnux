@@ -1669,7 +1669,7 @@ msgstr "Membantu saat sebuah situs tidak terbuka padahal internet jalan."
 
 #: ui/pages.slint
 msgid "Helps when a search misses files. Searching is slow until the new index is ready."
-msgstr "Membantu saat pencarian melewatkan berkas. Pencarian lambat sampai indeks baru siap."
+msgstr "Membantu saat pencarian melewatkan file. Pencarian lambat sampai indeks baru siap."
 
 #: ui/pages.slint
 msgid "Gives back the space that Time Machine uses on this disk. The backups on your other disk stay."
@@ -2307,7 +2307,7 @@ msgstr[0] "Karantina dimatikan di Pengaturan, sehingga Anda tidak akan bisa memu
 
 #: ui/app.slint
 msgid "The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."
-msgstr "Snapshot lokal Time Machine ikut dihapus. Isinya berkas Anda seperti beberapa jam terakhir. Cadangan di disk lain tetap ada."
+msgstr "Snapshot lokal Time Machine ikut dihapus. Isinya file Anda seperti beberapa jam terakhir. Cadangan di disk lain tetap ada."
 
 #: ui/state.slint
 msgid "No answer from {}. Try again later."

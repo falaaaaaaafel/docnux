@@ -68,7 +68,7 @@ quarantine/1766520000/
 └── 1
 ```
 
-Files on the same disk are moved. Files on another disk are copied with their permissions and dates, then removed. Restoring puts each file back and skips any place where a newer file exists now. Batches older than your limit are deleted when Docnux starts.
+Files on the same disk are moved. Files on another disk are copied with their permissions and dates, then removed. Restoring puts each file back and skips any place where a newer file exists now. An SQLite database and the files beside it that hold its newest changes only go and come back together. Batches older than your limit are deleted when Docnux starts.
 
 ## The helper
 

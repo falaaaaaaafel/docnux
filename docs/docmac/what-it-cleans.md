@@ -29,7 +29,7 @@ Something that changed after the scan stays, unless it is on the ⚡ list. Quara
 | `sys-crash` | Reports about programs that stopped or got stuck | `/Library/Logs/DiagnosticReports` | 7 days | ✋ 🔑 |
 | `sys-broken` | Services that start with the Mac, but whose program is gone | `/Library/LaunchDaemons`, `/Library/LaunchAgents` | 1 day | ✋ 🔑 |
 | `broken-login` | Login items whose program is gone | `~/Library/LaunchAgents` | 1 day | |
-| `broken-prefs` | Settings files that neither macOS nor their app can read | `~/Library/Preferences` | 1 day | |
+| `broken-prefs` | Settings files that are empty or damaged, so macOS cannot read them | `~/Library/Preferences` | 1 day | ✋ |
 | `mail-downloads` | Copies of mail attachments you opened. The message keeps its own. | Mail Downloads | – | ✋ 🔒 |
 
 ## Apps
