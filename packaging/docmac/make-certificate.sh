@@ -235,6 +235,9 @@ give() {
   copy ""
 }
 
+# On some desktops xdg-open waits until the window it opened is closed, and the guide would hang there.
+if command -v xdg-open >/dev/null 2>&1; then xdg-open() { command xdg-open "$@" >/dev/null 2>&1 & }; fi
+
 TOTAL_STAGES=3
 
 PASTE="Ctrl+V"; if [[ "$(uname -s)" == Darwin ]]; then PASTE="⌘V"; fi
@@ -262,7 +265,7 @@ step "Put DocMac.p12 and password.txt in your password manager, or on a disk tha
 step "Then delete the folder “$KEEP”."
 warn "Never put them in the repository or in a chat. With them, others can sign as DocMac."
 note "If you ever lose them, run this again. People then have to allow Full Disk Access once more."
-if [[ -t 0 ]]; then { open "$KEEP" || xdg-open "$KEEP"; } >/dev/null 2>&1 || true; fi
+if [[ -t 0 ]]; then { if [[ "$(uname -s)" == Darwin ]]; then open "$KEEP"; else xdg-open "$KEEP"; fi; } >/dev/null 2>&1 || true; fi
 pause
 
 finish
