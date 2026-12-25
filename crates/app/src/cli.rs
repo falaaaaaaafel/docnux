@@ -72,7 +72,7 @@ pub fn run(args: &[String], version: &str) -> bool {
         let sum: u64 = sel.iter().map(|x| x.bytes).sum();
         println!("Cleaning {} categories ({}){}", sel.len(), fmt::bytes(sum), if cfg.dry_run { " [dry-run]" } else { "" });
         let rep = clean::clean(&sel, &cfg, &d, "Command line", &|_| {});
-        println!("Removed: {} in {} items", fmt::bytes(rep.freed), rep.removed);
+        println!("{}: {} in {} items", if cfg.dry_run { "Would remove" } else { "Removed" }, fmt::bytes(rep.freed), rep.removed);
         if rep.quarantined > 0 { println!("{} of it is in Quarantine. Restore it from the app.", fmt::bytes(rep.quarantined)); }
         for e in rep.errors.iter().take(10) { eprintln!("  ! {e}"); }
     }

@@ -44,6 +44,7 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - Fixed: Docnux Doctor could run another fix than the one it showed, if the checks ran again while the question was open
 - Fixed: a database could be moved or restored without the files that belong to it, and lose its newest changes. They now go and come back together.
 - Fixed: Quarantine deleted for good while dry run was on
+- Fixed: `docnux --clean --dry-run` said "Removed", although nothing was
 - Fixed: files in Quarantine counted as freed space right after a cleanup, although they still take up room
 - Fixed: Duplicates left out all groups after the first 400 without saying so. The total now counts them.
 - Fixed: Duplicates said there were none when it was not allowed to read a folder
