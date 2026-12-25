@@ -1,8 +1,11 @@
 //! The app, for Docnux and for DocMac. What the two systems do differently is in `os`.
 mod anim;
 mod cli;
+mod copies;
+mod files;
 mod held;
 mod icon_ids;
+mod leave;
 #[cfg_attr(target_os = "macos", path = "mac.rs")]
 #[cfg_attr(not(target_os = "macos"), path = "linux.rs")]
 mod os;
@@ -38,8 +41,7 @@ struct State {
     motion_timer: Timer,
     pending: Option<Ask>,
     checks: Vec<doctor::Check>,
-    media: Vec<media::Item>,
-    media_checked: Vec<bool>,
+    media: files::Files,
     hist: history::Hist,
     pending_fix: Option<usize>,
     cfg: Config,
@@ -62,17 +64,13 @@ struct State {
     grant_timer: Timer,                       // watches for Full Disk Access while the user is in System Settings
     dup_prog: Arc<dupes::Progress>,
     snd: sound::Sound,
-    dup_rows: Vec<(usize, Option<(PathBuf, u64)>)>,
-    dup_checked: Vec<bool>,
-    dup_at: i64,                              // when each list was made
-    lens_at: i64,
-    large_at: i64,
-    media_at: i64,
+    dupes: copies::Groups,
+    sheet: String,                            // the line of the scan in the details drawer
+    lens_at: i64,                             // when the list was made
     lens_path: PathBuf,
     lens_nodes: Vec<Option<lens::Node>>,
     lens_checked: Vec<bool>,
-    large: Vec<lens::Big>,
-    large_checked: Vec<bool>,
+    large: files::Files,
     apps: uninst::Page,
     held: Vec<quarantine::Batch>,
     held_picked: HashSet<held::Key>,
@@ -215,22 +213,17 @@ const RECEIPT_LINES: usize = 60;
 fn receipt(ui: &MainWindow, st: &State) {
     let a = ui.global::<AppState>();
     let l = |n: &str, v: String| RLine { name: ss(n), value: ss(v), on: false };
-    let file = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let rules = |scope: i32| st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id)).map(|f| l(&f.name, fmt::bytes(f.bytes))).collect::<Vec<_>>();
     let mut total = None;
     let v: Vec<RLine> = match a.get_page() {
         0 => rules(2), 1 => rules(0), 2 => rules(1),
-        3 => {
-            let picked = || st.dup_rows.iter().zip(&st.dup_checked).filter(|(_, c)| **c).filter_map(|(r, _)| r.1.as_ref());
-            total = Some(picked().count());
-            picked().take(RECEIPT_LINES).map(|(p, b)| l(&file(p), fmt::bytes(*b))).collect()
-        }
+        3 => { total = Some(st.dupes.picked().count()); st.dupes.picked().take(RECEIPT_LINES).map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect() }
         4 => a.get_bubbles().iter().map(|b| RLine { name: b.name, value: b.size, on: b.selected }).collect(),
-        5 => st.large.iter().zip(&st.large_checked).filter(|(_, c)| **c).map(|(b, _)| l(&file(&b.path), fmt::bytes(b.bytes))).collect(),
+        5 => st.large.picked().map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect(),
         6 => { let v = uninst::lines(ui, st); total = Some(v.len()); v.into_iter().take(RECEIPT_LINES).map(|(n, b)| l(&n, fmt::bytes(b))).collect() }
         7 => st.startup.iter().filter(|e| e.enabled).map(|e| l(&e.name, String::new())).collect(),
         9 => a.get_qrows().iter().map(|q| RLine { name: q.label, value: q.size, on: q.checked }).collect(),
-        11 => st.media.iter().zip(&st.media_checked).filter(|(_, c)| **c).map(|(b, _)| l(&file(&b.path), fmt::bytes(b.bytes))).collect(),
+        11 => st.media.picked().map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect(),
         13 => a.get_hist_rows().iter().map(|h| l(&format!("{}, {}", h.label, h.when), h.freed.to_string())).collect(),
         14 => a.get_mal_rows().iter().map(|r| RLine { name: r.title, value: r.tag, on: false }).collect(),
         15 => {
@@ -460,15 +453,6 @@ fn start_doctor(ui: &MainWindow, st: &mut State) {
         });
 }
 
-fn media_totals(ui: &MainWindow, st: &State) {
-    let a = ui.global::<AppState>();
-    pick::show_files(a.get_media(), &st.media_checked);
-    let (mut b, mut n) = (0u64, 0);
-    for (i, f) in st.media.iter().enumerate() { if st.media_checked[i] { b += f.bytes; n += 1; } }
-    a.set_media_sel_text(ss(fmt::bytes(b))); a.set_media_sel_count(n);
-    receipt(ui, st);
-}
-
 fn load_startup(ui: &MainWindow, st: &mut State) {
     st.startup = startup::list();
     ui.global::<AppState>().set_startup(model(st.startup.iter().map(|e| StartRow { name: ss(e.name.clone()), desc: ss(e.desc.clone()), enabled: e.enabled,
@@ -606,6 +590,29 @@ fn report(ui: &MainWindow, st: &mut State, rep: &clean::Report, dry: bool) {
     show_results(ui, &report_msg(rep, dry), rep.errors.iter().take(200).map(row).collect());
 }
 
+/// Fill the drawer with the line of the scan that `st.sheet` names, and open it.
+fn details(ui: &MainWindow, st: &State) {
+    let Some(f) = st.findings.iter().find(|f| f.id == st.sheet) else { return };
+    let a = ui.global::<AppState>();
+    let tier = risk::tier(f.risk);
+    a.set_sheet_title(ss(f.name.clone()));
+    a.set_sheet_size(ss(fmt::bytes(f.bytes))); a.set_sheet_cat(ss(f.cat.label()));
+    a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
+    a.set_sheet_action(ss(if f.hold == Hold::ViewOnly { f.desc.clone() } else if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
+        _ if st.cfg.quarantine_days == 0 && f.scope != Scope::System => "Deleted for good, because Quarantine is off in Settings.".to_string(),
+        // only a fixed list of caches is deleted without a stop in Quarantine
+        Tier::Safe if !f.direct => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
+        Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
+        // only files in the home folder can be quarantined
+        _ if f.scope == Scope::System => "A system item: it is deleted directly and does not go to Quarantine.".to_string(),
+        Tier::Review => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
+        Tier::Risky => "Not selected automatically. If you select it anyway, it is quarantined first.".to_string() } }));
+    a.set_sheet_reasons(model(reasons(f)));
+    a.set_sheet_items(model(f.items.iter().take(80).map(|i| ItemRow { name: ss(i.name.clone()), size: ss(fmt::bytes(i.bytes)),
+        age: ss(format!("{}, {} {}", fmt::age(i.age_days), i.files, if i.files == 1 { "file" } else { "files" })), tier: risk::tier(i.risk) as i32 }).collect()));
+    a.set_sheet_id(ss(&st.sheet)); a.set_sheet_open(true);
+}
+
 fn wire(ui: &MainWindow) {
     let a = ui.global::<AppState>();
     a.on_nav(|p| { ctx(|ui, st| { if ui.global::<AppState>().get_page() != p { st.snd.play(sound::Sfx::Nav); } nav(ui, st, p) }); });
@@ -638,108 +645,15 @@ fn wire(ui: &MainWindow) {
         st.selected = pick.into_iter().map(|i| st.findings[i].id.clone()).chain(keep_priv).collect();
         refresh(ui, st);
     }); });
-    a.on_open_detail(|id| { ctx(|ui, st| {
-        let Some(f) = st.findings.iter().find(|f| f.id == id.as_str()) else { return };
-        let a = ui.global::<AppState>();
-        let tier = risk::tier(f.risk);
-        a.set_sheet_title(ss(f.name.clone()));
-        a.set_sheet_size(ss(fmt::bytes(f.bytes))); a.set_sheet_cat(ss(f.cat.label()));
-        a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
-        a.set_sheet_action(ss(if f.hold == Hold::ViewOnly { f.desc.clone() } else if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
-            _ if st.cfg.quarantine_days == 0 && f.scope != Scope::System => "Deleted for good, because Quarantine is off in Settings.".to_string(),
-            // only a fixed list of caches is deleted without a stop in Quarantine
-            Tier::Safe if !f.direct => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
-            Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
-            // only files in the home folder can be quarantined
-            _ if f.scope == Scope::System => "A system item: it is deleted directly and does not go to Quarantine.".to_string(),
-            Tier::Review => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
-            Tier::Risky => "Not selected automatically. If you select it anyway, it is quarantined first.".to_string() } }));
-        a.set_sheet_reasons(model(reasons(f)));
-        a.set_sheet_items(model(f.items.iter().take(80).map(|i| ItemRow { name: ss(i.name.clone()), size: ss(fmt::bytes(i.bytes)),
-            age: ss(format!("{}, {} {}", fmt::age(i.age_days), i.files, if i.files == 1 { "file" } else { "files" })), tier: risk::tier(i.risk) as i32 }).collect()));
-        a.set_sheet_open(true);
-    }); });
+    a.on_open_detail(|id| { ctx(|ui, st| { st.sheet = id.to_string(); details(ui, st); }); });
     a.on_close_sheet(|| { ctx(|ui, _| ui.global::<AppState>().set_sheet_open(false)); });
 
     // duplicates
-    a.on_dupes_scan(|| { ctx(|ui, st| {
-        let a = ui.global::<AppState>();
-        if a.get_dupe_busy() || a.get_moving() { return; }
-        a.set_dupe_busy(true); a.set_dupes(model(vec![])); a.set_dupe_sel_count(0); st.dup_at = fmt::now();
-        let pr = Arc::new(dupes::Progress::default()); st.dup_prog = pr.clone();
-        let p2 = pr.clone();
-        st.dup_timer.start(TimerMode::Repeated, Duration::from_millis(150), move || { ctx(|ui, _| {
-            let a = ui.global::<AppState>();
-            a.set_dupe_phase(p2.phase.load(Ordering::Relaxed) as i32); a.set_dupe_scanned(p2.scanned.load(Ordering::Relaxed) as i32);
-        }); });
-        let min = st.cfg.dup_min_kb * 1024;
-        let home = paths::home();
-        let roots: Vec<PathBuf> = ["Documents", "Downloads", "Pictures", "Music", "Videos", "Movies", "Desktop", "Dokumen", "Unduhan", "Gambar", "Musik"].iter().map(|d| home.join(d)).filter(|p| p.is_dir()).collect();
-        let roots = if roots.is_empty() { vec![home] } else { roots };
-        std::thread::spawn(move || {
-            let groups = dupes::find(&roots, min, &pr);
-            post(move |ui, st| {
-                st.dup_timer.stop();
-                let a = ui.global::<AppState>();
-                let mut rows = vec![]; st.dup_rows.clear(); st.dup_checked.clear();
-                let wasted: u64 = groups.iter().map(|g| g.wasted()).sum();
-                for (gi, g) in groups.iter().take(400).enumerate() {
-                    let kn = g.files[g.keep].path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    rows.push(DupRow { kind: 0, icon: file_icon(&kn), title: ss(kn), sub: ss(""), copies: g.files.len() as i32, size: ss(fmt::bytes(g.wasted())), checked: false, keep: false, last: false });
-                    st.dup_rows.push((gi, None)); st.dup_checked.push(false);
-                    for (fi, f) in g.files.iter().enumerate() {
-                        let chk = fi != g.keep;
-                        rows.push(DupRow { kind: 1, title: ss(""), sub: ss(tilde(&f.path)), copies: 0, size: ss(fmt::bytes(g.size)), checked: chk, keep: fi == g.keep, icon: 0, last: fi + 1 == g.files.len() });
-                        st.dup_rows.push((gi, Some((f.path.clone(), g.size)))); st.dup_checked.push(chk);
-                    }
-                }
-                a.set_dupes(model(rows));
-                a.set_dupe_busy(false); a.set_dupe_done(true);
-                a.set_dupe_groups(groups.len() as i32); a.set_dupe_wasted(ss(fmt::bytes(wasted)));
-                st.last_click = None;
-                dup_totals(ui, st);
-            });
-        });
-    }); });
-    a.on_dupe_toggle(|i| { ctx(|ui, st| {
-        if moving(ui) { return; }
-        let len = st.dup_rows.len();
-        let Some((i, span)) = pick::click(ui, st, i, len) else { return };
-        if st.dup_rows[i].1.is_none() { return; }
-        let to = !st.dup_checked[i];
-        if !pick::tick_copies(&copies(st), &mut st.dup_checked, span, to) { toast(ui, st, "One copy of each always stays"); }
-        dup_totals(ui, st);
-    }); });
-    a.on_dupes_all(|on| { ctx(|ui, st| {
-        if moving(ui) { return; }
-        // all of them, except the copy that the scan chose to keep
-        let rows = ui.global::<AppState>().get_dupes();
-        for i in 0..st.dup_rows.len() { st.dup_checked[i] = on && st.dup_rows[i].1.is_some() && rows.row_data(i).is_some_and(|r| !r.keep); }
-        dup_totals(ui, st);
-    }); });
-    a.on_dupes_clean(|| { ctx(|ui, st| {
-        let seen = st.dup_at;
-        let list = pick::duplicates(&st.dup_rows, &st.dup_checked);
-        if list.is_empty() || moving(ui) { return; }
-        let dry = st.cfg.dry_run;
-        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_duplicates(&list, seen, cfg, "Duplicates"), move |ui, st, rep| {
-            report(ui, st, &rep, dry);
-            if !dry { st.last_click = None; st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
-                let a = ui.global::<AppState>();
-                let mut keep_rows = vec![]; let mut nr = vec![]; let mut nc = vec![];
-                let model_rows = a.get_dupes();
-                for i in 0..st.dup_rows.len() {
-                    if st.dup_checked[i] && st.dup_rows[i].1.as_ref().is_some_and(|(p, _)| gone(p)) { continue; }
-                    if let Some(r) = model_rows.row_data(i) { keep_rows.push(r); nr.push(st.dup_rows[i].clone()); nc.push(st.dup_checked[i]); }
-                }
-                st.dup_rows = nr; st.dup_checked = nc; prune_groups(&mut keep_rows, st);
-                a.set_dupe_groups(keep_rows.iter().filter(|r| r.kind == 0).count() as i32);
-                let left: u64 = { let mut n: std::collections::HashMap<usize, (u64, u64)> = Default::default(); for r in &st.dup_rows { if let Some((_, b)) = &r.1 { let e = n.entry(r.0).or_default(); e.0 += 1; e.1 = *b; } } n.values().map(|(c, b)| (c - 1) * b).sum() };
-                a.set_dupe_wasted(ss(fmt::bytes(left)));
-                a.set_dupes(model(keep_rows)); dup_totals(ui, st);
-            }
-        }));
-    }); });
+    a.on_dupes_scan(|| { ctx(copies::scan); });
+    a.on_dupe_toggle(|i| { ctx(|ui, st| copies::toggle(ui, st, i)); });
+    a.on_dupes_all(|on| { ctx(|ui, st| copies::all(ui, st, on)); });
+    a.on_dupes_clean(|| { ctx(copies::clean); });
+    a.on_dupes_look(|| { ctx(copies::show); });
 
     // lens
     a.on_lens_click(|i| { ctx(|ui, st| {
@@ -780,104 +694,26 @@ fn wire(ui: &MainWindow) {
     }); });
 
     // large files
-    a.on_large_scan(|| { ctx(|ui, st| {
-        let a = ui.global::<AppState>();
-        if a.get_large_busy() || a.get_moving() { return; }
-        a.set_large_busy(true); a.set_large(model(vec![])); a.set_large_sel_count(0); st.large_at = fmt::now();
-        let min = st.cfg.large_min_mb * 1024 * 1024;
-        let home = paths::home();
-        std::thread::spawn(move || {
-            let v = lens::largest(&[home], min, 150, fmt::now());
-            post(move |ui, st| {
-                let a = ui.global::<AppState>();
-                let tot: u64 = v.iter().map(|b| b.bytes).sum();
-                a.set_large(model(v.iter().map(|b| FileRow { name: ss(b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
-                    sub: ss(b.path.parent().map(tilde).unwrap_or_default()), size: ss(fmt::bytes(b.bytes)),
-                    age: ss(fmt::age(b.mtime_days)), checked: false, icon: file_icon(&b.path.to_string_lossy()) }).collect()));
-                a.set_large_total(ss(fmt::bytes(tot))); a.set_large_done(true);
-                st.large_checked = vec![false; v.len()]; st.large = v;
-                st.last_click = None;
-                a.set_large_busy(false); large_totals(ui, st);
-            });
-        });
-    }); });
-    a.on_large_toggle(|i| { ctx(|ui, st| {
-        if moving(ui) { return; }
-        let len = st.large_checked.len();
-        let Some((i, span)) = pick::click(ui, st, i, len) else { return };
-        let to = !st.large_checked[i];
-        st.large_checked[span].fill(to);
-        large_totals(ui, st);
-    }); });
-    a.on_large_all(|on| { ctx(|ui, st| { if moving(ui) { return; } st.large_checked.fill(on); large_totals(ui, st); }); });
-    a.on_large_clean(|| { ctx(|ui, st| {
-        let list: Vec<(PathBuf, u64)> = st.large.iter().enumerate().filter(|(i, _)| st.large_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
-        let dry = st.cfg.dry_run;
-        if list.is_empty() || moving(ui) { return; }
-        let seen = st.large_at;
-        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_seen(&list, seen, cfg, "Large files"), move |ui, st, rep| {
-            report(ui, st, &rep, dry);
-            if !dry {
-                st.last_click = None;
-                st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
-                let keep: Vec<usize> = (0..st.large.len()).filter(|i| !st.large_checked[*i] || !gone(&st.large[*i].path)).collect();
-                let a = ui.global::<AppState>(); let m = a.get_large();
-                let rows: Vec<FileRow> = keep.iter().filter_map(|&i| m.row_data(i)).collect();
-                st.large = keep.iter().map(|&i| st.large[i].clone()).collect(); st.large_checked = vec![false; st.large.len()];
-                a.set_large(model(rows)); a.set_large_total(ss(fmt::bytes(st.large.iter().map(|b| b.bytes).sum()))); large_totals(ui, st);
-            }
-        }));
-    }); });
+    use files::Which::{Large, Media};
+    a.on_large_scan(|| { ctx(|ui, st| files::scan(ui, st, Large)); });
+    a.on_large_toggle(|i| { ctx(|ui, st| files::toggle(ui, st, Large, i)); });
+    a.on_large_all(|on| { ctx(|ui, st| files::all(ui, st, Large, on)); });
+    a.on_large_clean(|| { ctx(|ui, st| files::clean(ui, st, Large)); });
+    a.on_large_look(|| { ctx(|ui, st| files::show(ui, st, Large)); });
 
     // media
-    a.on_media_scan(|| { ctx(|ui, st| {
-        let a = ui.global::<AppState>();
-        if a.get_media_busy() || a.get_moving() { return; }
-        a.set_media_busy(true); a.set_media(model(vec![])); a.set_media_sel_count(0); st.media_at = fmt::now();
-        let (ad, ld) = (st.cfg.artifact_days as f32 / 3.0, st.cfg.artifact_days as f32);
-        std::thread::spawn(move || {
-            let v = media::scan(30.0f32.min(ad.max(14.0)), 14.0, ld.max(30.0));
-            post(move |ui, st| {
-                let a = ui.global::<AppState>();
-                let tot: u64 = v.iter().map(|b| b.bytes).sum();
-                a.set_media(model(v.iter().map(|b| { let n = b.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let i = file_icon(&n);
-                    let is_dir = b.path.is_dir();
-                    FileRow { name: ss(n), sub: ss(format!("{}, {}", b.kind.label(), b.path.parent().map(tilde).unwrap_or_default())), size: ss(fmt::bytes(b.bytes)),
-                        age: ss(fmt::age(b.age_days)), checked: false, icon: if is_dir { ic::FOLDER } else { i } } }).collect()));
-                a.set_media_total(ss(fmt::bytes(tot))); a.set_media_done(true);
-                st.media_checked = vec![false; v.len()]; st.media = v;
-                st.last_click = None;
-                a.set_media_busy(false); media_totals(ui, st);
-            });
-        });
-    }); });
-    a.on_media_toggle(|i| { ctx(|ui, st| {
-        if moving(ui) { return; }
-        let len = st.media_checked.len();
-        let Some((i, span)) = pick::click(ui, st, i, len) else { return };
-        let to = !st.media_checked[i];
-        st.media_checked[span].fill(to);
-        media_totals(ui, st);
-    }); });
-    a.on_media_all(|on| { ctx(|ui, st| { if moving(ui) { return; } st.media_checked.fill(on); media_totals(ui, st); }); });
-    a.on_media_clean(|| { ctx(|ui, st| {
-        let list: Vec<(PathBuf, u64)> = st.media.iter().enumerate().filter(|(i, _)| st.media_checked[*i]).map(|(_, b)| (b.path.clone(), b.bytes)).collect();
-        let dry = st.cfg.dry_run;
-        if list.is_empty() || moving(ui) { return; }
-        let seen = st.media_at;
-        unless_for_good(ui, st, list.len(), move |ui, st| run_trash(ui, st, move |cfg| clean::trash_seen(&list, seen, cfg, "Media & downloads"), move |ui, st, rep| {
-            report(ui, st, &rep, dry);
-            if !dry {
-                st.last_click = None;
-                st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
-                let keep: Vec<usize> = (0..st.media.len()).filter(|i| !st.media_checked[*i] || !gone(&st.media[*i].path)).collect();
-                let a = ui.global::<AppState>(); let m = a.get_media();
-                let rows: Vec<FileRow> = keep.iter().filter_map(|&i| m.row_data(i)).collect();
-                st.media = keep.iter().map(|&i| st.media[i].clone()).collect(); st.media_checked = vec![false; st.media.len()];
-                a.set_media(model(rows)); a.set_media_total(ss(fmt::bytes(st.media.iter().map(|b| b.bytes).sum()))); media_totals(ui, st);
-            }
-        }));
-    }); });
+    a.on_media_scan(|| { ctx(|ui, st| files::scan(ui, st, Media)); });
+    a.on_media_toggle(|i| { ctx(|ui, st| files::toggle(ui, st, Media, i)); });
+    a.on_media_all(|on| { ctx(|ui, st| files::all(ui, st, Media, on)); });
+    a.on_media_clean(|| { ctx(|ui, st| files::clean(ui, st, Media)); });
+    a.on_media_look(|| { ctx(|ui, st| files::show(ui, st, Media)); });
+
+    // the menu of a row, and what is left alone
+    a.on_act(|list, i, what| { ctx(|ui, st| leave::act(ui, st, list, i, what)); });
+    a.on_leave_rule(|id| { ctx(|ui, st| leave::rule(ui, st, &id)); });
+    a.on_leave_add(os::pick_files);
+    a.on_leave_remove(|i| { ctx(|ui, st| leave::remove(ui, st, i)); });
+    a.on_leave_clear(|| { ctx(leave::clear); });
 
     // malware (ClamAV)
     a.set_mal_available(malware::clamav_available());
@@ -1075,39 +911,7 @@ fn sync_settings(a: &AppState, c: &Config) {
     a.set_schedule(c.schedule as i32); a.set_notify_gb(c.notify_gb as i32); a.set_artifact_days(c.artifact_days as i32); a.set_dup_kb(c.dup_min_kb as i32); a.set_large_mb(c.large_min_mb as i32);
 }
 
-/// After a cleanup, drop groups that are down to a single copy: they are no longer duplicates.
-fn prune_groups(rows: &mut Vec<DupRow>, st: &mut State) {
-    let mut n: std::collections::HashMap<usize, usize> = Default::default();
-    for r in &st.dup_rows { if r.1.is_some() { *n.entry(r.0).or_default() += 1; } }
-    let keep: Vec<bool> = st.dup_rows.iter().map(|r| n.get(&r.0).copied().unwrap_or(0) > 1).collect();
-    let mut k = keep.iter(); rows.retain(|_| *k.next().unwrap());
-    let mut k = keep.iter(); st.dup_rows.retain(|_| *k.next().unwrap());
-    let mut k = keep.iter(); st.dup_checked.retain(|_| *k.next().unwrap());
-    for i in 0..rows.len() { rows[i].last = rows[i].kind == 1 && rows.get(i + 1).map_or(true, |n| n.kind == 0); }
-}
-
-/// The group of every row in Duplicates, `None` for a heading.
-fn copies(st: &State) -> Vec<Option<usize>> { st.dup_rows.iter().map(|r| r.1.as_ref().map(|_| r.0)).collect() }
-
 fn gone(p: &std::path::Path) -> bool { std::fs::symlink_metadata(p).is_err() }
-
-fn dup_totals(ui: &MainWindow, st: &State) {
-    let a = ui.global::<AppState>();
-    let rows = a.get_dupes();
-    for (i, on) in st.dup_checked.iter().enumerate() { if let Some(mut r) = rows.row_data(i) { if r.checked != *on { r.checked = *on; rows.set_row_data(i, r); } } }
-    let (mut b, mut n) = (0u64, 0);
-    for (i, r) in st.dup_rows.iter().enumerate() { if st.dup_checked[i] { if let Some((_, s)) = &r.1 { b += s; n += 1; } } }
-    a.set_dupe_sel_text(ss(fmt::bytes(b))); a.set_dupe_sel_count(n);
-    receipt(ui, st);
-}
-fn large_totals(ui: &MainWindow, st: &State) {
-    let a = ui.global::<AppState>();
-    pick::show_files(a.get_large(), &st.large_checked);
-    let (mut b, mut n) = (0u64, 0);
-    for (i, f) in st.large.iter().enumerate() { if st.large_checked[i] { b += f.bytes; n += 1; } }
-    a.set_large_sel_text(ss(fmt::bytes(b))); a.set_large_sel_count(n);
-    receipt(ui, st);
-}
 
 /// The app, or a command. `version` is that of Docnux or DocMac.
 pub fn run(version: &'static str) {
@@ -1140,16 +944,17 @@ pub fn run(version: &'static str) {
     let qd = cfg.quarantine_days;
     let cfg_sound = cfg.sound;
     ST.with(|s| *s.borrow_mut() = Some(State {
-        motion_timer: Timer::default(), pending: None, checks: vec![], media: vec![], media_checked: vec![], hist: history::Hist::load(), pending_fix: None,
+        motion_timer: Timer::default(), pending: None, checks: vec![], media: Default::default(), hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dup_rows: vec![], dup_checked: vec![], dup_at: 0, lens_at: 0, large_at: 0, media_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
-        large: vec![], large_checked: vec![], apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], sampler: Sampler::new(),
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
+        large: Default::default(), apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));
     wire(&ui);
     post(|ui, _| os::frame(ui)); // once the window is there
+    leave::show(&ui);
     ctx(|ui, st| { set_disk(ui, st); receipt(ui, st); });
     std::thread::spawn(move || { quarantine::purge_old(qd); });
     if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }

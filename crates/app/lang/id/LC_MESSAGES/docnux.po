@@ -1610,3 +1610,67 @@ msgstr "Memindahkan…"
 #: ui/pages.slint
 msgid "Quarantine is off in Settings, so leftovers are deleted for good."
 msgstr "Karantina dimatikan di Pengaturan, jadi file sisa dihapus permanen."
+
+#: ui/components.slint
+msgid "Show details"
+msgstr "Tampilkan rincian"
+
+#: ui/components.slint
+msgid "Quick Look"
+msgstr "Quick Look"
+
+#: ui/components.slint
+msgid "Always leave alone"
+msgstr "Selalu biarkan"
+
+#: ui/components.slint
+msgid "More for {}"
+msgstr "Pilihan lain untuk {}"
+
+#: ui/pages.slint
+msgid "Search files"
+msgstr "Cari file"
+
+#: ui/pages.slint
+msgid "Age"
+msgstr "Umur"
+
+#: ui/pages.slint
+msgid "No file matches"
+msgstr "Tidak ada file yang cocok"
+
+#: ui/pages.slint
+msgid "Ignore list"
+msgstr "Daftar abaikan"
+
+#: ui/pages.slint
+msgid "Files, folders and apps to leave alone"
+msgstr "File, folder, dan aplikasi yang dibiarkan"
+
+#: ui/pages.slint
+msgid "The list cannot be read, so nothing is cleaned until you clear it"
+msgstr "Daftar tidak bisa dibaca, jadi tidak ada yang dibersihkan sampai daftar ini dikosongkan"
+
+#: ui/pages.slint
+msgid "They never show up in a scan. Right-click a row to add it"
+msgstr "Tidak pernah muncul di hasil pemindaian. Klik kanan sebuah baris untuk menambahkan"
+
+#: ui/pages.slint
+msgid "Clear the ignore list"
+msgstr "Kosongkan daftar abaikan"
+
+#: ui/pages.slint
+msgid "Add…"
+msgstr "Tambah…"
+
+#: ui/pages.slint
+msgid "Add files or folders to the ignore list"
+msgstr "Tambah file atau folder ke daftar abaikan"
+
+#: ui/pages.slint
+msgid "A line of the scan"
+msgstr "Satu baris hasil pemindaian"
+
+#: ui/pages.slint
+msgid "Take {} off the ignore list"
+msgstr "Keluarkan {} dari daftar abaikan"

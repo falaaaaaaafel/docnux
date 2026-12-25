@@ -14,6 +14,7 @@ export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
 export struct QRow { id: string, when: string, label: string, count: int, size: string, checked: bool, locked: bool, due: bool }   // locked: only an administrator can open it. due: past its time
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
+export struct LeftRow { name: string, place: string, kind: int }   // on the ignore list. kind: 0 file or folder, 1 app, 2 line of the scan
 export struct InfoRow { title: string, sub: string, tag: string }
 
 export global Pg {
@@ -88,6 +89,7 @@ export global AppState {
 
     // details drawer
     in-out property <bool> sheet-open: false;
+    in-out property <string> sheet-id: "";
     in-out property <string> sheet-title: "";
     in-out property <string> sheet-size: "";
     in-out property <string> sheet-cat: "";
@@ -107,6 +109,8 @@ export global AppState {
     in-out property <string> dupe-wasted: "0 B";
     in-out property <string> dupe-sel-text: "0 B";
     in-out property <int> dupe-sel-count: 0;
+    in-out property <string> dupe-query: "";
+    in-out property <int> dupe-sort: 0;        // 0 size, 1 name
 
     // space lens
     in-out property <[Bubble]> bubbles: [];
@@ -127,6 +131,9 @@ export global AppState {
     in-out property <string> large-total: "0 B";
     in-out property <string> large-sel-text: "0 B";
     in-out property <int> large-sel-count: 0;
+    in-out property <int> large-count: 0;      // all of them, also those the search hides
+    in-out property <string> large-query: "";
+    in-out property <int> large-sort: 0;       // 0 size, 1 name, 2 age
 
     // media & downloads
     in-out property <[FileRow]> media: [];
@@ -135,6 +142,9 @@ export global AppState {
     in-out property <string> media-total: "0 B";
     in-out property <string> media-sel-text: "0 B";
     in-out property <int> media-sel-count: 0;
+    in-out property <int> media-count: 0;
+    in-out property <string> media-query: "";
+    in-out property <int> media-sort: 0;
 
     // apps
     in-out property <[AppRow]> apps: [];
@@ -199,6 +209,8 @@ export global AppState {
     in-out property <string> helper-path: "";
     in-out property <int> schedule: 0;
     in-out property <int> notify-gb: 2;
+    in-out property <[LeftRow]> left: [];      // the ignore list (macOS)
+    in-out property <bool> left-broken: false;
 
     // Linux Doctor, or Mac Doctor
     in-out property <[CheckRow]> checks: [];
@@ -269,6 +281,7 @@ export global AppState {
     callback dupe-toggle(int);
     callback dupes-all(bool);
     callback dupes-clean();
+    callback dupes-look();                // the search or the order changed
     callback lens-click(int);
     callback lens-up();
     callback lens-goto(int);
@@ -279,10 +292,17 @@ export global AppState {
     callback large-toggle(int);
     callback large-all(bool);
     callback large-clean();
+    callback large-look();
     callback media-scan();
     callback media-toggle(int);
     callback media-all(bool);
     callback media-clean();
+    callback media-look();
+    callback act(int, int, int);          // the menu of a row: list (0 large, 1 media, 2 duplicates, 3 apps, 4 files of an app, 5 details), row, what (0 Finder, 1 Quick Look, 2 leave alone)
+    callback leave-rule(string);
+    callback leave-add();
+    callback leave-remove(int);
+    callback leave-clear();
     callback app-query-edited(string);
     callback app-toggle(int);
     callback app-all(bool);

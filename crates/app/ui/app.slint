@@ -7,7 +7,7 @@ import { Palette, ListView } from "std-widgets.slint";
 import { Theme, Motion } from "theme.slint";
 import { Ic } from "icons.slint";
 import { AppState, Pg } from "state.slint";
-import { Icon, Mark, Press, Btn, BtnKind, IconBtn, Tier, Meter, Line, Section, Label, Figure, Row, Check } from "components.slint";
+import { Icon, Mark, Press, Btn, BtnKind, IconBtn, Tier, Meter, Line, Section, Label, Figure, Row, RowMenu, MenuKind, Check } from "components.slint";
 import { SmartPage, JunkPage, PrivacyPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage } from "pages.slint";
 export { AppState, Theme }
 
@@ -190,6 +190,7 @@ export component MainWindow inherits Window {
             HorizontalLayout { cross-axis-alignment: center; vertical-stretch: 0; Tier { font-weight: 500; tier: AppState.sheet-tier; } Rectangle { horizontal-stretch: 1; height: 1px; } Text { text: @tr("{}% risk", Math.round(AppState.sheet-risk * 100)); font-size: 13px; color: Theme.text-2; } }
             Meter { value: AppState.sheet-risk; tint: AppState.sheet-tier == 0 ? Theme.good : AppState.sheet-tier == 1 ? Theme.warn : Theme.bad; }
             Text { text: AppState.sheet-action; font-size: 13px; line-height-factor: 1.15; color: Theme.text-2; wrap: word-wrap; }
+            if AppState.mac : HorizontalLayout { alignment: start; Btn { height: 32px; pad: 12px; text: @tr("Always leave alone"); clicked => { AppState.leave-rule(AppState.sheet-id); } } }
         }
         VerticalLayout { spacing: 10px; vertical-stretch: 0;
             Section { text: @tr("Why this rating"); }
@@ -203,11 +204,12 @@ export component MainWindow inherits Window {
             Line { }
             ListView { vertical-stretch: 1;
                 for it[i] in AppState.sheet-items : Rectangle { height: 52px;
-                    HorizontalLayout { spacing: 16px; padding-right: 2px; cross-axis-alignment: center;
+                    HorizontalLayout { spacing: 16px; padding-right: AppState.mac ? 40px : 2px; cross-axis-alignment: center;
                         Label { title: it.name; sub: it.age; }
                         Figure { text: it.size; width: 76px; }
                     }
                     if i < AppState.sheet-items.length - 1 : Line { x: 0; y: parent.height - 1px; width: 100%; }
+                    if AppState.mac : RowMenu { width: 100%; height: 100%; name: it.name; act(what) => { AppState.act(5, i, what); } }
                 }
             }
         }
@@ -224,6 +226,7 @@ export component MainWindow inherits Window {
             if AppState.parts.length == 0 : Text { text: AppState.app-looking ? @tr("Looking for leftovers…") : @tr("No leftover files found."); font-size: 13px; color: Theme.text-2; vertical-stretch: 1; }
             if AppState.parts.length > 0 : ListView { vertical-stretch: 1;
                 for p[i] in AppState.parts : Row { height: 64px; label: @tr("{}, {}", p.name, p.size); checkable: true; checked: p.checked; clicked => { AppState.part-toggle(i); }
+                    menu: AppState.mac ? MenuKind.file : MenuKind.none; act(what) => { AppState.act(4, i, what); }
                     Check { on: p.checked; }
                     VerticalLayout { horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 1px;
                         Text { text: p.name; font-size: 14px; font-weight: 500; color: Theme.text; overflow: elide; }
@@ -238,7 +241,7 @@ export component MainWindow inherits Window {
         if AppState.parts-reset : VerticalLayout { vertical-stretch: 0; spacing: 12px; padding-bottom: 24px;
             Line { }
             Text { text: @tr("Does the app misbehave? A reset moves the ticked data to Quarantine and keeps the app, so it starts like new."); font-size: 13px; line-height-factor: 1.15; color: Theme.text-2; wrap: word-wrap; }
-            HorizontalLayout { alignment: start; Btn { text: @tr("Reset this app…"); enabled: !AppState.app-looking && !AppState.app-working; clicked => { AppState.parts-ask-reset(); } } }
+            HorizontalLayout { alignment: start; spacing: 8px; Btn { text: @tr("Reset this app…"); enabled: !AppState.app-looking && !AppState.app-working; clicked => { AppState.parts-ask-reset(); } } }
         }
     }
 

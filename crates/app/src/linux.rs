@@ -27,6 +27,13 @@ pub fn needs_admin(_: &Job) -> bool { false }
 /// An app that is open is skipped, and the list of results says so.
 pub fn busy(_: &[Job]) -> uninst::Busy { uninst::Busy::default() }
 pub fn quit(_: &[Job]) {}
+pub fn app_id(a: &apps::App) -> &str { &a.id }
+pub fn app_place(_: &apps::App) -> PathBuf { PathBuf::new() }
+// the menu of a row and the ignore list are DocMac's
+pub fn offered(_: &std::path::Path) -> bool { true }
+pub fn reveal_file(_: &std::path::Path) {}
+pub fn look(_: &std::path::Path) {}
+pub fn pick_files() { leave::picked(vec![]); }
 pub fn reveal(_: &[Job]) {}
 pub fn locked(_: &[i64], _: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> { Ok(vec![]) }
 

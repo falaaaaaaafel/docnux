@@ -344,6 +344,8 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
             let found = Mutex::new(vec![]);
             find_artifacts(&home, 0, &found);
             let found = found.into_inner().unwrap();
+            #[cfg(target_os = "macos")]
+            let found: Vec<PathBuf> = found.into_iter().filter(|p| crate::mac::offered(p)).collect();
             found.into_par_iter().filter_map(|p| {
                 let u = walk::usage(&p);
                 let name = p.file_name()?.to_string_lossy().into_owned();
@@ -402,9 +404,13 @@ pub fn scan_at(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress, now: i64
     pr.bytes.store(0, Ordering::Relaxed);
     #[cfg(target_os = "macos")]
     crate::mac::cloud::refresh();
+    #[cfg(target_os = "macos")]
+    let left = crate::ignore::now();
     let running = running_procs();
     let mut v: Vec<Finding> = rules.par_iter().filter_map(|r| {
         if pr.cancel.load(Ordering::Relaxed) { return None; }
+        #[cfg(target_os = "macos")]
+        if left.rule(&r.id) { pr.done.fetch_add(1, Ordering::Relaxed); return None; }
         let f = scan_rule(r, d, o, &running, now);
         pr.done.fetch_add(1, Ordering::Relaxed);
         if let Some(f) = f.as_ref().filter(|f| f.hold == Hold::None) { pr.bytes.fetch_add(f.bytes, Ordering::Relaxed); }

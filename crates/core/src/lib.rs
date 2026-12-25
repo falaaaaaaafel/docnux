@@ -24,6 +24,7 @@ pub mod history;
 pub mod dupes;
 pub mod fmt;
 pub mod guard;
+pub mod ignore;
 pub mod lens;
 pub mod malware;
 pub mod media;

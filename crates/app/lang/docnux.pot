@@ -392,6 +392,22 @@ msgid "Risky"
 msgstr ""
 
 #: ui/components.slint
+msgid "Show details"
+msgstr ""
+
+#: ui/components.slint
+msgid "Quick Look"
+msgstr ""
+
+#: ui/components.slint
+msgid "Always leave alone"
+msgstr ""
+
+#: ui/components.slint
+msgid "More for {}"
+msgstr ""
+
+#: ui/components.slint
 msgid "Select all"
 msgstr ""
 
@@ -718,7 +734,31 @@ msgid "Move {}"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Search files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Name"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Age"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No file matches"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Nothing found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Try a shorter name."
 msgstr ""
 
 #: ui/pages.slint
@@ -898,14 +938,6 @@ msgid "Search apps"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Size"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Name"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Last used"
 msgstr ""
 
@@ -951,10 +983,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Reading the list from your package manager."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Try a shorter name."
 msgstr ""
 
 #: ui/pages.slint
@@ -1313,6 +1341,42 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "What counts as large in Large & Old Files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files, folders and apps to leave alone"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The list cannot be read, so nothing is cleaned until you clear it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "They never show up in a scan. Right-click a row to add it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clear the ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Add…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Add files or folders to the ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "A line of the scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Take {} off the ignore list"
 msgstr ""
 
 #: ui/pages.slint

@@ -39,7 +39,7 @@ pub fn scan(screenshot_days: f32, installer_days: f32, download_days: f32) -> Ve
     let mut push = |out: &mut Vec<Item>, path: PathBuf, kind: Kind, min_age: f32| {
         if !seen.insert(path.clone()) { return; }
         #[cfg(target_os = "macos")]
-        if std::fs::symlink_metadata(&path).map_or(true, |m| m.file_type().is_symlink() || crate::mac::sys::dataless(&m)) || crate::mac::cloud::marked(&path) { return; }
+        if !crate::mac::offered(&path) || std::fs::symlink_metadata(&path).map_or(true, |m| m.file_type().is_symlink() || crate::mac::sys::dataless(&m)) || crate::mac::cloud::marked(&path) { return; }
         let u = walk::usage(&path);
         let age = u.age_days(now);
         if age >= min_age && u.bytes > 0 { out.push(Item { path, bytes: u.bytes, age_days: age, kind }); }

@@ -45,6 +45,8 @@ pub fn may_move(n: &Node) -> Result<(), String> {
     }
     if whole && standard().iter().any(|d| d.starts_with(&n.path)) { return Err("This is one of the standard folders. Open it and pick what is inside".into()); }
     if crate::guard::protected(&n.path) { return Err("This is protected".into()); }
+    #[cfg(target_os = "macos")]
+    crate::mac::left_alone(&n.path, &crate::ignore::now()).map_err(|e| format!("This {e}"))?;
     Ok(())
 }
 

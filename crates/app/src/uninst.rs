@@ -139,6 +139,24 @@ fn look(ui: &MainWindow, st: &mut State) {
     });
 }
 
+/// The app in row `i` of the page.
+pub fn row_app<'a>(ui: &MainWindow, st: &'a State, i: usize) -> Option<&'a App> { list(ui, &st.apps).get(*st.apps.view.get(i)?) }
+/// The file in row `i` of the drawer.
+pub fn part(st: &State, i: usize) -> Option<&Part> { st.apps.parts.get(&st.apps.open.as_ref()?.key())?.get(i) }
+/// Take out what is on the ignore list by now.
+pub fn left_out(ui: &MainWindow, st: &mut State) {
+    let left = docnux_core::ignore::now();
+    let p = &mut st.apps;
+    let stays = |x: &App| !left.app(os::app_id(x)) && os::offered(&os::app_place(x));
+    p.all.retain(&stays);
+    if let Some(v) = &mut p.gone { v.retain(&stays); }
+    for v in p.parts.values_mut() { v.retain(|f| os::offered(&f.path)); }
+    let there: HashSet<String> = p.all.iter().chain(p.gone.iter().flatten()).map(|x| x.key()).collect();
+    p.picked.retain(|k| there.contains(k));
+    if p.open.as_ref().is_some_and(|x| !there.contains(&x.key())) { close_parts(ui, st); }
+    filter(ui, st);
+}
+
 fn pick(p: &mut Page, k: String, on: bool) { if on { p.picked.insert(k); } else { p.picked.remove(&k); } }
 
 pub fn toggle(ui: &MainWindow, st: &mut State, i: i32) {

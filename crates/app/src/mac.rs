@@ -2,7 +2,7 @@
 use crate::*;
 use docnux_core::mac::access;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSWindowStyleMask};
+use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindowStyleMask};
 
 /// Before anything reads a file.
 pub fn init() { docnux_core::mac::init(); }
@@ -95,6 +95,36 @@ pub fn quit(jobs: &[Job]) { for j in jobs { if !apps::needs_finder(j) && apps::s
 pub fn reveal(jobs: &[Job]) {
     let v: Vec<PathBuf> = jobs.iter().filter(|j| apps::needs_finder(j)).map(|j| j.app.path.clone()).collect();
     if !v.is_empty() { let _ = std::process::Command::new("/usr/bin/open").arg("-R").args(v).status(); }
+}
+pub fn app_id(a: &apps::App) -> &str { &a.bundle }
+pub fn app_place(a: &apps::App) -> PathBuf { a.path.clone() }
+/// Is it not on the ignore list?
+pub fn offered(p: &std::path::Path) -> bool { docnux_core::mac::offered(p) }
+pub fn reveal_file(p: &std::path::Path) {
+    let p = p.to_path_buf();
+    std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(p).status(); });
+}
+/// Show what is in a file with Quick Look, in a window of its own. One at a time.
+pub fn look(p: &std::path::Path) {
+    static LAST: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+    let null = std::process::Stdio::null;
+    let new = std::process::Command::new("/usr/bin/qlmanage").arg("-p").arg(p).stdin(null()).stdout(null()).stderr(null()).spawn();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(mut c) = last.take() { let _ = c.kill(); let _ = c.wait(); }
+    *last = new.map_err(|e| eprintln!("Quick Look: {e}")).ok();
+}
+/// Let the user point out what to leave alone, in the dialog of macOS.
+pub fn pick_files() {
+    let Some(m) = MainThreadMarker::new() else { return };
+    let panel = NSOpenPanel::openPanel(m);
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(true);
+    panel.setAllowsMultipleSelection(true);
+    let p = panel.clone();
+    let done = block2::RcBlock::new(move |answer: NSModalResponse| {
+        if answer == NSModalResponseOK { leave::picked(p.URLs().iter().filter_map(|u| u.path()).map(|s| PathBuf::from(s.to_string())).collect()); }
+    });
+    panel.beginWithCompletionHandler(&done);
 }
 /// Restore batches of the locked Quarantine, or delete them for good. macOS asks for the password.
 pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> {

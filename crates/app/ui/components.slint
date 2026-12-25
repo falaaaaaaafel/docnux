@@ -164,9 +164,45 @@ export component Label inherits VerticalLayout {
 
 component RowHit inherits Press { ring-radius: 6px; ring-gap: -2px; }
 
+export enum MenuKind { none, file, app, rule }
+
+// What a right-click on a row offers, or the button at its end. It lies on top of the row and lets every other click through.
+export component RowMenu inherits Rectangle {
+    in property <string> name;
+    in property <MenuKind> kind: MenuKind.file;
+    in property <bool> dots: true;
+    callback act(int);                    // 0 show in Finder, or the details; 1 look inside; 2 leave alone
+    area := ContextMenuArea {
+        Menu {
+            MenuItem { title: root.kind == MenuKind.rule ? @tr("Show details") : @tr("Show in Finder"); activated => { root.act(0); } }
+            if root.kind == MenuKind.file : MenuItem { title: @tr("Quick Look"); activated => { root.act(1); } }
+            MenuSeparator { }
+            MenuItem { title: @tr("Always leave alone"); activated => { root.act(2); } }
+        }
+        if root.dots : IconBtn { x: parent.width - 36px; y: (parent.height - 32px) / 2; icon: Ic.more-horiz; label: @tr("More for {}", root.name); clicked => { area.show({ x: self.x, y: self.y + self.height }); } }
+    }
+}
+
+// A search field with an icon.
+export component Find inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text;
+    callback edited();
+    horizontal-stretch: 1; min-width: 120px; height: 36px; border-radius: Theme.r-ctl; background: Theme.control; border-width: input.has-focus ? 2px : 0px; border-color: Theme.accent;
+    Icon { x: 12px; y: 10px; kind: Ic.search; tint: Theme.text-3; }
+    Rectangle { x: 38px; y: 0; width: parent.width - 50px; height: 100%; clip: true;
+        if root.text == "" : Text { x: 0; width: 100%; height: 100%; text: root.hint; color: Theme.text-3; font-size: 14px; vertical-alignment: center; overflow: elide; }
+        input := TextInput { x: 0; width: 100%; height: 100%; text <=> root.text; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
+            accessible-label: root.hint; edited => { root.edited(); } }
+    }
+}
+
 // List row: a line on the desk with a hairline under it.
 export component Row inherits Rectangle {
     in property <bool> clickable: true;
+    in property <MenuKind> menu: MenuKind.none;
+    in property <bool> dots: true;       // the menu has a button of its own
+    callback act(int);
     in property <string> label;
     in property <bool> checkable: false;
     in property <bool> checked: false;
@@ -177,8 +213,9 @@ export component Row inherits Rectangle {
     // the accessible role has to be constant, hence two variants
     if root.clickable && !root.checkable : RowHit { width: 100%; height: 100%; label: root.label; clicked => { root.clicked(); } changed hovered => { root.hovered = self.hovered; } }
     if root.clickable && root.checkable : RowHit { width: 100%; height: 100%; label: root.label; accessible-role: checkbox; accessible-checkable: true; accessible-checked: root.checked; clicked => { root.clicked(); } changed hovered => { root.hovered = self.hovered; } }
-    HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center; @children }
+    HorizontalLayout { padding-left: 4px; padding-right: root.menu != MenuKind.none && root.dots ? 40px : 4px; spacing: 14px; cross-axis-alignment: center; @children }
     Line { x: 0; y: parent.height - 1px; width: 100%; }
+    if root.menu != MenuKind.none : RowMenu { width: 100%; height: 100%; name: root.label; kind: root.menu; dots: root.dots; act(i) => { root.act(i); } }
 }
 
 // What a list of rows with ticks offers above it.

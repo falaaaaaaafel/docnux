@@ -2,7 +2,7 @@ import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
 import { AppState, InfoRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
-import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar } from "components.slint";
+import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar, Find, RowMenu, MenuKind } from "components.slint";
 
 
 
@@ -11,6 +11,7 @@ component RuleItem inherits Row {
     in property <RuleRow> r;
     callback detail();
     label: @tr("{}, {}", r.name, r.size); checkable: r.hold == 0; checked: r.selected;
+    menu: AppState.mac && r.hold != 2 ? MenuKind.rule : MenuKind.none; dots: false; act(what) => { if what == 0 { root.detail(); } else { AppState.leave-rule(root.r.id); } }
     if root.r.hold == 0 : Check { on: root.r.selected; }
     if root.r.hold != 0 : Icon { kind: root.r.hold == 1 ? Ic.visibility : Ic.lock; size: 18px; tint: Theme.text-3; }
     Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.hold == 2 ? @tr("Needs Full Disk Access. {}", root.r.desc) : root.r.desc; }
@@ -121,13 +122,21 @@ component FilePage inherits Page {
     in property <[FileRow]> rows;
     in property <string> empty-text; in property <string> none-text; in property <string> scan-label;
     in property <string> sel-text; in property <int> sel-count;
-    callback scan(); callback toggle(int); callback all(bool); callback clean();
-    again: root.rows.length > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy && !AppState.moving; redo => { root.scan(); }
+    in property <int> list;                // its number for the menu of a row
+    in property <int> count;               // all files, also those a search hides
+    in-out property <string> query; in-out property <int> order;
+    callback scan(); callback toggle(int); callback all(bool); callback clean(); callback look();
+    again: root.count > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy && !AppState.moving; redo => { root.scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
-        if root.rows.length > 0 : PickBar { width: root.lw; n: root.sel-count; all(on) => { root.all(on); } }
-        if root.rows.length > 0 : Line { width: root.lw; }
+        if AppState.mac && root.count > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search files"); text <=> root.query; edited => { root.look(); } }
+            Segmented { option-w: 72px; options: [@tr("Size"), @tr("Name"), @tr("Age")]; index: root.order; picked(i) => { root.order = i; root.look(); } }
+        }
+        if root.count > 0 : PickBar { width: root.lw; n: root.sel-count; all(on) => { root.all(on); } }
+        if root.count > 0 : Line { width: root.lw; }
         if root.rows.length > 0 : ListView { vertical-stretch: 1;
             for f[i] in root.rows : Row { width: root.lw; label: @tr("{}, {}", f.name, f.size); checkable: true; checked: f.checked; clicked => { root.toggle(i); }
+                menu: AppState.mac ? MenuKind.file : MenuKind.none; act(what) => { AppState.act(root.list, i, what); }
                 Check { on: f.checked; }
                 Icon { kind: f.icon; tint: Theme.text-3; }
                 Label { title: f.name; sub: f.sub; }
@@ -135,16 +144,17 @@ component FilePage inherits Page {
                 Figure { text: f.size; width: 72px; }
             }
         }
-        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.done && !root.busy ? root.none-text : root.empty-text; }
+        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.count > 0 ? @tr("No file matches") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.count > 0 ? @tr("Try a shorter name.") : root.done && !root.busy ? root.none-text : root.empty-text; }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: root.sel-count; sum: root.sel-text; found: root.rows.length > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy || AppState.moving; busy-text: root.busy ? @tr("Scanning…") : @tr("Moving…");
+        n: root.sel-count; sum: root.sel-text; found: root.count > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy || AppState.moving; busy-text: root.busy ? @tr("Scanning…") : @tr("Moving…");
         scan => { root.scan(); } move => { root.clean(); } }
 }
 
 export component LargePage inherits FilePage {
     title: @tr("Large & Old Files"); busy: AppState.large-busy; done: AppState.large-done; rows: AppState.large;
-    sub: AppState.large.length > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large.length, AppState.large-total) : @tr("The biggest files in your home folder");
+    list: 0; count: AppState.large-count; query <=> AppState.large-query; order <=> AppState.large-sort; look => { AppState.large-look(); }
+    sub: AppState.large-count > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large-count, AppState.large-total) : @tr("The biggest files in your home folder");
     empty-text: @tr("Lists files over {} MB in your home folder, largest first.", AppState.large-mb); none-text: @tr("There are no files over {} MB in your home folder.", AppState.large-mb);
     scan-label: @tr("Find large files"); sel-text: AppState.large-sel-text; sel-count: AppState.large-sel-count;
     scan => { AppState.large-scan(); } toggle(i) => { AppState.large-toggle(i); } all(on) => { AppState.large-all(on); } clean => { AppState.large-clean(); }
@@ -152,7 +162,8 @@ export component LargePage inherits FilePage {
 
 export component MediaPage inherits FilePage {
     title: @tr("Media & Downloads"); busy: AppState.media-busy; done: AppState.media-done; rows: AppState.media;
-    sub: AppState.media.length > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media.length, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
+    list: 1; count: AppState.media-count; query <=> AppState.media-query; order <=> AppState.media-sort; look => { AppState.media-look(); }
+    sub: AppState.media-count > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media-count, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
     empty-text: AppState.mac ? @tr("Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time.") : @tr("Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."); none-text: @tr("There are no old screenshots, installers or downloads.");
     scan-label: @tr("Scan media"); sel-text: AppState.media-sel-text; sel-count: AppState.media-sel-count;
     scan => { AppState.media-scan(); } toggle(i) => { AppState.media-toggle(i); } all(on) => { AppState.media-all(on); } clean => { AppState.media-clean(); }
@@ -161,7 +172,7 @@ export component MediaPage inherits FilePage {
 // A group is a heading and its copies. The model is flat.
 component DupItem inherits Rectangle {
     in property <DupRow> d;
-    callback toggled();
+    callback toggled(); callback act(int);
     height: d.kind == 0 ? 56px : d.last ? 48px : 36px;
     if d.kind == 0 : HorizontalLayout { padding-top: 12px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
         Icon { kind: d.icon; size: 18px; tint: Theme.text-3; }
@@ -170,29 +181,34 @@ component DupItem inherits Rectangle {
     }
     if d.kind == 1 : Press { x: 0; y: 0; width: 100%; height: 36px; ring-radius: 6px; ring-gap: -2px; label: d.sub; accessible-role: checkbox; accessible-checkable: true; accessible-checked: d.checked; clicked => { root.toggled(); }
         background: self.hovered ? Theme.hover : transparent;
-        HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        HorizontalLayout { padding-left: 4px; padding-right: AppState.mac ? 40px : 4px; spacing: 14px; cross-axis-alignment: center;
             Check { on: d.checked; }
             Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
             if !d.checked : Text { text: @tr("Keep"); font-size: 13px; font-weight: 500; color: Theme.good; }
             Figure { text: d.size; strong: d.checked; width: 72px; }
         }
+        if AppState.mac : RowMenu { width: 100%; height: 100%; name: d.sub; act(i) => { root.act(i); } }
     }
     if d.last : Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 
 export component DupesPage inherits Page {
-    title: @tr("Duplicates"); sub: AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
-    again: AppState.dupes.length > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
+    title: @tr("Duplicates"); sub: AppState.dupe-groups > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
+    again: AppState.dupe-groups > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
-        if AppState.dupes.length > 0 : PickBar { width: root.lw; n: AppState.dupe-sel-count; all(on) => { AppState.dupes-all(on); } }
-        if AppState.dupes.length > 0 : Line { width: root.lw; }
-        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } } }
+        if AppState.mac && AppState.dupe-groups > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search files"); text <=> AppState.dupe-query; edited => { AppState.dupes-look(); } }
+            Segmented { option-w: 72px; options: [@tr("Size"), @tr("Name")]; index: AppState.dupe-sort; picked(i) => { AppState.dupe-sort = i; AppState.dupes-look(); } }
+        }
+        if AppState.dupe-groups > 0 : PickBar { width: root.lw; n: AppState.dupe-sel-count; all(on) => { AppState.dupes-all(on); } }
+        if AppState.dupe-groups > 0 : Line { width: root.lw; }
+        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } act(what) => { AppState.act(2, i, what); } } }
         if AppState.dupes.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
-            title: AppState.dupe-busy ? @tr("Comparing files") : AppState.dupe-done ? @tr("No duplicates") : @tr("Nothing scanned yet");
-            text: AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
+            title: AppState.dupe-busy ? @tr("Comparing files") : AppState.dupe-groups > 0 ? @tr("No file matches") : AppState.dupe-done ? @tr("No duplicates") : @tr("Nothing scanned yet");
+            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupes.length > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
+        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupe-groups > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
         busy-text: !AppState.dupe-busy ? @tr("Moving…") : AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
         scan => { AppState.dupes-scan(); } move => { AppState.dupes-clean(); } }
 }
@@ -258,14 +274,7 @@ export component AppsPage inherits Page {
     again: AppState.mac ? @tr("Reload") : ""; again-enabled: !AppState.apps-busy; redo => { AppState.app-reload(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if AppState.apps.length > 0 || AppState.app-query != "" || AppState.app-view != 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
-            Rectangle { horizontal-stretch: 1; min-width: 120px; height: 36px; border-radius: Theme.r-ctl; background: Theme.control; border-width: input.has-focus ? 2px : 0px; border-color: Theme.accent;
-                Icon { x: 12px; y: 10px; kind: Ic.search; tint: Theme.text-3; }
-                Rectangle { x: 38px; y: 0; width: parent.width - 50px; height: 100%; clip: true;
-                    if AppState.app-query == "" : Text { x: 0; width: 100%; height: 100%; text: @tr("Search apps"); color: Theme.text-3; font-size: 14px; vertical-alignment: center; overflow: elide; }
-                    input := TextInput { x: 0; width: 100%; height: 100%; text <=> AppState.app-query; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
-                        accessible-label: @tr("Search apps"); edited => { AppState.app-query-edited(self.text); } }
-                }
-            }
+            Find { hint: @tr("Search apps"); text <=> AppState.app-query; edited => { AppState.app-query-edited(self.text); } }
             if AppState.mac && !root.gone : Segmented { option-w: 84px; options: [@tr("Size"), @tr("Name"), @tr("Last used")]; index: AppState.app-sort; picked(i) => { AppState.app-order(i); } }
             // everything on this computer in one click would be a trap, so this waits for a search
             if !AppState.mac && root.narrowed : Btn { text: @tr("Select all"); clicked => { AppState.app-all(true); } }
@@ -280,6 +289,7 @@ export component AppsPage inherits Page {
         if AppState.apps.length > 0 : Line { width: root.lw; }
         if AppState.apps.length > 0 : ListView { vertical-stretch: 1;
             for a[i] in AppState.apps : Row { width: root.lw; label: a.name; checkable: true; checked: a.checked; clicked => { AppState.app-toggle(i); }
+                menu: AppState.mac ? MenuKind.app : MenuKind.none; dots: false; act(what) => { AppState.act(3, i, what); }
                 Check { on: a.checked; }
                 Label { title: a.name; sub: a.desc; }
                 if root.lw > 480px && a.kind != "" : Text { text: a.kind; width: 72px; font-size: 13px; color: Theme.text-3; overflow: elide; }
@@ -427,6 +437,14 @@ export component SettingsPage inherits Page {
                 SetRow { label: @tr("Old build folders"); sub: @tr("Suggest node_modules and target after this long"); Stepper { label: @tr("Old build folders"); value: @tr("{n} day" | "{n} days" % AppState.artifact-days); minus => { AppState.bump(2, -1); } plus => { AppState.bump(2, 1); } } }
                 SetRow { label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
                 SetRow { label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
+            }
+            if AppState.mac : SetGroup { title: @tr("Ignore list");
+                SetRow { label: @tr("Files, folders and apps to leave alone"); sub: AppState.left-broken ? @tr("The list cannot be read, so nothing is cleaned until you clear it") : @tr("They never show up in a scan. Right-click a row to add it");
+                    HorizontalLayout { spacing: 8px;
+                        if AppState.left-broken || AppState.left.length > 1 : Btn { height: 32px; pad: 12px; text: @tr("Clear"); label: @tr("Clear the ignore list"); clicked => { AppState.leave-clear(); } }
+                        if !AppState.left-broken : Btn { height: 32px; pad: 12px; text: @tr("Add…"); label: @tr("Add files or folders to the ignore list"); clicked => { AppState.leave-add(); } } } }
+                for l[i] in AppState.left : SetRow { label: l.name; sub: l.kind == 2 ? @tr("A line of the scan") : l.place;
+                    IconBtn { icon: Ic.close; label: @tr("Take {} off the ignore list", l.name); clicked => { AppState.leave-remove(i); } } }
             }
             SetGroup { title: @tr("Schedule");
                 SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you"); Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } } }

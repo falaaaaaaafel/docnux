@@ -678,3 +678,63 @@ fn quarantine_does_not_expire_by_surprise() {
     there(0);
     assert_eq!(fs::read_to_string(&f).unwrap(), "old");
 }
+
+#[test]
+fn the_ignore_list_wins_everywhere() {
+    use docnux_core::ignore::{self, Entry, Kind};
+    let h = home();
+    let on = |kind, id: &str| ignore::add(Entry { kind, id: id.into(), name: id.into() }).unwrap();
+    let cache = h.put("Library/Caches/com.example.keep/a", "x");
+    let other = h.put("Library/Caches/com.example.other/a", "x");
+    let old = h.put("Downloads/keep/setup.dmg", "x");
+    let big = h.put("Movies/keep.mov", "x");
+    h.put("Documents/project/package.json", "{}");
+    let modules = h.put("Documents/project/node_modules/a/index.js", "x");
+    let app = h.app("Applications/Keep.app", "com.example.keep");
+    let dirs = vec![h.h.join("Applications")];
+    let offered = |f: &[Finding], p: &Path| f.iter().flat_map(|f| &f.items).any(|i| matches!(&i.target, Target::Path(t) if p.starts_with(t)));
+    let before = scan_later(200);
+    for p in [&cache, &other, &modules] { assert!(offered(&before, p), "{}", p.display()); }
+    let a = apps::list_in(&dirs).remove(0);
+    let j = job(&a, &dirs);
+
+    on(Kind::App, "com.example.keep");
+    // something deep inside keeps the folder around it
+    ignore::add_path(&modules).unwrap();
+    ignore::add_path(&h.h.join("Downloads/keep")).unwrap();
+    ignore::add_path(&big).unwrap();
+    // asked twice, once on the list
+    ignore::add_path(&big).unwrap();
+    assert_eq!(ignore::now().entries.len(), 4);
+    let f = scan_later(200);
+    assert!(!offered(&f, &cache) && offered(&f, &other) && !offered(&f, &modules));
+    // the results from before the list changed are held to it too
+    let r = clean_all(&before.iter().filter(|f| offered(&[(*f).clone()], &cache) || offered(&[(*f).clone()], &modules)).cloned().collect::<Vec<_>>());
+    assert!(r.errors.iter().any(|e| e.contains("ignore list")), "{r:?}");
+    assert!(cache.exists() && modules.exists() && !other.exists());
+    refused(trash(&big), &big);
+    refused(trash(&old), &old);
+    assert!(lens::may_move(&lens::Node { name: "keep".into(), path: h.h.join("Downloads/keep"), bytes: 1, is_dir: true }).is_err());
+    assert!(!lens::largest(&[h.h.clone()], 1, 50, docnux_core::fmt::now()).iter().any(|b| b.path == big));
+    assert!(apps::list_in(&dirs).is_empty());
+    let d = apps::remove_in(&[j], &Config::default(), &dirs, &nobody).remove(0);
+    assert!(!d.ok && d.note.contains("ignore list") && app.exists(), "{d:?}");
+
+    // a line of the scan
+    ignore::clear().unwrap();
+    h.put("Library/Caches/com.example.other/a", "x");
+    let id = scan_later(200).into_iter().find(|f| offered(&[f.clone()], &other)).unwrap().id;
+    on(Kind::Rule, &id);
+    assert!(!scan_later(200).iter().any(|f| f.id == id));
+
+    // a list that cannot be read stops everything, until it is cleared
+    let file = docnux_core::paths::app_config().join("ignored.json");
+    fs::write(&file, "[{").unwrap();
+    // the program reads it when it starts; another home and back is as good
+    std::env::set_var("HOME", "/nowhere"); ignore::now(); std::env::set_var("HOME", &h.h);
+    assert!(ignore::now().broken && ignore::add_path(&big).is_err());
+    refused(trash(&big), &big);
+    ignore::clear().unwrap();
+    assert!(!ignore::now().broken);
+    assert_eq!(trash(&big).removed, 1);
+}

@@ -1,7 +1,7 @@
 //! Uninstaller: the apps in Applications, and what they leave behind.
 use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, halt::{self, Halted}, live, package, pkg, service::{self, Stopped}, sys, vet, Gate};
 use super::uninstall::{By, Done, Job, Part};
-use super::{config::Config, distro::Distro, fmt, paths, quarantine, walk};
+use super::{config::Config, distro::Distro, fmt, ignore, paths, quarantine, walk};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt;
@@ -56,11 +56,18 @@ fn ours(p: &Path) -> bool {
     p.parent().is_some_and(writable) && std::fs::symlink_metadata(p).is_ok_and(|m| m.uid() == paths::uid() && !sys::locked(&m))
 }
 
+/// Neither the app nor its place is on the ignore list.
+fn free(a: &App) -> Result<(), String> {
+    let l = ignore::now();
+    mac::left_alone(&a.path, &l)?;
+    if l.app(&a.bundle) { Err("is on your ignore list".into()) } else { Ok(()) }
+}
+
 pub fn list(_: &Distro) -> Vec<App> { list_in(&dirs()) }
 
 pub fn list_in(dirs: &[PathBuf]) -> Vec<App> {
     let casks = brew::casks();
-    let mut v: Vec<App> = find(dirs).into_par_iter().filter_map(|p| describe(p, &casks)).map(|a| App { bytes: walk::usage(&a.path).bytes, ..a }).collect();
+    let mut v: Vec<App> = find(dirs).into_par_iter().filter_map(|p| describe(p, &casks)).filter(|a| free(a).is_ok()).map(|a| App { bytes: walk::usage(&a.path).bytes, ..a }).collect();
     let now = fmt::now();
     v.par_iter_mut().for_each(|a| {
         let Some(used) = opened(&a.path) else { return };
@@ -110,7 +117,9 @@ pub fn parts(a: &App) -> Vec<Part> { parts_in(a, &dirs()) }
 pub fn parts_in(a: &App, dirs: &[PathBuf]) -> Vec<Part> {
     if !family::usable(&a.bundle) { return vec![]; }
     let rest: Vec<Who> = find(dirs).into_par_iter().filter(|p| *p != a.path).map(|p| family::who(&p)).collect();
-    family::parts(&family::who(&a.path), &rest)
+    let mut v = family::parts(&family::who(&a.path), &rest);
+    v.retain(|p| mac::offered(&p.path));
+    v
 }
 
 /// Files in ~/Library that belong to no app any more, by the identifier of the app that left them.
@@ -130,10 +139,12 @@ pub fn gone_at(apps: &[App], now: i64) -> Vec<(App, Vec<Part>)> {
     here.extend(places.into_par_iter().filter_map(|p| mac::bundle_id(&p)).collect::<Vec<_>>());
     for d in [service::own(), service::AGENTS.into(), service::DAEMONS.into()] { here.extend(service::list(&d).into_iter().map(|s| s.label)); }
     let here: Vec<String> = here.into_iter().filter(|i| i.contains('.')).collect();
-    family::gone(&here, 30, now).into_iter().map(|(id, parts)| {
+    family::gone(&here, 30, now).into_iter().filter_map(|(id, mut parts)| {
+        parts.retain(|p| mac::offered(&p.path));
+        if parts.is_empty() || ignore::now().app(&id) { return None; }
         let newest = parts.iter().map(|p| walk::usage(&p.path).newest).max().unwrap_or(0);
         let desc = format!("{} · last changed {}", match parts.len() { 1 => "1 item".into(), n => format!("{n} items") }, fmt::age(((now - newest).max(0) as f32) / 86400.0));
-        (App { name: id.clone(), id: id.clone(), kind: Kind::Gone, bytes: parts.iter().map(|p| p.bytes).sum(), desc, path: PathBuf::new(), bundle: id, used: newest, idle: false }, parts)
+        Some((App { name: id.clone(), id: id.clone(), kind: Kind::Gone, bytes: parts.iter().map(|p| p.bytes).sum(), desc, path: PathBuf::new(), bundle: id, used: newest, idle: false }, parts))
     }).collect()
 }
 
@@ -214,6 +225,9 @@ pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<
 /// May this job begin?
 fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gate) -> Result<(), String> {
     let a = &j.app;
+    free(a)?;
+    // the list can have changed since the files were ticked
+    if j.parts.iter().any(|p| !mac::offered(&p.path)) { return Err("a file of it is on your ignore list".into()); }
     if a.kind == Kind::Gone {
         if !j.reset || j.parts.is_empty() { return Err("there is nothing to remove".into()); }
         let running = live::running().ok_or("cannot tell which apps are open")?;
