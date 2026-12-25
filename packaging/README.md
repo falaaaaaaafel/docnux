@@ -17,7 +17,7 @@ DocMac has its own version in `crates/docmac/Cargo.toml` and its own tags. To pu
 | File in `packaging/docmac` | |
 |---|---|
 | `build.sh` | Builds `DocMac.app` and the DMG into `dist/`, on a Mac. Needs `pip install dmgbuild`. |
-| `make-certificate.sh` | Run once by the owner: makes the free certificate and stores it in the GitHub secrets `DOCMAC_CERTIFICATE` and `DOCMAC_CERTIFICATE_PASSWORD`. Without them, builds are signed ad hoc, and macOS forgets Full Disk Access at every update. |
+| `make-certificate.sh` | Run once by the owner: makes the free certificate and stores it in the GitHub secrets `DOCMAC_CERTIFICATE` and `DOCMAC_CERTIFICATE_PASSWORD`. Without them, a build to try is signed with a certificate that is thrown away, and a release is refused. |
 | `keychain.sh` | Hands the certificate to `codesign` on GitHub |
 | `install.sh` | What the `curl` command runs |
 | `demo.sh` | Tries DocMac on a made-up home folder |

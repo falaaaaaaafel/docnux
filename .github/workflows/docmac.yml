@@ -36,17 +36,28 @@ jobs:
         run: grep -qx "version = \"${GITHUB_REF_NAME#docmac-v}\"" crates/docmac/Cargo.toml
       - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-apple-darwin,x86_64-apple-darwin
       - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install dmgbuild==2.0.0 && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      # made with packaging/docmac/make-certificate.sh. Forks and their pull requests do not get it, and are signed ad hoc.
+      # made with packaging/docmac/make-certificate.sh. Forks and their pull requests do not get it. Their builds are signed
+      # with one that is thrown away, so that every trial is of an app with a certificate. A release needs the real one.
       - name: Certificate
         env:
           CERTIFICATE: ${{ secrets.DOCMAC_CERTIFICATE }}
           PASSWORD: ${{ secrets.DOCMAC_CERTIFICATE_PASSWORD }}
         run: |
-          if [ -z "$CERTIFICATE" ]; then echo "::notice::There is no certificate yet, so this build is signed ad hoc"; exit 0; fi
           umask 077
-          printf %s "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/c.p12"; printf %s "$PASSWORD" > "$RUNNER_TEMP/c.txt"
-          echo "DOCMAC_SIGN=$(packaging/docmac/keychain.sh "$RUNNER_TEMP/c.p12" "$RUNNER_TEMP/c.txt")" >> "$GITHUB_ENV"
-          rm "$RUNNER_TEMP/c.p12" "$RUNNER_TEMP/c.txt"
+          mkdir "$RUNNER_TEMP/c"
+          if [ -n "$CERTIFICATE" ]; then
+            printf %s "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/c/DocMac.p12"; printf %s "$PASSWORD" > "$RUNNER_TEMP/c/password.txt"
+            echo "::notice::Signed with the certificate of DocMac"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::A release needs the certificate. Run packaging/docmac/make-certificate.sh on a Mac, then run this again."; exit 1
+          else
+            packaging/docmac/make-certificate.sh --files "$RUNNER_TEMP/c"
+            echo "::notice::There is no certificate of DocMac here, so this build is signed with one that is thrown away"
+          fi
+          sign="$(packaging/docmac/keychain.sh "$RUNNER_TEMP/c/DocMac.p12" "$RUNNER_TEMP/c/password.txt")"
+          test -n "$sign"
+          echo "DOCMAC_SIGN=$sign" >> "$GITHUB_ENV"
+          rm -r "$RUNNER_TEMP/c"
       - run: packaging/docmac/build.sh
       - uses: actions/upload-artifact@v4
         with:

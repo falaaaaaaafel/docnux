@@ -72,7 +72,7 @@ If macOS refuses to move an app, note what DocMac says about **App Management**.
 
 ## 4. After an update
 
-Only this shows whether macOS keeps the permission. Both builds must be signed with the certificate, not ad hoc.
+Only this shows whether macOS keeps the permission. Both builds must be signed with the certificate of DocMac. The page of a build on GitHub says which one it used.
 
 - [ ] Install a newer build over the old one. Full Disk Access still works.
 

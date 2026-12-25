@@ -214,7 +214,7 @@ if [[ "${1:-}" == --files ]]; then new_certificate "$2"; exit; fi
 
 # give NAME VALUE stores a secret with gh, or puts it on the clipboard for the web page.
 give() {
-  if command -v gh >/dev/null 2>&1 && gh secret list >/dev/null 2>&1; then set_secret "$1" "$2"; return; fi
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && gh secret list >/dev/null 2>&1; then set_secret "$1" "$2"; return; fi
   printf '%s' "$2" | pbcopy
   open_url "https://github.com/$GH_REPO/settings/secrets/actions/new"
   step "Name:   ${BOLD}$1${RESET}"

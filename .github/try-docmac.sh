@@ -5,6 +5,10 @@ set -euo pipefail
 docmac=~/.local/bin/docmac
 "$docmac" --version && "$docmac" --scan
 
+echo "== It is signed with a certificate"
+codesign --verify --strict --verbose=2 /Applications/DocMac.app
+codesign --display --requirements - /Applications/DocMac.app 2>/dev/null | grep certificate
+
 echo "== It opens and stays open"
 open /Applications/DocMac.app
 sleep 15
