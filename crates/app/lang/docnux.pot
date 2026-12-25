@@ -470,6 +470,10 @@ msgid "Open Messages"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Open Safari"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Open Finder"
 msgstr ""
 
@@ -479,6 +483,14 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Details for {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Traces"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Permissions"
 msgstr ""
 
 #: ui/pages.slint
@@ -702,6 +714,90 @@ msgid "There are no privacy traces to remove."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Controls {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "This app is no longer on this Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "You allowed this for DocMac itself"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Settings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open System Settings for {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you allowed your apps to do"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Search apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No app matches"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Permissions could not be read"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No app has a permission"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Reading permissions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS keeps the list of permissions locked. DocMac only reads it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Try a shorter name."
+msgstr ""
+
+#: ui/pages.slint
+msgid "You have not allowed any app to use your camera, microphone or files."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dry run, nothing is changed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To revoke"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you pick is listed here."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No file is deleted. You can allow it again at any time."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Revoke"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Dry run, nothing is moved"
 msgstr ""
 
@@ -711,10 +807,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "To Quarantine"
-msgstr ""
-
-#: ui/pages.slint
-msgid "What you pick is listed here."
 msgstr ""
 
 #: ui/pages.slint
@@ -759,10 +851,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Nothing found"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Try a shorter name."
 msgstr ""
 
 #: ui/pages.slint
@@ -982,10 +1070,6 @@ msgid "Reload"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Search apps"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Last used"
 msgstr ""
 
@@ -1007,10 +1091,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Loading apps"
-msgstr ""
-
-#: ui/pages.slint
-msgid "No app matches"
 msgstr ""
 
 #: ui/pages.slint
@@ -1626,10 +1706,6 @@ msgid "macOS asks for the password of an administrator."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Working…"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Run"
 msgstr ""
 
@@ -1819,6 +1895,74 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "Camera"
+msgstr ""
+
+#: ui/state.slint
+msgid "Microphone"
+msgstr ""
+
+#: ui/state.slint
+msgid "Screen and system audio"
+msgstr ""
+
+#: ui/state.slint
+msgid "Control this Mac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Read the keyboard"
+msgstr ""
+
+#: ui/state.slint
+msgid "Files and folders"
+msgstr ""
+
+#: ui/state.slint
+msgid "Photos"
+msgstr ""
+
+#: ui/state.slint
+msgid "Contacts"
+msgstr ""
+
+#: ui/state.slint
+msgid "Calendars"
+msgstr ""
+
+#: ui/state.slint
+msgid "Reminders"
+msgstr ""
+
+#: ui/state.slint
+msgid "Control other apps"
+msgstr ""
+
+#: ui/state.slint
+msgid "Change other apps"
+msgstr ""
+
+#: ui/state.slint
+msgid "Speech recognition"
+msgstr ""
+
+#: ui/state.slint
+msgid "Bluetooth"
+msgstr ""
+
+#: ui/state.slint
+msgid "Media and Apple Music"
+msgstr ""
+
+#: ui/state.slint
+msgid "Smart home"
+msgstr ""
+
+#: ui/state.slint
+msgid "Developer tools"
 msgstr ""
 
 #: ui/state.slint

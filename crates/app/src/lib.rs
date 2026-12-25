@@ -12,6 +12,7 @@ mod leave;
 #[cfg_attr(target_os = "macos", path = "mac.rs")]
 #[cfg_attr(not(target_os = "macos"), path = "linux.rs")]
 mod os;
+mod perms;
 mod pick;
 mod sound;
 mod uninst;
@@ -70,6 +71,7 @@ struct State {
     dupes: copies::Groups,
     photos: copies::Groups,
     photos_open: bool,
+    perms: perms::Page,
     sheet: String,                            // the line of the scan in the details drawer
     lens_at: i64,                             // when the list was made
     lens_path: PathBuf,
@@ -222,7 +224,9 @@ fn receipt(ui: &MainWindow, st: &State) {
     let rules = |scope: i32| st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id)).map(|f| l(&f.name, fmt::bytes(f.bytes))).collect::<Vec<_>>();
     let mut total = None;
     let v: Vec<RLine> = match a.get_page() {
-        0 => rules(2), 1 => rules(0), 2 => rules(1),
+        0 => rules(2), 1 => rules(0),
+        2 if st.perms.open => { let v = perms::lines(ui, st); total = Some(v.len()); v.into_iter().map(|(n, what)| l(&n, what.to_string())).collect() }
+        2 => rules(1),
         3 => { total = Some(copies::now(st).picked().count()); copies::now(st).picked().take(RECEIPT_LINES).map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect() }
         4 => a.get_bubbles().iter().map(|b| RLine { name: b.name, value: b.size, on: b.selected }).collect(),
         5 => st.large.picked().map(|f| l(&files::name(&f.path), fmt::bytes(f.bytes))).collect(),
@@ -552,6 +556,7 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     receipt(ui, st);
     if p != 8 { st.mon_timer.stop(); }
     match p {
+        2 if st.perms.open => perms::load(ui, st),
         4 => if st.lens_nodes.is_empty() { let h = paths::home(); load_lens(ui, st, h); },
         6 => uninst::open(ui, st),
         7 => load_startup(ui, st),
@@ -668,6 +673,12 @@ fn wire(ui: &MainWindow) {
     a.on_dupe_toggle(|i| { ctx(|ui, st| copies::toggle(ui, st, i)); });
     a.on_dupes_all(|on| { ctx(|ui, st| copies::all(ui, st, on)); });
     a.on_dupes_clean(|| { ctx(copies::clean); });
+    a.on_priv_tab_open(|i| { ctx(|ui, st| perms::tab(ui, st, i == 1)); });
+    a.on_perm_toggle(|i| { ctx(|ui, st| perms::toggle(ui, st, i)); });
+    a.on_perm_all(|on| { ctx(|ui, st| perms::all(ui, st, on)); });
+    a.on_perm_look(|| { ctx(|ui, st| perms::show(ui, st)); });
+    a.on_perm_settings(|i| { ctx(|_, st| perms::settings(st, i)); });
+    a.on_perm_revoke(|| { ctx(|ui, st| perms::revoke(ui, st)); });
     a.on_dupes_tab(|i| { ctx(|ui, st| copies::tab(ui, st, i == 1)); });
     a.on_dupes_look(|| { ctx(copies::show); });
 
@@ -864,6 +875,7 @@ fn wire(ui: &MainWindow) {
             if !os::full_disk() { return; }
             st.grant_timer.stop();
             ui.global::<AppState>().set_full_disk(true);
+            if st.perms.open { perms::load(ui, st); }
             if ui.global::<AppState>().get_scan_state() == 2 { start_scan(ui, st); }
         }); });
     }); });
@@ -970,7 +982,7 @@ pub fn run(version: &'static str) {
         motion_timer: Timer::default(), pending: None, checks: vec![], media: Default::default(), hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
-        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), photos: Default::default(), photos_open: false, sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
+        dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), photos: Default::default(), photos_open: false, perms: Default::default(), sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
         large: Default::default(), apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], upd: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));

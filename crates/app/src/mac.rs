@@ -45,6 +45,7 @@ pub fn open_place(what: &str) {
         "updates" => &["x-apple.systempreferences:com.apple.Software-Update-Settings.extension"],
         "ios-backup" => &["-a", "Finder"],
         "messages" => &["-a", "Messages"],
+        "h-safari" => &["-a", "Safari"],
         _ => return,
     };
     let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
@@ -57,6 +58,22 @@ pub fn open_update(what: &str) {
     if !page && !(what.starts_with('/') && what.ends_with(".app") && std::path::Path::new(what).is_dir()) { return open_place(what); }
     let what = what.to_string();
     std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg(what).status(); });
+}
+
+/// What apps may do, see `perms`.
+pub fn rights() -> Result<Vec<perms::Right>, String> {
+    Ok(docnux_core::mac::perms::list()?.into_iter().map(|g| perms::Right { kind: g.kind, client: g.client, services: g.services, targets: g.targets, name: g.name, app: g.app, free: g.free, on: false }).collect())
+}
+/// Take them back. `true` when the app is open and can keep it until it is closed.
+pub fn revoke(v: &[perms::Right]) -> Vec<Result<bool, String>> {
+    use docnux_core::mac::perms::{revoke, Grant};
+    revoke(&v.iter().map(|r| Grant { kind: r.kind, client: r.client.clone(), services: r.services.clone(), targets: vec![], name: r.name.clone(), app: r.app.clone(), free: r.free }).collect::<Vec<_>>())
+}
+/// The page of System Settings about one permission.
+pub fn open_right(kind: usize) {
+    let Some((_, page)) = docnux_core::mac::perms::KINDS.get(kind) else { return };
+    let url = format!("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?{page}");
+    std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg(url).status(); });
 }
 
 /// Photos that look alike, the most to gain first, each with a small copy to show.

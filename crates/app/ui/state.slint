@@ -15,6 +15,7 @@ export struct QRow { id: string, when: string, label: string, count: int, size: 
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
 export struct LeftRow { name: string, place: string, kind: int }   // on the ignore list. kind: 0 file or folder, 1 app, 2 line of the scan
+export struct PermRow { head: bool, name: string, sub: string, note: int, checked: bool, free: bool }   // a heading with a count, or an app. note: 1 `sub` is what it controls, 2 the app is gone, 3 DocMac itself
 export struct InfoRow { title: string, sub: string, tag: string, button: bool }
 
 export global Pg {
@@ -75,7 +76,7 @@ export global AppState {
     in-out property <string> stamped: "";      // date and time printed on it
     in-out property <float> feed: 1;           // 0..1 the paper comes out
     // something is running, so the reader on the receipt may move
-    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || app-working || q-busy || scan-state == 3;
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || app-working || q-busy || perm-busy || scan-state == 3;
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -84,6 +85,27 @@ export global AppState {
     in-out property <int> junk-sel-count: 0;
     in-out property <string> priv-sel-text: "0 B";
     in-out property <int> priv-sel-count: 0;
+    // what apps may do (macOS)
+    in-out property <int> priv-tab: 0;         // 0 traces, 1 permissions
+    in-out property <[PermRow]> perms: [];
+    in-out property <int> perm-count: 0;       // all of them, also those the search hides
+    in-out property <int> perm-sel: 0;
+    in-out property <string> perm-query: "";
+    in-out property <string> perm-error: "";
+    in-out property <bool> perm-busy: false;
+    in-out property <bool> perm-done: false;
+    // in the order of `KINDS` in mac/perms.rs
+    public pure function perm-name(kind: int) -> string {
+        return kind == 0 ? @tr("Camera") : kind == 1 ? @tr("Microphone") : kind == 2 ? @tr("Screen and system audio") : kind == 3 ? @tr("Full Disk Access") : kind == 4 ? @tr("Control this Mac")
+            : kind == 5 ? @tr("Read the keyboard") : kind == 6 ? @tr("Files and folders") : kind == 7 ? @tr("Photos") : kind == 8 ? @tr("Contacts") : kind == 9 ? @tr("Calendars") : kind == 10 ? @tr("Reminders")
+            : kind == 11 ? @tr("Control other apps") : kind == 12 ? @tr("Change other apps") : kind == 13 ? @tr("Speech recognition") : kind == 14 ? @tr("Bluetooth") : kind == 15 ? @tr("Media and Apple Music") : kind == 16 ? @tr("Smart home") : @tr("Developer tools");
+    }
+    callback priv-tab-open(int);
+    callback perm-toggle(int);
+    callback perm-all(bool);
+    callback perm-look();
+    callback perm-settings(int);
+    callback perm-revoke();
     in-out property <float> target: 0;
     in-out property <string> target-size: "";
     in-out property <string> target-pool: "";

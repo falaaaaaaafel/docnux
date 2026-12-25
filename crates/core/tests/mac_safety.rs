@@ -892,7 +892,8 @@ fn similar_photos() {
     let best = &g[0].files[g[0].best];
     assert!((best.w, best.h) == (1600, 1200) && best.path != half);
     let s = photos::small(&half, 112).unwrap();
-    assert!((s.w, s.h) == (112, 84) && s.rgba.len() == 112 * 84 * 4);
+    // the exact height is up to macOS
+    assert!(s.w == 112 && (82..=86).contains(&s.h) && s.rgba.len() as u32 == s.w * s.h * 4, "{} x {}, {} bytes", s.w, s.h, s.rgba.len());
 
     // the small one goes, and only while the one that stays is as it was
     let bytes = |p: &Path| fs::metadata(p).unwrap().len();
@@ -903,4 +904,41 @@ fn similar_photos() {
     let r = clean::trash_duplicates(&[d], seen, &Config::default(), "t");
     assert!(r.removed == 1 && !half.exists() && big.is_file() && r.errors.is_empty(), "{r:?}");
     assert_eq!(quarantine::list().iter().map(|b| b.entries.len()).sum::<usize>(), 1);
+}
+
+#[test]
+fn traces_of_browsers_and_recent_items() {
+    let h = home();
+    let sup = "Library/Application Support";
+    let lists = "Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList";
+    let go = |base: &str, v: &[&str]| -> Vec<PathBuf> { v.iter().map(|x| h.put(&format!("{base}{x}"), "x")).collect() };
+    let expected = [
+        ("h-vivaldi", go(&format!("{sup}/Vivaldi/"), &["Default/History", "Default/History-journal", "Default/Top Sites", "Profile 2/History"])),
+        ("c-vivaldi", go(&format!("{sup}/Vivaldi/"), &["Default/Cookies", "Default/Network/Cookies-journal"])),
+        ("t-vivaldi", go(&format!("{sup}/Vivaldi/"), &["Default/Sessions/Session_1", "Default/Sessions_Encrypted/x"])),
+        ("h-firefox", go(&format!("{sup}/Firefox/Profiles/a.default/"), &["formhistory.sqlite"])),
+        ("c-firefox", go(&format!("{sup}/Firefox/Profiles/a.default/"), &["cookies.sqlite", "cookies.sqlite-wal"])),
+        ("t-firefox", go(&format!("{sup}/Firefox/Profiles/a.default/"), &["sessionstore-backups/recovery.jsonlz4"])),
+        ("recent-items", go(lists, &[".RecentDocuments.sfl3", ".RecentApplications.sfl3", ".ApplicationRecentDocuments/com.apple.textedit.sfl3"])),
+    ];
+    let stay: Vec<PathBuf> = [
+        go(&format!("{sup}/Vivaldi/"), &["Default/Login Data", "Default/Login Data For Account", "Default/Web Data", "Default/Bookmarks", "Default/Preferences", "Guest Profile/History", "System Profile/History", "Profile x/History", "Local State"]),
+        go(&format!("{sup}/Firefox/Profiles/a.default/"), &["places.sqlite", "key4.db", "logins.json", "logins.db", "prefs.js"]),
+        go(lists, &[".FavoriteItems.sfl3", ".FavoriteVolumes.sfl3", ".ProjectsItems.sfl3"]),
+        go("Library/Safari/", &["History.db", "Bookmarks.plist"]),
+    ].concat();
+    let all = scan_later(1);
+    let f = |id: &str| all.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("{id} was not found"));
+    // without a tick in every case, and Safari only to look at
+    assert!(expected.iter().all(|(id, _)| f(id).manual && !f(id).direct) && f("h-safari").hold == Hold::ViewOnly);
+    let v: Vec<Finding> = expected.iter().map(|(id, _)| f(id).clone()).chain([f("h-safari").clone()]).collect();
+    let r = clean_all(&v);
+    assert!(r.errors.is_empty(), "{r:?}");
+    for (id, v) in &expected { for p in v { assert!(!p.exists(), "{id}: {} is still there", p.display()); } }
+    for p in &stay { assert!(p.exists(), "{} is gone", p.display()); }
+    // all of it can come back
+    for b in quarantine::list() { quarantine::restore(b.id).unwrap(); }
+    for (_, v) in &expected { for p in v { assert!(p.exists(), "{} did not come back", p.display()); } }
+    // not even a broken rule gets at the favourites
+    for p in stay.iter().filter(|p| p.to_string_lossy().contains("sharedfilelist") || p.to_string_lossy().contains("Safari")) { refused(clean_all(&[forged(p)]), p); }
 }

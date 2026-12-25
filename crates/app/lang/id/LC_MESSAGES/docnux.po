@@ -1873,3 +1873,147 @@ msgstr "Mencari di Gambar, Desktop, Unduhan, dan Dokumen, tetapi tidak pernah di
 #: ui/pages.slint
 msgid "Find similar photos"
 msgstr "Cari foto mirip"
+
+#: ui/state.slint
+msgid "Camera"
+msgstr "Kamera"
+
+#: ui/state.slint
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: ui/state.slint
+msgid "Screen and system audio"
+msgstr "Layar dan audio sistem"
+
+#: ui/state.slint
+msgid "Control this Mac"
+msgstr "Mengendalikan Mac ini"
+
+#: ui/state.slint
+msgid "Read the keyboard"
+msgstr "Membaca keyboard"
+
+#: ui/state.slint
+msgid "Files and folders"
+msgstr "File dan folder"
+
+#: ui/state.slint
+msgid "Photos"
+msgstr "Foto"
+
+#: ui/state.slint
+msgid "Contacts"
+msgstr "Kontak"
+
+#: ui/state.slint
+msgid "Calendars"
+msgstr "Kalender"
+
+#: ui/state.slint
+msgid "Reminders"
+msgstr "Pengingat"
+
+#: ui/state.slint
+msgid "Control other apps"
+msgstr "Mengendalikan aplikasi lain"
+
+#: ui/state.slint
+msgid "Change other apps"
+msgstr "Mengubah aplikasi lain"
+
+#: ui/state.slint
+msgid "Speech recognition"
+msgstr "Pengenalan ucapan"
+
+#: ui/state.slint
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: ui/state.slint
+msgid "Media and Apple Music"
+msgstr "Media dan Apple Music"
+
+#: ui/state.slint
+msgid "Developer tools"
+msgstr "Alat pengembang"
+
+#: ui/pages.slint
+msgid "Open Safari"
+msgstr "Buka Safari"
+
+#: ui/pages.slint
+msgid "Traces"
+msgstr "Jejak"
+
+#: ui/pages.slint
+msgid "Permissions"
+msgstr "Izin"
+
+#: ui/pages.slint
+msgid "Controls {}"
+msgstr "Mengendalikan {}"
+
+#: ui/pages.slint
+msgid "This app is no longer on this Mac"
+msgstr "Aplikasi ini sudah tidak ada di Mac ini"
+
+#: ui/pages.slint
+msgid "You allowed this for DocMac itself"
+msgstr "Anda mengizinkan ini untuk DocMac sendiri"
+
+#: ui/pages.slint
+msgid "Open Settings"
+msgstr "Buka Pengaturan"
+
+#: ui/pages.slint
+msgid "Open System Settings for {}"
+msgstr "Buka Pengaturan Sistem untuk {}"
+
+#: ui/pages.slint
+msgid "What you allowed your apps to do"
+msgstr "Yang Anda izinkan untuk aplikasi Anda"
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access"
+msgstr "Perlu Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "Permissions could not be read"
+msgstr "Izin tidak bisa dibaca"
+
+#: ui/pages.slint
+msgid "No app has a permission"
+msgstr "Tidak ada aplikasi yang punya izin"
+
+#: ui/pages.slint
+msgid "Reading permissions"
+msgstr "Membaca izin"
+
+#: ui/pages.slint
+msgid "macOS keeps the list of permissions locked. DocMac only reads it."
+msgstr "macOS mengunci daftar izin. DocMac hanya membacanya."
+
+#: ui/pages.slint
+msgid "You have not allowed any app to use your camera, microphone or files."
+msgstr "Anda belum mengizinkan aplikasi mana pun memakai kamera, mikrofon, atau file Anda."
+
+#: ui/pages.slint
+msgid "Dry run, nothing is changed"
+msgstr "Uji coba, tidak ada yang diubah"
+
+#: ui/pages.slint
+msgid "To revoke"
+msgstr "Yang dicabut"
+
+#: ui/pages.slint
+msgid "No file is deleted. You can allow it again at any time."
+msgstr "Tidak ada file yang dihapus. Anda bisa mengizinkannya lagi kapan saja."
+
+#: ui/pages.slint
+msgid "Revoke"
+msgstr "Cabut"
+
+#: ui/state.slint
+msgid "Smart home"
+msgstr "Rumah pintar"

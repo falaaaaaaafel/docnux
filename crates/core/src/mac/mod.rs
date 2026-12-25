@@ -22,12 +22,14 @@ pub mod live;
 pub mod makers;
 pub mod models;
 pub mod package;
+pub mod perms;
 pub mod photos;
 pub mod pkg;
 pub mod rules;
 pub mod service;
 pub mod sys;
 pub mod system;
+pub mod traces;
 pub mod vet;
 
 /// Call once, before anything is read. From here on the process cannot make macOS download a file that is only in

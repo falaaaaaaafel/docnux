@@ -93,6 +93,8 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
     rep.errors = errors.into_inner().unwrap();
 
     #[cfg(target_os = "macos")]
+    if !cfg.dry_run && rep.removed > 0 && findings.iter().any(|f| f.id == crate::mac::traces::RECENT) { crate::mac::traces::reread(); }
+    #[cfg(target_os = "macos")]
     if !sys_paths.is_empty() { crate::mac::system::clean(std::mem::take(&mut sys_paths), cfg, &mut rep); progress(rep.freed); }
 
     // privileged work: one polkit prompt per kind of request

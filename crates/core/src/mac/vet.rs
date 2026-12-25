@@ -45,7 +45,7 @@ pub fn never(rel: &Path) -> bool {
     if parts.is_empty() || (parts.len() == 2 && parts[0] == "library") { return true; }
     if parts.len() == 1 && ["library", "applications", "desktop", "documents", "downloads", "movies", "music", "pictures", "public", "sites", ".trash", ".config", ".local", ".cache", ".cfusertextencoding"].contains(&parts[0]) { return true; }
     let under = |base: &str| s == base || s.strip_prefix(base).is_some_and(|r| r.starts_with('/'));
-    if NEVER.iter().any(|n| under(n)) { return true; }
+    if NEVER.iter().any(|n| under(n)) && !super::traces::recent(&s) { return true; }
     if APPLE_BOXES.iter().any(|b| s.starts_with(b)) && !APPLE_OPEN.iter().any(|o| s.starts_with(o) && s.len() > o.len()) { return true; }
     if parts.iter().any(|p| Path::new(p).extension().and_then(|e| e.to_str()).is_some_and(|e| SECRET_EXT.contains(&e))) { return true; }
     (parts[0] == "library" || parts[0].starts_with('.')) && secret(&parts)

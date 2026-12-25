@@ -4,7 +4,7 @@
 //! again by itself. It only happens while that app is closed (see `clean`). `.manual()` is never picked for the user,
 //! `.view()` is only shown, and `.locked()` needs Full Disk Access.
 use super::plist;
-use super::{broken, disks, models, system};
+use super::{broken, disks, models, system, traces};
 use crate::catalog::{rule, subdirs, Cat::*, Filter, Rule, Scope::{System, User}, Source};
 use crate::paths::{cache, home};
 use crate::scan::GuardMode;
@@ -134,6 +134,7 @@ pub fn build() -> Vec<Rule> {
         .roots(subdirs(c.join("Firefox/Profiles"), "cache2")).procs(&["org.mozilla.firefox", "firefox"]).known());
     r.push(rule("b-safari", "Safari cache", "Cached pages & media, re-downloaded when needed.", Browsers, User, 0.85, 0.15)
         .roots(vec![l.join("Containers/com.apple.Safari/Data/Library/Caches"), c.join("com.apple.Safari")]).procs(&["com.apple.safari", "safari"]).locked());
+    r.extend(traces::rules());
     r.push(rule("shellhist", "Shell & REPL history", "zsh/bash/python/less/psql history. Cannot be regenerated.", Privacy, User, 0.05, 0.90)
         .roots(vec![h.clone()]).filter(Filter::Names(&[".zsh_history", ".bash_history", ".python_history", ".lesshst", ".viminfo", ".wget-hsts", ".node_repl_history", ".psql_history", ".mysql_history", ".sqlite_history"])).manual());
     r.push(rule("fishhist", "fish history", "fish shell command history.", Privacy, User, 0.05, 0.90).roots(vec![h.join(".local/share/fish")]).filter(Filter::Names(&["fish_history"])).manual());
@@ -149,7 +150,7 @@ pub fn build() -> Vec<Rule> {
     r
 }
 
-type Known = (&'static str, &'static str, &'static str, &'static [&'static str]);
+pub(super) type Known = (&'static str, &'static str, &'static str, &'static [&'static str]);
 const XCODE: &[&str] = &["com.apple.dt.xcode", "xcode", "xcodebuild", "xcbbuildservice", "swbbuildservice", "swift-build", "swift-package", "sourcekit-lsp"];
 /// id, name, folder in Application Support, and the names the app runs under
 const ELECTRON: &[Known] = &[

@@ -1,7 +1,7 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, InfoRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
+import { AppState, InfoRow, PermRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
 import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar, Find, RowMenu, MenuKind } from "components.slint";
 
 
@@ -15,7 +15,7 @@ component RuleItem inherits Row {
     if root.r.hold == 0 : Check { on: root.r.selected; }
     if root.r.hold != 0 : Icon { kind: root.r.hold == 1 ? Ic.visibility : Ic.lock; size: 18px; tint: Theme.text-3; }
     Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.hold == 2 ? @tr("Needs Full Disk Access. {}", root.r.desc) : root.r.desc; }
-    if root.r.hold == 1 : Btn { height: 32px; pad: 12px; text: root.r.id == "messages" ? @tr("Open Messages") : @tr("Open Finder"); clicked => { AppState.open-place(root.r.id); } }
+    if root.r.hold == 1 : Btn { height: 32px; pad: 12px; text: root.r.id == "messages" ? @tr("Open Messages") : root.r.id == "h-safari" ? @tr("Open Safari") : @tr("Open Finder"); clicked => { AppState.open-place(root.r.id); } }
     if root.r.hold == 2 : Btn { height: 32px; pad: 12px; text: @tr("Allow…"); label: @tr("Allow access to {}", root.r.name); clicked => { AppState.grant(); } }
     if root.r.hold == 0 : Tier { tier: root.r.tier; busy: root.r.in-use; width: 62px; }
     if root.r.hold != 2 : Figure { text: root.r.size; width: 72px; }
@@ -28,6 +28,11 @@ component Fact inherits VerticalLayout {
     Text { text: root.label; font-size: 13px; color: Theme.text-3; overflow: elide; }
     Text { text: root.value; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
     if root.note != "" : Text { text: root.note; font-size: 13px; color: Theme.text-3; overflow: elide; }
+}
+
+component PrivacyTabs inherits HorizontalLayout {
+    height: 48px; vertical-stretch: 0; alignment: start; cross-axis-alignment: start;
+    Segmented { option-w: 132px; options: [@tr("Traces"), @tr("Permissions")]; index: AppState.priv-tab; picked(i) => { AppState.priv-tab-open(i); } }
 }
 
 component RulePage inherits Page {
@@ -43,6 +48,7 @@ component RulePage inherits Page {
     property <bool> facts: scope == 2 && root.height > 640px;
     again: AppState.scan-state >= 2 ? @tr("Scan again") : ""; again-enabled: AppState.scan-state == 2; redo => { AppState.scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.mac && root.scope == 1 : PrivacyTabs { }
         if root.rows.length > 0 : HorizontalLayout { height: 48px; padding-left: 4px; padding-right: 16px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
             Btn { text: @tr("Select safe"); height: 32px; pad: 12px; clicked => { AppState.preset(0); } }
             Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { AppState.preset(2); } }
@@ -99,6 +105,48 @@ export component PrivacyPage inherits RulePage {
     title: @tr("Privacy"); sub: @tr("Browser caches, history and activity traces");
     rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; held: AppState.privacy-held; scope: 1;
     about: @tr("Finds what browsers and apps remember about you."); clean-title: @tr("No traces found"); clean-text: @tr("There are no privacy traces to remove.");
+}
+
+// Which app may use the camera, read your files and so on, by permission.
+component PermItem inherits Rectangle {
+    in property <PermRow> r;
+    callback toggled(); callback open();
+    height: r.head ? 48px : Theme.row-h;
+    if r.head : HorizontalLayout { padding-top: 14px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        Section { text: r.name; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+        Figure { text: r.sub; strong: false; }
+    }
+    if r.head : Line { x: 0; y: parent.height - 1px; width: 100%; }
+    if !r.head : Row { width: 100%; height: 100%; label: r.name; checkable: r.free; checked: r.checked; clicked => { if r.free { root.toggled(); } else { root.open(); } }
+        if root.r.free : Check { on: root.r.checked; }
+        if !root.r.free : Icon { kind: Ic.lock; size: 18px; tint: Theme.text-3; }
+        Label { title: root.r.name; sub: root.r.note == 1 ? @tr("Controls {}", root.r.sub) : root.r.note == 2 ? @tr("This app is no longer on this Mac") : root.r.note == 3 ? @tr("You allowed this for DocMac itself") : root.r.sub; }
+        if !root.r.free : Btn { height: 32px; pad: 12px; text: @tr("Open Settings"); label: @tr("Open System Settings for {}", root.r.name); clicked => { root.open(); } }
+    }
+}
+
+export component PermsPage inherits Page {
+    property <int> n: AppState.perm-sel;
+    title: @tr("Privacy"); sub: AppState.perm-count > 0 ? @tr("What you allowed your apps to do") : @tr("Browser caches, history and activity traces");
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        PrivacyTabs { }
+        if AppState.perm-count > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search apps"); text <=> AppState.perm-query; edited => { AppState.perm-look(); } }
+            // every permission in one click would be a trap, so this waits for a search
+            if AppState.perm-query != "" : Btn { text: @tr("Select all"); clicked => { AppState.perm-all(true); } }
+            if root.n > 0 : IconBtn { icon: Ic.close; label: @tr("Clear"); clicked => { AppState.perm-all(false); } }
+        }
+        if AppState.perms.length > 0 : ListView { vertical-stretch: 1;
+            for p[i] in AppState.perms : PermItem { width: root.lw; r: p; toggled => { AppState.perm-toggle(i); } open => { AppState.perm-settings(i); } }
+        }
+        if AppState.perms.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
+            title: !AppState.full-disk ? @tr("Needs Full Disk Access") : AppState.perm-count > 0 ? @tr("No app matches") : AppState.perm-error != "" ? @tr("Permissions could not be read") : AppState.perm-done ? @tr("No app has a permission") : @tr("Reading permissions");
+            text: !AppState.full-disk ? @tr("macOS keeps the list of permissions locked. DocMac only reads it.") : AppState.perm-count > 0 ? @tr("Try a shorter name.") : AppState.perm-error != "" ? AppState.perm-error : AppState.perm-done ? @tr("You have not allowed any app to use your camera, microphone or files.") : ""; }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.dry-run && root.n > 0 ? @tr("Dry run, nothing is changed") : @tr("To revoke"); lines: AppState.lines; count: AppState.line-count; empty: @tr("What you pick is listed here.");
+        total-label: @tr("Permissions"); total: AppState.full-disk ? root.n : "–"; note: @tr("No file is deleted. You can allow it again at any time."); busy: AppState.perm-busy; busy-text: @tr("Working…");
+        button: !AppState.full-disk ? @tr("Allow…") : @tr("Revoke"); enabled: !AppState.full-disk || root.n > 0; act => { if AppState.full-disk { AppState.perm-revoke(); } else { AppState.grant(); } } }
 }
 
 // ---------- pages that move files to Quarantine ----------
