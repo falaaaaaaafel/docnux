@@ -8,7 +8,7 @@ import { Theme, Motion } from "theme.slint";
 import { Ic } from "icons.slint";
 import { AppState, Pg } from "state.slint";
 import { Icon, Mark, Press, Btn, BtnKind, IconBtn, Tier, Meter, Line, Section, Label, Figure, Row, RowMenu, MenuKind, Check } from "components.slint";
-import { SmartPage, JunkPage, PrivacyPage, PermsPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage, CarePage } from "pages.slint";
+import { SmartPage, CardsPage, JunkPage, PrivacyPage, PermsPage, DupesPage, LensPage, LargePage, AppsPage, StartupPage, MonitorPage, QuarantinePage, SettingsPage, MediaPage, DoctorPage, HistoryPage, MalwarePage, UpdatesPage, CarePage } from "pages.slint";
 export { AppState, Theme }
 
 struct NavEntry { icon: int, label: string, page: int, y: length }
@@ -166,7 +166,7 @@ export component MainWindow inherits Window {
             Figure { horizontal-stretch: 1; min-width: 0px; text: AppState.disk-text; font-size: 12px; color: AppState.disk-frac > 0.9 ? Theme.bad : Theme.text-2; } }
     }
     content := Rectangle { x: root.side-w; y: 0; width: root.width - root.side-w; height: root.height; clip: true;
-        h1 := PageHost { idx: Pg.smart; SmartPage { on: h1.on; t: h1.t; width: parent.width; height: parent.height; } }
+        h1 := PageHost { idx: Pg.smart; if !AppState.mac || AppState.smart-list : SmartPage { on: h1.on; t: h1.t; width: parent.width; height: parent.height; } if AppState.mac && !AppState.smart-list : CardsPage { on: h1.on; t: h1.t; width: parent.width; height: parent.height; } }
         h2 := PageHost { idx: Pg.junk; JunkPage { on: h2.on; t: h2.t; width: parent.width; height: parent.height; } }
         h3 := PageHost { idx: Pg.privacy; if AppState.priv-tab == 0 : PrivacyPage { on: h3.on; t: h3.t; width: parent.width; height: parent.height; } if AppState.priv-tab == 1 : PermsPage { on: h3.on; t: h3.t; width: parent.width; height: parent.height; } }
         h4 := PageHost { idx: Pg.dupes; DupesPage { on: h4.on; t: h4.t; width: parent.width; height: parent.height; } }

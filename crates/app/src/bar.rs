@@ -170,7 +170,7 @@ fn act(tag: isize) {
     match tag {
         END => { let _ = slint::quit_event_loop(); }
         SHOW => with(|_, ui| os::show(ui)),
-        START => { with(|_, ui| os::show(ui)); post(|ui, st| { nav(ui, st, 0); start_scan(ui, st); }); }
+        START => { with(|_, ui| os::show(ui)); post(|ui, st| { nav(ui, st, 0); smart_scan(ui, st); }); }
         LEFTOVERS => { with(|_, ui| os::show(ui)); post(uninst::show_trashed); }
         t if t >= APP => {
             let mut path = None;

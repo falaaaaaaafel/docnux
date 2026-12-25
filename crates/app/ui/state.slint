@@ -76,7 +76,31 @@ export global AppState {
     in-out property <string> stamped: "";      // date and time printed on it
     in-out property <float> feed: 1;           // 0..1 the paper comes out
     // something is running, so the reader on the receipt may move
-    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || app-working || q-busy || perm-busy || scan-state == 3;
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || smart-busy || guard-busy || app-working || q-busy || perm-busy || scan-state == 3;
+
+    // Smart Care on a Mac, in the order of smart.rs
+    out property <[string]> smart-names: [@tr("Cleanup"), @tr("Protection"), @tr("Performance"), @tr("Applications"), @tr("Files")];
+    in-out property <[bool]> smart-on: [true, false, false, false, false];
+    in-out property <[bool]> smart-show: [true, true, true, true, true];
+    in-out property <bool> smart-done: false;  // a scan was started
+    in-out property <bool> smart-list: false;  // the lines of the cleanup, in place of the cards
+    in-out property <bool> smart-busy: false;
+    in-out property <int> smart-count: 0;
+    in-out property <string> smart-total: "0 B";
+    in-out property <bool> guard-busy: false;
+    in-out property <int> guard-bad: 0;        // security settings that need a look
+    in-out property <int> guard-all: 0;        // those that could be read
+    in-out property <bool> files-done: false;
+    in-out property <bool> files-part: false;  // only Downloads was looked at
+    in-out property <int> files-found: 0;
+    in-out property <int> files-count: 0;
+    in-out property <string> files-text: "0 B";
+    callback smart-scan();
+    callback smart-toggle(int);
+    callback smart-switch(int, bool);
+    callback smart-review(int);
+    callback smart-back();
+    callback smart-run();
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -127,6 +151,7 @@ export global AppState {
     in-out property <int> dupe-tab: 0;         // 0 the same, 1 photos that look alike
     in-out property <bool> dupe-busy: false;
     in-out property <bool> dupe-done: false;
+    in-out property <bool> dupe-part: false;   // only Downloads was looked at
     in-out property <int> dupe-phase: 0;
     in-out property <int> dupe-scanned: 0;
     in-out property <int> dupe-groups: 0;
@@ -297,6 +322,7 @@ export global AppState {
     in-out property <bool> mal-done: false;
     in-out property <bool> mal-available: true;
     in-out property <string> mal-error: "";
+    in-out property <string> mal-where: "";    // empty: the whole home folder
     in-out property <[InfoRow]> mal-rows: [];
     in-out property <bool> ask-makers: true;
     in-out property <int> upd-asked: 0;     // apps whose maker was asked
@@ -318,6 +344,9 @@ export global AppState {
     out property <[string]> care-names: [@tr("Flush the DNS cache"), @tr("Rebuild the Spotlight index"), @tr("Thin out local snapshots")];
     in-out property <[bool]> care-on: [true, false, false];
     in-out property <int> care-count: 1;
+    public pure function care-text() -> string {
+        return (care-on[0] ? care-names[0] : "") + (care-on[0] && care-on[1] ? ", " : "") + (care-on[1] ? care-names[1] : "") + ((care-on[0] || care-on[1]) && care-on[2] ? ", " : "") + (care-on[2] ? care-names[2] : "");
+    }
     in-out property <[string]> care-last: ["", "", ""];
     in-out property <int> care-snaps: -1;
     in-out property <bool> care-busy: false;

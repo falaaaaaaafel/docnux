@@ -178,6 +178,14 @@ pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine:
     match admin::call(&req, why)? { Answer::Batches(v) => Ok(v), _ => Err("no answer".into()) }
 }
 /// See `care::Info`.
+/// How many of the settings that protect the Mac need a look, and how many there are.
+pub fn security() -> (usize, usize) { let v = doctor::security(); (v.iter().filter(|c| c.status != doctor::Status::Ok).count(), v.len()) }
+/// Where unwanted programs arrive, or make themselves start. Not what is in the cloud, or locked for DocMac.
+pub fn quick_places() -> Vec<PathBuf> {
+    let (h, cloud) = (paths::home(), docnux_core::mac::cloud::roots());
+    [h.join("Downloads"), h.join("Desktop"), h.join("Library/LaunchAgents"), "/Library/LaunchAgents".into(), "/Library/LaunchDaemons".into()].into_iter()
+        .filter(|p| p.is_dir() && docnux_core::mac::access::may_enter(p) && !cloud.iter().any(|c| p.starts_with(c))).collect()
+}
 pub fn care_info() -> care::Info {
     use docnux_core::mac::care::{done, snapshots, Task};
     let d = done();

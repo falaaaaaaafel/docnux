@@ -2128,3 +2128,160 @@ msgstr[0] "Aplikasi yang memuatnya akan berjalan tanpanya. Plug-in pindah ke Kar
 #: ui/pages.slint
 msgid "DocMac cannot find this app"
 msgstr "DocMac tidak menemukan aplikasi ini"
+
+#: ui/pages.slint
+msgid "Back to Smart Care"
+msgstr "Kembali ke Smart Care"
+
+#: ui/pages.slint
+msgid "Cleanup"
+msgstr "Pembersihan"
+
+#: ui/state.slint
+msgid "Protection"
+msgstr "Perlindungan"
+
+#: ui/state.slint
+msgid "Performance"
+msgstr "Performa"
+
+#: ui/state.slint
+msgid "Applications"
+msgstr "Aplikasi"
+
+#: ui/state.slint
+msgid "Files"
+msgstr "File"
+
+#: ui/pages.slint
+msgid "Review: {}"
+msgstr "Tinjau: {}"
+
+#: ui/pages.slint
+msgid "One look at your whole Mac"
+msgstr "Sekali periksa untuk seluruh Mac Anda"
+
+#: ui/pages.slint
+msgid "Looking at your Mac"
+msgstr "Memeriksa Mac Anda"
+
+#: ui/pages.slint
+msgid "Tick what you want, then run it all at once"
+msgstr "Centang yang Anda mau, lalu jalankan sekaligus"
+
+#: ui/pages.slint
+msgid "Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."
+msgstr "Mencari sampah, memeriksa pengaturan keamanan, serta mencari pembaruan dan duplikat. Tidak ada yang berubah sebelum Anda menekan Jalankan."
+
+#: ui/pages.slint
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] "{n} item dipilih"
+
+#: ui/pages.slint
+msgid "Review shows all that was found, also what is not selected"
+msgstr "Tinjau menampilkan semua temuan, juga yang tidak dipilih"
+
+#: ui/pages.slint
+msgid "Checking the security settings"
+msgstr "Memeriksa pengaturan keamanan"
+
+#: ui/pages.slint
+msgid "{n} security setting needs a look"
+msgid_plural "{n} security settings need a look"
+msgstr[0] "{n} pengaturan keamanan perlu dilihat"
+
+#: ui/pages.slint
+msgid "The security settings cannot be read"
+msgstr "Pengaturan keamanan tidak bisa dibaca"
+
+#: ui/pages.slint
+msgid "The security settings are fine"
+msgstr "Pengaturan keamanan sudah baik"
+
+#: ui/pages.slint
+msgid "Malware is not checked, because ClamAV is not installed"
+msgstr "Malware tidak diperiksa karena ClamAV belum terpasang"
+
+#: ui/pages.slint
+msgid "Looking for malware…"
+msgstr "Mencari malware…"
+
+#: ui/pages.slint
+msgid "The check for malware did not finish"
+msgstr "Pemeriksaan malware tidak selesai"
+
+#: ui/pages.slint
+msgid "Checked for malware: your home folder"
+msgstr "Diperiksa dari malware: folder home Anda"
+
+#: ui/pages.slint
+msgid "Checked for malware: {}"
+msgstr "Diperiksa dari malware: {}"
+
+#: ui/pages.slint
+msgid "{n} update to install"
+msgid_plural "{n} updates to install"
+msgstr[0] "{n} pembaruan siap dipasang"
+
+#: ui/pages.slint
+msgid "{n} copy selected"
+msgid_plural "{n} copies selected"
+msgstr[0] "{n} salinan dipilih"
+
+#: ui/pages.slint
+msgid "What will be done is listed here."
+msgstr "Yang akan dikerjakan tercantum di sini."
+
+#: ui/pages.slint
+msgid "{n} group in Downloads, {} wasted"
+msgid_plural "{n} groups in Downloads, {} wasted"
+msgstr[0] "{n} grup di Unduhan, {} terbuang"
+
+#: ui/pages.slint
+msgid "Scan all folders"
+msgstr "Pindai semua folder"
+
+#: ui/pages.slint
+msgid "Every file in Downloads is unique. Scan again to look in all your folders."
+msgstr "Semua file di Unduhan unik. Pindai lagi untuk mencari di semua folder Anda."
+
+#: ui/pages.slint
+msgid "Parts of Smart Care"
+msgstr "Bagian Smart Care"
+
+#: ui/pages.slint
+msgid "The security settings, and malware if ClamAV is installed"
+msgstr "Pengaturan keamanan, dan malware jika ClamAV terpasang"
+
+#: ui/pages.slint
+msgid "What you picked in Maintenance"
+msgstr "Yang Anda pilih di Perawatan"
+
+#: ui/pages.slint
+msgid "Looks for updates"
+msgstr "Mencari pembaruan"
+
+#: ui/pages.slint
+msgid "Looks for identical files in Downloads"
+msgstr "Mencari file yang sama di Unduhan"
+
+#: ui/pages.slint
+msgid "Looked only in {}. Scan again for your whole home folder."
+msgstr "Hanya memeriksa {}. Pindai lagi untuk seluruh folder home Anda."
+
+#: ui/pages.slint
+msgid "In Downloads. One of each stays"
+msgstr "Di Unduhan. Satu dari tiap file tinggal"
+
+#: ui/pages.slint
+msgid "In your folders. One of each stays"
+msgstr "Di folder Anda. Satu dari tiap file tinggal"
+
+#: ui/pages.slint
+msgid "Looked in Downloads"
+msgstr "Sudah mencari di Unduhan"
+
+#: ui/pages.slint
+msgid "Looked in your personal folders"
+msgstr "Sudah mencari di folder pribadi Anda"

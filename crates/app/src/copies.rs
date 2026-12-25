@@ -20,6 +20,8 @@ pub struct Groups {
     view: Vec<(usize, Option<usize>)>,
     pub at: i64,
     done: bool,
+    /// Only Downloads was looked at, for Smart Care.
+    part: bool,
 }
 /// The list of the tab that is open.
 pub fn now(st: &State) -> &Groups { if st.photos_open { &st.photos } else { &st.dupes } }
@@ -49,7 +51,7 @@ impl Groups {
         all
     }
     /// The ticked files, each with those of its group that have no tick.
-    fn jobs(&self) -> Vec<clean::Duplicate> {
+    pub fn jobs(&self) -> Vec<clean::Duplicate> {
         self.all.iter().flat_map(|g| { let stays: Vec<(PathBuf, u64)> = g.iter().filter(|f| !f.on).map(|f| (f.path.clone(), f.bytes)).collect(); g.iter().filter(|f| f.on).map(move |f| clean::Duplicate { path: f.path.clone(), bytes: f.bytes, stays: stays.clone() }) }).collect()
     }
     /// Drop files that `gone` names, and groups that are down to one: that is no duplicate any more.
@@ -71,7 +73,7 @@ pub fn show(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     st.last_click = None;
     list(st).sort(&a.get_dupe_query(), a.get_dupe_sort());
-    a.set_dupe_done(now(st).done);
+    a.set_dupe_done(now(st).done); a.set_dupe_part(now(st).part);
     totals(ui, st);
 }
 
@@ -89,14 +91,27 @@ fn totals(ui: &MainWindow, st: &mut State) {
     if let Some(m) = sync(a.get_dupes(), rows) { a.set_dupes(m); }
     a.set_dupe_groups(d.all.len() as i32); a.set_dupe_wasted(ss(fmt::bytes(d.all.iter().map(|g| wasted(g)).sum())));
     a.set_dupe_sel_text(ss(fmt::bytes(d.picked().map(|f| f.bytes).sum()))); a.set_dupe_sel_count(d.picked().count() as i32);
+    let d = &st.dupes;
+    a.set_files_done(d.done); a.set_files_part(d.part); a.set_files_found(d.all.len() as i32);
+    a.set_files_count(d.picked().count() as i32); a.set_files_text(ss(fmt::bytes(d.picked().map(|f| f.bytes).sum())));
     receipt(ui, st);
 }
 
-pub fn scan(ui: &MainWindow, st: &mut State) {
+pub fn scan(ui: &MainWindow, st: &mut State) { look(ui, st, roots(), false); }
+/// For Smart Care: the same files in Downloads. A list of all your folders is worth more, so that one stays.
+pub fn downloads(ui: &MainWindow, st: &mut State) {
+    if busy(ui) || (st.dupes.done && !st.dupes.part) { return; }
+    tab(ui, st, false);
+    look(ui, st, vec![paths::home().join("Downloads")], true);
+}
+
+fn look(ui: &MainWindow, st: &mut State, places: Vec<PathBuf>, part: bool) {
     let a = ui.global::<AppState>();
     if busy(ui) { return; }
     let photos = st.photos_open;
-    *list(st) = Groups { at: fmt::now(), ..Groups::default() };
+    // on a Mac a copy without a tick stays without one: the next scan is no reason to take it after all
+    let off: HashSet<PathBuf> = if a.get_mac() { now(st).all.iter().flatten().filter(|f| !f.on).map(|f| f.path.clone()).collect() } else { HashSet::new() };
+    *list(st) = Groups { at: fmt::now(), part, ..Groups::default() };
     a.set_dupe_busy(true); a.set_dupe_query(ss(""));
     show(ui, st);
     let pr = Arc::new(dupes::Progress::default()); st.dup_prog = pr.clone();
@@ -108,14 +123,14 @@ pub fn scan(ui: &MainWindow, st: &mut State) {
     let min = st.cfg.dup_min_kb * 1024;
     std::thread::spawn(move || {
         let v: Vec<Vec<Photo>> = if photos { os::photos(&pr) } else {
-            dupes::find(&roots(), min, &pr).into_iter().take(400).map(|g| { let (bytes, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| Photo { path: f.path, bytes, keep: i == keep, size: (0, 0), small: None }).collect() }).collect()
+            dupes::find(&places, min, &pr).into_iter().take(400).map(|g| { let (bytes, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| Photo { path: f.path, bytes, keep: i == keep, size: (0, 0), small: None }).collect() }).collect()
         };
         post(move |ui, st| {
             st.dup_timer.stop();
             let pic = |(w, h, b): (u32, u32, Vec<u8>)| (b.len() == w as usize * h as usize * 4).then(|| Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&b, w, h)));
             let d = list(st);
             // no photo is ticked: which of two is the better one is up to you
-            d.all = v.into_iter().map(|g| g.into_iter().map(|p| File { path: p.path, bytes: p.bytes, on: !photos && !p.keep, keep: p.keep, pic: p.small.and_then(pic), size: p.size }).collect()).collect();
+            d.all = v.into_iter().map(|g| g.into_iter().map(|p| File { bytes: p.bytes, on: !photos && !p.keep && !off.contains(&p.path), path: p.path, keep: p.keep, pic: p.small.and_then(pic), size: p.size }).collect()).collect();
             d.done = true;
             ui.global::<AppState>().set_dupe_busy(false);
             show(ui, st);
@@ -165,10 +180,13 @@ pub fn clean(ui: &MainWindow, st: &mut State) {
         report(ui, st, &rep, dry);
         if dry { return; }
         st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed);
-        // what went can stand in both lists
-        for d in [&mut st.dupes, &mut st.photos] { d.drop(|f| gone(&f.path)); }
-        show(ui, st);
+        forget_gone(ui, st);
     }));
+}
+/// Drop what is no longer there. It can stand in both lists.
+pub fn forget_gone(ui: &MainWindow, st: &mut State) {
+    for d in [&mut st.dupes, &mut st.photos] { d.drop(|f| gone(&f.path)); }
+    show(ui, st);
 }
 
 #[cfg(test)]

@@ -518,6 +518,10 @@ msgid "Scan again"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Back to Smart Care"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Select safe"
 msgstr ""
 
@@ -678,6 +682,10 @@ msgid "Clean {}"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Cleanup"
+msgstr ""
+
+#: ui/pages.slint
 msgid "See what is taking up space"
 msgstr ""
 
@@ -703,6 +711,156 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "There is nothing worth removing right now."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Review: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "One look at your whole Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking at your Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Tick what you want, then run it all at once"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Review shows all that was found, also what is not selected"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} threat found"
+msgid_plural "{n} threats found"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Checking the security settings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} security setting needs a look"
+msgid_plural "{n} security settings need a look"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "The security settings cannot be read"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The security settings are fine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Malware is not checked, because ClamAV is not installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking for malware…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The check for malware did not finish"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checked for malware: your home folder"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checked for malware: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS asks for the password of an administrator."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Asking macOS, Homebrew and app makers"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Not checked yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} update to install"
+msgid_plural "{n} updates to install"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "No updates found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Everything is up to date"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Comparing files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No duplicates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} copy selected"
+msgid_plural "{n} copies selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Looked in Downloads"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looked in your personal folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "In Downloads. One of each stays"
+msgstr ""
+
+#: ui/pages.slint
+msgid "In your folders. One of each stays"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To do"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What will be done is listed here."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Run"
 msgstr ""
 
 #: ui/pages.slint
@@ -807,10 +965,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "No file is deleted. You can allow it again at any time."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Working…"
 msgstr ""
 
 #: ui/pages.slint
@@ -956,6 +1110,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
+msgid "{n} group in Downloads, {} wasted"
+msgid_plural "{n} groups in Downloads, {} wasted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
 msgid "{n} group, {} wasted"
 msgid_plural "{n} groups, {} wasted"
 msgstr[0] ""
@@ -967,6 +1127,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Identical files in your personal folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Scan all folders"
 msgstr ""
 
 #: ui/pages.slint
@@ -982,19 +1146,15 @@ msgid "Comparing photos"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Comparing files"
-msgstr ""
-
-#: ui/pages.slint
 msgid "No similar photos"
 msgstr ""
 
 #: ui/pages.slint
-msgid "No duplicates"
+msgid "Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes."
+msgid "Every file in Downloads is unique. Scan again to look in all your folders."
 msgstr ""
 
 #: ui/pages.slint
@@ -1530,6 +1690,26 @@ msgid "What counts as large in Large & Old Files"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Parts of Smart Care"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The security settings, and malware if ClamAV is installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you picked in Maintenance"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks for updates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks for identical files in Downloads"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Ignore list"
 msgstr ""
 
@@ -1682,10 +1862,6 @@ msgid "Checking your system"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Not checked yet"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing."
 msgstr ""
 
@@ -1756,18 +1932,6 @@ msgid "Last done: {}"
 msgstr ""
 
 #: ui/pages.slint
-msgid "To do"
-msgstr ""
-
-#: ui/pages.slint
-msgid "macOS asks for the password of an administrator."
-msgstr ""
-
-#: ui/pages.slint
-msgid "Run"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Disk use and past cleanups"
 msgstr ""
 
@@ -1834,12 +1998,6 @@ msgid "Open {} to update it"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} threat found"
-msgid_plural "{n} threats found"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/pages.slint
 msgid "Viruses and unwanted files in your home folder"
 msgstr ""
 
@@ -1876,6 +2034,10 @@ msgid "This can take a while. You can keep using Docnux."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Looked only in {}. Scan again for your whole home folder."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Your home folder looks clean."
 msgstr ""
 
@@ -1900,10 +2062,6 @@ msgid "Docnux only reports. You decide what to do."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Apps asked: {}. Cannot be checked here: {}"
-msgstr ""
-
-#: ui/pages.slint
 msgid "What macOS, Homebrew and the makers of your apps have waiting"
 msgstr ""
 
@@ -1912,19 +2070,7 @@ msgid "What your package manager and Flatpak have waiting"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Asking macOS, Homebrew and app makers"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Asking your package manager"
-msgstr ""
-
-#: ui/pages.slint
-msgid "No updates found"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Everything is up to date"
 msgstr ""
 
 #: ui/pages.slint
@@ -1953,6 +2099,22 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "Protection"
+msgstr ""
+
+#: ui/state.slint
+msgid "Performance"
+msgstr ""
+
+#: ui/state.slint
+msgid "Applications"
+msgstr ""
+
+#: ui/state.slint
+msgid "Files"
 msgstr ""
 
 #: ui/state.slint

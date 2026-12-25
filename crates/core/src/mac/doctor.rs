@@ -42,6 +42,25 @@ pub fn backup_age(path: &str, now: i64) -> Option<f32> {
     (at > 0).then(|| (now - at).max(0) as f32 / 86400.0)
 }
 
+/// Is macOS set to protect itself? A setting that cannot be read is left out.
+pub fn security() -> Vec<Check> {
+    let mut v: Vec<Check> = vec![];
+    let on = |cmd: &str, args: &[&str], want: &str| run_cmd(cmd, args).map(|s| s.contains(want));
+    if let Some(ok) = on("fdesetup", &["status"], "FileVault is On") {
+        v.push(c("filevault", "FileVault", if ok { "Your disk is encrypted" } else { "Your disk is not encrypted. Turn it on in System Settings, Privacy & Security." }, if ok { Status::Ok } else { Status::Warn }));
+    }
+    if let Some(ok) = on("spctl", &["--status"], "assessments enabled") {
+        v.push(c("gatekeeper", "Gatekeeper", if ok { "macOS checks apps before they open for the first time" } else { "macOS does not check new apps. Turn it on in System Settings, Privacy & Security." }, if ok { Status::Ok } else { Status::Bad }));
+    }
+    if let Some(ok) = on("csrutil", &["status"], "status: enabled") {
+        v.push(c("sip", "System Integrity Protection", if ok { "macOS protects its own files" } else { "macOS does not protect its own files" }, if ok { Status::Ok } else { Status::Bad }));
+    }
+    if let Some(ok) = on("/usr/libexec/ApplicationFirewall/socketfilterfw", &["--getglobalstate"], "enabled") {
+        v.push(c("firewall", "Firewall", if ok { "Incoming connections are checked" } else { "Off. That is fine at home; turn it on if you often use public Wi-Fi." }, Status::Ok));
+    }
+    v
+}
+
 pub fn run(_: &Distro) -> Vec<Check> {
     let mut v: Vec<Check> = vec![];
 
@@ -93,20 +112,7 @@ pub fn run(_: &Distro) -> Vec<Check> {
             None => c("backup", "Time Machine", "A backup disk is set up", Status::Ok),
         } });
 
-    // security
-    let on = |cmd: &str, args: &[&str], want: &str| run_cmd(cmd, args).map(|s| s.contains(want));
-    if let Some(ok) = on("fdesetup", &["status"], "FileVault is On") {
-        v.push(c("filevault", "FileVault", if ok { "Your disk is encrypted" } else { "Your disk is not encrypted. Turn it on in System Settings, Privacy & Security." }, if ok { Status::Ok } else { Status::Warn }));
-    }
-    if let Some(ok) = on("spctl", &["--status"], "assessments enabled") {
-        v.push(c("gatekeeper", "Gatekeeper", if ok { "macOS checks apps before they open for the first time" } else { "macOS does not check new apps. Turn it on in System Settings, Privacy & Security." }, if ok { Status::Ok } else { Status::Bad }));
-    }
-    if let Some(ok) = on("csrutil", &["status"], "status: enabled") {
-        v.push(c("sip", "System Integrity Protection", if ok { "macOS protects its own files" } else { "macOS does not protect its own files" }, if ok { Status::Ok } else { Status::Bad }));
-    }
-    if let Some(ok) = on("/usr/libexec/ApplicationFirewall/socketfilterfw", &["--getglobalstate"], "enabled") {
-        v.push(c("firewall", "Firewall", if ok { "Incoming connections are checked" } else { "Off. That is fine at home; turn it on if you often use public Wi-Fi." }, Status::Ok));
-    }
+    v.extend(security());
 
     // network
     let ok = std::thread::spawn(|| "apple.com:443".to_socket_addrs().map(|mut a| a.next().is_some()).unwrap_or(false)).join().unwrap_or(false);

@@ -14,6 +14,7 @@ mod leave;
 mod os;
 mod perms;
 mod pick;
+mod smart;
 mod sound;
 mod uninst;
 use icon_ids as ic;
@@ -224,6 +225,7 @@ fn receipt(ui: &MainWindow, st: &State) {
     let rules = |scope: i32| st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id)).map(|f| l(&f.name, fmt::bytes(f.bytes))).collect::<Vec<_>>();
     let mut total = None;
     let v: Vec<RLine> = match a.get_page() {
+        0 if a.get_mac() && !a.get_smart_list() => smart::lines(ui, st).into_iter().map(|(n, v)| l(&n, v)).collect(),
         0 => rules(2), 1 => rules(0),
         2 if st.perms.open => { let v = perms::lines(ui, st); total = Some(v.len()); v.into_iter().map(|(n, what)| l(&n, what.to_string())).collect() }
         2 => rules(1),
@@ -314,10 +316,13 @@ fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
         });
 }
 
+/// The whole of Smart Care: on a Mac more than the scan for junk.
+fn smart_scan(ui: &MainWindow, st: &mut State) { if ui.global::<AppState>().get_mac() { smart::scan(ui, st) } else { start_scan(ui, st) } }
+
 fn start_scan(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
     if a.get_scan_state() == 1 || a.get_scan_state() == 3 { return; }
-    start_updates(ui, st, false); // Smart Care also checks pending updates
+    if !a.get_mac() { start_updates(ui, st, false); } // Smart Care also checks pending updates
     a.set_scan_state(1);
     st.snd.play(sound::Sfx::ScanStart);
     a.set_flash(ss(""));
@@ -346,13 +351,18 @@ fn start_scan(ui: &MainWindow, st: &mut State) {
     });
 }
 
+/// The lines with a tick.
+fn picked(st: &State, scope: i32) -> Vec<Finding> { st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id) && f.hold == Hold::None).cloned().collect() }
+/// How many files of these are on another disk, so that they go for good.
+fn far(v: &[Finding]) -> usize { v.iter().filter(|f| f.elsewhere()).map(|f| f.items.len()).sum() }
+
 fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     let a = ui.global::<AppState>();
     if a.get_scan_state() == 3 { return; }
-    let sel: Vec<Finding> = st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id) && f.hold == Hold::None).cloned().collect();
+    let sel = picked(st, scope);
     if sel.is_empty() || moving(ui) { return; }
     // what is on another disk is asked for each time
-    let far: usize = sel.iter().filter(|f| f.elsewhere()).map(|f| f.items.len()).sum();
+    let far = far(&sel);
     if far > 0 && !st.cfg.dry_run && st.cfg.quarantine_days > 0 { ask(ui, st, 7, "", Ask::Files(far, Box::new(move |ui, st| clean_now(ui, st, sel)))); return; }
     // the others are deleted right away also when Quarantine is on
     let n = sel.iter().filter(|f| f.scope == Scope::User && !(f.direct && risk::tier(f.risk) == Tier::Safe)).count();
@@ -469,6 +479,30 @@ fn start_doctor(ui: &MainWindow, st: &mut State) {
         });
 }
 
+/// Look with ClamAV in `places`, or in the whole home folder when there are none.
+fn start_malware(ui: &MainWindow, st: &mut State, places: Vec<PathBuf>, audible: bool) {
+    let a = ui.global::<AppState>();
+    if a.get_mal_busy() { return; }
+    a.set_mal_busy(true); a.set_mal_error(ss(""));
+    a.set_mal_where(ss(places.iter().map(|p| tilde(p)).collect::<Vec<_>>().join(", ")));
+    if audible { st.snd.play(sound::Sfx::ScanStart); }
+    std::thread::spawn(move || {
+        let r = malware::scan(&if places.is_empty() { vec![paths::home()] } else { places }, |_| {});
+            post(move |ui, st| {
+                let a = ui.global::<AppState>();
+                a.set_mal_busy(false); a.set_mal_done(true);
+                match r {
+                    Ok(rep) => {
+                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature), button: false }).collect()));
+                        if audible || !rep.threats.is_empty() { st.snd.play(if rep.threats.is_empty() { sound::Sfx::ScanDone } else { sound::Sfx::Warn }); }
+                    }
+                    Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); if audible { st.snd.play(sound::Sfx::Warn); } }
+                }
+                receipt(ui, st);
+            });
+    });
+}
+
 fn load_startup(ui: &MainWindow, st: &mut State) {
     st.startup = startup::list();
     ui.global::<AppState>().set_startup(model(st.startup.iter().map(|e| StartRow { name: ss(e.name.clone()), desc: ss(e.desc.clone()), enabled: e.enabled,
@@ -553,6 +587,7 @@ fn nav(ui: &MainWindow, st: &mut State, p: i32) {
     let a = ui.global::<AppState>();
     a.set_page(p);
     st.last_click = None;
+    a.set_smart_list(false);
     receipt(ui, st);
     if p != 8 { st.mon_timer.stop(); }
     match p {
@@ -604,8 +639,10 @@ fn show_results(ui: &MainWindow, title: &str, rows: Vec<(String, String, bool)>)
 /// The same for files that were moved: what stayed, and why.
 fn report(ui: &MainWindow, st: &mut State, rep: &clean::Report, dry: bool) {
     if rep.errors.is_empty() { toast(ui, st, &report_msg(rep, dry)); return; }
-    let row = |e: &String| { let (p, why) = e.split_once(": ").unwrap_or(("", e)); (tilde(std::path::Path::new(p)), why.to_string(), false) };
-    show_results(ui, &report_msg(rep, dry), rep.errors.iter().take(200).map(row).collect());
+    show_results(ui, &report_msg(rep, dry), stayed(rep).collect());
+}
+fn stayed(rep: &clean::Report) -> impl Iterator<Item = (String, String, bool)> + '_ {
+    rep.errors.iter().take(200).map(|e| { let (p, why) = e.split_once(": ").unwrap_or(("", e)); (tilde(std::path::Path::new(p)), why.to_string(), false) })
 }
 
 /// Fill the drawer with the line of the scan that `st.sheet` names, and open it.
@@ -637,6 +674,12 @@ fn wire(ui: &MainWindow) {
     let a = ui.global::<AppState>();
     a.on_nav(|p| { ctx(|ui, st| { if ui.global::<AppState>().get_page() != p { st.snd.play(sound::Sfx::Nav); } nav(ui, st, p) }); });
     a.on_scan(|| { ctx(|ui, st| start_scan(ui, st)); });
+    a.on_smart_scan(|| { ctx(smart_scan); });
+    a.on_smart_toggle(|i| { ctx(|ui, st| smart::toggle(ui, st, i)); });
+    a.on_smart_switch(|i, on| { ctx(|ui, st| smart::switch(ui, st, i, on)); });
+    a.on_smart_review(|i| { ctx(|ui, st| smart::review(ui, st, i)); });
+    a.on_smart_back(|| { ctx(smart::back); });
+    a.on_smart_run(|| { ctx(smart::run); });
     a.on_clean(|s| { ctx(|ui, st| start_clean(ui, st, s)); });
     a.on_toggle_rule(|id| { ctx(|ui, st| { let id = id.to_string(); if st.findings.iter().any(|f| f.id == id && f.hold != Hold::None) { return; }
         // the rows of this page, in the order they are shown
@@ -744,27 +787,7 @@ fn wire(ui: &MainWindow) {
 
     // malware (ClamAV)
     a.set_mal_available(malware::clamav_available());
-    a.on_mal_run(|| { ctx(|ui, st| {
-        let a = ui.global::<AppState>();
-        if a.get_mal_busy() { return; }
-        a.set_mal_busy(true); a.set_mal_error(ss(""));
-        st.snd.play(sound::Sfx::ScanStart);
-        std::thread::spawn(|| {
-            let r = malware::scan(&[paths::home()], |_| {});
-            post(move |ui, st| {
-                let a = ui.global::<AppState>();
-                a.set_mal_busy(false); a.set_mal_done(true);
-                match r {
-                    Ok(rep) => {
-                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature), button: false }).collect()));
-                        st.snd.play(if rep.threats.is_empty() { sound::Sfx::ScanDone } else { sound::Sfx::Warn });
-                    }
-                    Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); st.snd.play(sound::Sfx::Warn); }
-                }
-                receipt(ui, st);
-            });
-        });
-    }); });
+    a.on_mal_run(|| { ctx(|ui, st| start_malware(ui, st, vec![], true)); });
     // updater
     a.on_upd_refresh(|| { ctx(|ui, st| start_updates(ui, st, true)); });
     a.on_upd_open(|i| { ctx(|_, st| if let Some(u) = st.upd.get(i as usize) { os::open_update(&u.open); }); });
@@ -991,11 +1014,11 @@ pub fn run(version: &'static str) {
     wire(&ui);
     post(|ui, _| os::frame(ui)); // once the window is there
     leave::show(&ui);
-    ctx(|ui, st| { set_disk(ui, st); receipt(ui, st); });
+    ctx(|ui, st| { smart::show(ui, st); set_disk(ui, st); receipt(ui, st); });
     std::thread::spawn(move || { quarantine::purge_old(qd); });
     if let Some(p) = std::env::var("DOCNUX_PAGE").ok().and_then(|v| v.parse::<i32>().ok()) { ctx(|ui, st| nav(ui, st, p)); }
     if std::env::var_os("DOCNUX_DOCTOR").is_some() { ui.global::<AppState>().invoke_doctor_run(); }
     if std::env::var_os("DOCNUX_MEDIA").is_some() { ui.global::<AppState>().invoke_media_scan(); }
-    if std::env::var_os("DOCNUX_AUTOSCAN").is_some() { ctx(|ui, st| start_scan(ui, st)); }
+    if std::env::var_os("DOCNUX_AUTOSCAN").is_some() { ctx(|ui, st| smart_scan(ui, st)); }
     if let Err(e) = ui.run() { eprintln!("{e}"); }
 }

@@ -49,6 +49,9 @@ pub fn pick_files() { leave::picked(vec![]); }
 pub fn reveal(_: &[Job]) {}
 // so is the menu of the icon
 pub fn bar_changed(_: &MainWindow, _: &mut State) {}
+// what Smart Care on a Mac looks at
+pub fn security() -> (usize, usize) { (0, 0) }
+pub fn quick_places() -> Vec<PathBuf> { vec![] }
 // and the Maintenance page
 pub fn care_info() -> care::Info { care::Info::default() }
 pub fn care_run(_: &[usize]) -> Result<Vec<(usize, Result<String, String>)>, String> { Ok(vec![]) }

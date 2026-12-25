@@ -50,6 +50,7 @@ component RulePage inherits Page {
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if AppState.mac && root.scope == 1 : PrivacyTabs { }
         if root.rows.length > 0 : HorizontalLayout { height: 48px; padding-left: 4px; padding-right: 16px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
+            if AppState.mac && root.scope == 2 : IconBtn { icon: Ic.arrow-back; label: @tr("Back to Smart Care"); clicked => { AppState.smart-back(); } }
             Btn { text: @tr("Select safe"); height: 32px; pad: 12px; clicked => { AppState.preset(0); } }
             Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { AppState.preset(2); } }
             Btn { text: @tr("Clear"); height: 32px; pad: 12px; clicked => { AppState.preset(1); } }
@@ -90,9 +91,96 @@ component RulePage inherits Page {
 }
 
 export component SmartPage inherits RulePage {
-    title: @tr("Smart Care"); sub: AppState.scan-state < 2 ? @tr("See what is taking up space") : AppState.tidy ? (AppState.to-review ? @tr("Little is safe to remove without a look") : @tr("There is almost nothing to clean")) : @tr("{} can be freed", AppState.found-text);
+    title: AppState.mac ? @tr("Cleanup") : @tr("Smart Care"); sub: AppState.scan-state < 2 ? @tr("See what is taking up space") : AppState.tidy ? (AppState.to-review ? @tr("Little is safe to remove without a look") : @tr("There is almost nothing to clean")) : @tr("{} can be freed", AppState.found-text);
     rows: AppState.all-rules; sel-text: AppState.selected-text; sel-count: AppState.selected-count; held: AppState.all-held; scope: 2;
     about: @tr("Looks through caches, logs, packages, build folders and browser traces."); clean-title: @tr("All clean"); clean-text: @tr("There is nothing worth removing right now.");
+}
+
+// One part of Smart Care. Those that can do something have a tick, the others a mark for what they found.
+component PartCard inherits Rectangle {
+    in property <int> part;
+    in property <bool> can;
+    in property <int> tone;                      // of a part without a tick: 0 nothing yet, 1 good, 2 needs a look, 3 bad, 4 news
+    in property <int> icon;
+    in property <string> text;
+    in property <string> sub;
+    in property <string> value;
+    in property <bool> locked;
+    property <string> name: AppState.smart-names[part];
+    property <bool> on: AppState.smart-on[part];
+    property <bool> hovered;
+    height: max(76px, words.preferred-height + 28px); vertical-stretch: 0;
+    border-radius: 12px; border-width: 1px; border-color: Theme.line; background: Theme.raised;
+    if root.hovered : Rectangle { border-radius: parent.border-radius; background: Theme.hover; }
+    if root.can : Press { width: 100%; height: 100%; ring-radius: 12px; label: root.name; accessible-role: checkbox; accessible-checkable: true; accessible-checked: root.on; clicked => { if !root.locked { AppState.smart-toggle(root.part); } } changed hovered => { root.hovered = self.hovered; } }
+    HorizontalLayout { padding-left: 16px; padding-right: 16px; spacing: 14px; cross-axis-alignment: center;
+        if root.can : Check { on: root.on; }
+        if !root.can : Icon { size: 18px; kind: root.tone == 0 ? Ic.more-horiz : root.tone == 1 ? Ic.check-circle : root.tone == 2 ? Ic.warning : root.tone == 4 ? Ic.info : Ic.error; tint: root.tone == 0 || root.tone == 4 ? Theme.text-3 : root.tone == 1 ? Theme.good : root.tone == 2 ? Theme.warn : Theme.bad; }
+        Icon { kind: root.icon; tint: Theme.text-2; }
+        words := VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px; alignment: center;
+            Text { text: root.name; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+            Text { text: root.text; font-size: 14px; color: Theme.text-2; overflow: elide; }
+            if root.sub != "" : Text { text: root.sub; font-size: 13px; color: Theme.text-3; overflow: elide; }
+        }
+        if root.value != "" : Figure { text: root.value; font-size: 15px; }
+        Btn { height: 32px; pad: 12px; text: @tr("Review"); label: @tr("Review: {}", root.name); clicked => { AppState.smart-review(root.part); } }
+    }
+}
+
+// Smart Care on a Mac: what each part found, and one button for all that have a tick.
+export component CardsPage inherits Page {
+    title: @tr("Smart Care"); sub: !AppState.smart-done ? @tr("One look at your whole Mac") : AppState.smart-busy ? @tr("Working…") : root.hold ? @tr("Looking at your Mac") : @tr("Tick what you want, then run it all at once");
+    property <bool> scanning: AppState.scan-state == 1;
+    property <bool> hold: AppState.smart-busy || scanning || AppState.scan-state == 3 || AppState.dupe-busy || AppState.moving || AppState.care-busy;
+    property <bool> facts: root.height > 720px;
+    property <bool> mal: AppState.mal-available;
+    again: AppState.smart-done ? @tr("Scan again") : ""; again-enabled: !root.hold; redo => { AppState.smart-scan(); }
+    if !AppState.smart-done : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t; title: @tr("Nothing scanned yet");
+        text: @tr("Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."); }
+    if AppState.smart-done : VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: root.lw;
+            VerticalLayout { width: root.lw; padding-bottom: 16px; spacing: 10px; alignment: start;
+                PartCard { part: 0; can: true; locked: root.hold; icon: Ic.cleaning-services;
+                    text: root.scanning ? @tr("Reading your folders") : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.all-rules.length == 0 ? @tr("There is nothing worth removing right now.") : AppState.selected-count > 0 ? @tr("{n} item selected" | "{n} items selected" % AppState.selected-count) : @tr("Nothing selected");
+                    sub: root.scanning ? "" : AppState.to-review || !AppState.tidy ? @tr("Review shows all that was found, also what is not selected") : "";
+                    value: AppState.scan-state == 2 && AppState.selected-count > 0 ? AppState.selected-text : ""; }
+                if AppState.smart-show[1] : PartCard { part: 1; icon: Ic.shield;
+                    tone: AppState.mal-rows.length > 0 ? 3 : AppState.guard-busy ? 0 : AppState.guard-bad > 0 || (!AppState.mal-busy && AppState.mal-error != "") ? 2 : AppState.mal-busy || AppState.guard-all == 0 ? 0 : 1;
+                    text: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : AppState.guard-busy ? @tr("Checking the security settings") : AppState.guard-bad > 0 ? @tr("{n} security setting needs a look" | "{n} security settings need a look" % AppState.guard-bad) : AppState.guard-all == 0 ? @tr("The security settings cannot be read") : @tr("The security settings are fine");
+                    sub: AppState.guard-busy ? "" : !root.mal ? @tr("Malware is not checked, because ClamAV is not installed") : AppState.mal-busy ? @tr("Looking for malware…") : AppState.mal-error != "" ? @tr("The check for malware did not finish") : !AppState.mal-done ? "" : AppState.mal-where == "" ? @tr("Checked for malware: your home folder") : @tr("Checked for malware: {}", AppState.mal-where); }
+                if AppState.smart-show[2] : PartCard { part: 2; can: true; locked: root.hold; icon: Ic.construction;
+                    text: AppState.care-busy ? @tr("Working…") : AppState.care-count == 0 ? @tr("Nothing selected") : AppState.care-text();
+                    sub: @tr("macOS asks for the password of an administrator."); }
+                if AppState.smart-show[3] : PartCard { part: 3; icon: Ic.apps;
+                    tone: AppState.upd-busy || !AppState.upd-done ? 0 : AppState.upd-rows.length > 0 ? 4 : AppState.upd-silent + AppState.upd-failed > 0 ? 0 : 1;
+                    text: AppState.upd-busy ? @tr("Asking macOS, Homebrew and app makers") : !AppState.upd-done ? @tr("Not checked yet") : AppState.upd-rows.length > 0 ? @tr("{n} update to install" | "{n} updates to install" % AppState.upd-rows.length) : AppState.upd-silent + AppState.upd-failed > 0 ? @tr("No updates found") : @tr("Everything is up to date");
+                    sub: AppState.upd-done && !AppState.upd-busy && AppState.upd-asked + AppState.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", AppState.upd-asked - AppState.upd-failed, AppState.upd-silent + AppState.upd-failed) : ""; }
+                if AppState.smart-show[4] : PartCard { part: 4; can: true; locked: root.hold; icon: Ic.content-copy;
+                    text: AppState.dupe-busy ? @tr("Comparing files") : !AppState.files-done ? @tr("Not checked yet") : AppState.files-found == 0 ? @tr("No duplicates") : @tr("{n} copy selected" | "{n} copies selected" % AppState.files-count);
+                    sub: AppState.dupe-busy || !AppState.files-done ? "" : AppState.files-found == 0 ? (AppState.files-part ? @tr("Looked in Downloads") : @tr("Looked in your personal folders")) : AppState.files-part ? @tr("In Downloads. One of each stays") : @tr("In your folders. One of each stays");
+                    value: !AppState.dupe-busy && AppState.files-count > 0 ? AppState.files-text : ""; }
+            }
+        }
+        if root.facts : Line { width: root.lw; }
+        if root.facts : HorizontalLayout { width: root.lw; height: 91px; vertical-stretch: 0; padding-left: 4px; padding-bottom: 8px; spacing: 16px;
+            Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
+            Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
+            Fact { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+        }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.dry-run ? @tr("Dry run, nothing is deleted") : @tr("To do");
+        lines: AppState.smart-done && !root.scanning ? AppState.lines : []; count: AppState.smart-done && !root.scanning ? AppState.line-count : 0;
+        empty: !AppState.smart-done ? @tr("What will be done is listed here.") : @tr("Nothing selected");
+        meta: AppState.smart-done && !root.scanning ? [{ name: @tr("Restore within"), value: @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
+        stamp: AppState.flash != "" ? @tr("Freed {}", AppState.flash) : "";
+        total: !AppState.smart-done ? "–" : root.scanning ? AppState.found-text : AppState.smart-total; total-label: root.scanning ? @tr("Found") : @tr("Total");
+        note: !AppState.smart-done ? @tr("The scan only reads.") : root.hold ? "" : @tr("Caches that apps make again are deleted. The rest goes to Quarantine.");
+        busy: root.hold; progress: root.scanning ? AppState.progress : -1; busy-text: root.scanning ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.smart-busy ? @tr("Working…") : AppState.dupe-busy ? @tr("Comparing files") : @tr("Working…");
+        icon: AppState.smart-done ? Ic.play-arrow : Ic.search; enabled: !AppState.smart-done || AppState.smart-count > 0;
+        button: AppState.smart-done ? @tr("Run") : @tr("Start scan");
+        act => { if AppState.smart-done { AppState.smart-run(); } else { AppState.smart-scan(); } }
+    }
 }
 
 export component JunkPage inherits RulePage {
@@ -240,8 +328,8 @@ component DupItem inherits Rectangle {
 }
 
 export component DupesPage inherits Page {
-    title: @tr("Duplicates"); sub: AppState.dupe-groups > 0 ? (AppState.dupe-tab == 1 ? @tr("{n} group, {} to gain" | "{n} groups, {} to gain" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted)) : AppState.dupe-tab == 1 ? @tr("Photos in your folders that look nearly the same") : @tr("Identical files in your personal folders");
-    again: AppState.dupe-groups > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
+    title: @tr("Duplicates"); sub: AppState.dupe-groups > 0 ? (AppState.dupe-tab == 1 ? @tr("{n} group, {} to gain" | "{n} groups, {} to gain" % AppState.dupe-groups, AppState.dupe-wasted) : AppState.dupe-part ? @tr("{n} group in Downloads, {} wasted" | "{n} groups in Downloads, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted)) : AppState.dupe-tab == 1 ? @tr("Photos in your folders that look nearly the same") : @tr("Identical files in your personal folders");
+    again: AppState.dupe-groups > 0 ? (AppState.dupe-part ? @tr("Scan all folders") : @tr("Scan again")) : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if AppState.mac : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; alignment: start; cross-axis-alignment: start;
             Segmented { option-w: 132px; options: [@tr("Identical files"), @tr("Similar photos")]; index: AppState.dupe-tab; picked(i) => { AppState.dupes-tab(i); } }
@@ -255,7 +343,7 @@ export component DupesPage inherits Page {
         if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } act(what) => { AppState.act(2, i, what); } } }
         if AppState.dupes.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
             title: AppState.dupe-busy ? (AppState.dupe-tab == 1 ? @tr("Comparing photos") : @tr("Comparing files")) : AppState.dupe-groups > 0 ? @tr("No file matches") : AppState.dupe-done ? (AppState.dupe-tab == 1 ? @tr("No similar photos") : @tr("No duplicates")) : @tr("Nothing scanned yet");
-            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-tab == 1 ? @tr("Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes.") : AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
+            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-tab == 1 ? @tr("Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes.") : AppState.dupe-done && !AppState.dupe-busy ? (AppState.dupe-part ? @tr("Every file in Downloads is unique. Scan again to look in all your folders.") : @tr("Every file in your personal folders is unique.")) : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupe-groups > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : AppState.dupe-tab == 1 ? @tr("Find similar photos") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
@@ -497,6 +585,12 @@ export component SettingsPage inherits Page {
                 SetRow { label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
                 SetRow { label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
             }
+            if AppState.mac : SetGroup { title: @tr("Parts of Smart Care");
+                SetRow { label: AppState.smart-names[1]; sub: @tr("The security settings, and malware if ClamAV is installed"); Switch { label: AppState.smart-names[1]; on: AppState.smart-show[1]; toggled => { AppState.smart-switch(1, !AppState.smart-show[1]); } } }
+                SetRow { label: AppState.smart-names[2]; sub: @tr("What you picked in Maintenance"); Switch { label: AppState.smart-names[2]; on: AppState.smart-show[2]; toggled => { AppState.smart-switch(2, !AppState.smart-show[2]); } } }
+                SetRow { label: AppState.smart-names[3]; sub: @tr("Looks for updates"); Switch { label: AppState.smart-names[3]; on: AppState.smart-show[3]; toggled => { AppState.smart-switch(3, !AppState.smart-show[3]); } } }
+                SetRow { label: AppState.smart-names[4]; sub: @tr("Looks for identical files in Downloads"); Switch { label: AppState.smart-names[4]; on: AppState.smart-show[4]; toggled => { AppState.smart-switch(4, !AppState.smart-show[4]); } } }
+            }
             if AppState.mac : SetGroup { title: @tr("Ignore list");
                 SetRow { label: @tr("Files, folders and apps to leave alone"); sub: AppState.left-broken ? @tr("The list cannot be read, so nothing is cleaned until you clear it") : @tr("They never show up in a scan. Right-click a row to add it");
                     HorizontalLayout { spacing: 8px;
@@ -623,7 +717,7 @@ export component MalwarePage inherits Page {
     if AppState.mal-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; tag-w: min(200px, root.lw * 0.4); rows: AppState.mal-rows; }
     if AppState.mal-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
         title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Checking your files") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Nothing scanned yet");
-        text: !AppState.mal-available ? (AppState.mac ? @tr("Install it with “brew install clamav” and run freshclam, then open DocMac again.") : @tr("Install the clamav package, then open Docnux again.")) : AppState.mal-busy ? (AppState.mac ? @tr("This can take a while. You can keep using DocMac.") : @tr("This can take a while. You can keep using Docnux.")) : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? @tr("Your home folder looks clean.") : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
+        text: !AppState.mal-available ? (AppState.mac ? @tr("Install it with “brew install clamav” and run freshclam, then open DocMac again.") : @tr("Install the clamav package, then open Docnux again.")) : AppState.mal-busy ? (AppState.mac ? @tr("This can take a while. You can keep using DocMac.") : @tr("This can take a while. You can keep using Docnux.")) : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? (AppState.mal-where != "" ? @tr("Looked only in {}. Scan again for your whole home folder.", AppState.mal-where) : @tr("Your home folder looks clean.")) : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Virus scan"); lines: AppState.lines; count: AppState.line-count; empty: AppState.mal-done && AppState.mal-error == "" ? @tr("No threats found") : @tr("The result is listed here.");
         total-label: @tr("Threats"); total: AppState.mal-done && AppState.mal-error == "" ? AppState.mal-rows.length : "–"; note: AppState.mac ? @tr("DocMac only reports. You decide what to do.") : @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
