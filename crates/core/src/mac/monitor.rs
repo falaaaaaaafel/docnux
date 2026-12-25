@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::mem::{size_of, zeroed};
 use std::os::raw::{c_char, c_int, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -24,6 +24,28 @@ pub struct Snapshot {
     pub procs: Vec<Proc>, pub cores: usize, pub heat: Option<Heat>,
     /// How short memory is: 1 not at all, 2 a little, 4 very
     pub pressure: u32,
+    /// The apps with all their helpers, the hungriest first.
+    pub apps: Vec<AppUse>,
+}
+/// What an app uses, together with everything that runs inside it.
+#[derive(Clone, Debug)]
+pub struct AppUse { pub path: PathBuf, pub cpu: f32, pub rss: u64 }
+
+/// A disk of that size is nearly full when less than this is free.
+pub fn nearly_full_below(total: u64) -> u64 { (total / 20).clamp(5 << 30, 20 << 30) }
+
+/// Goes off once, and not again before all was well in between.
+#[derive(Default)]
+pub struct Alarm { seen: u8, on: bool }
+impl Alarm {
+    /// `bad` has to be so twice in a row, because a single look can be a coincidence.
+    pub fn rise(&mut self, bad: bool, good: bool) -> bool {
+        if good { *self = Alarm::default(); }
+        self.seen = if bad { (self.seen + 1).min(2) } else { 0 };
+        let now = self.seen == 2 && !self.on;
+        self.on |= now;
+        now
+    }
 }
 
 pub struct Sampler {
@@ -148,6 +170,7 @@ impl Sampler {
 
         if with_procs {
             let mut cur = HashMap::new();
+            let mut apps: HashMap<PathBuf, (f32, u64)> = HashMap::new();
             for p in sys::processes().unwrap_or_default() {
                 let mut i: libc::proc_taskinfo = unsafe { zeroed() };
                 let size = size_of::<libc::proc_taskinfo>() as c_int;
@@ -157,6 +180,7 @@ impl Sampler {
                 let t = i.pti_total_user + i.pti_total_system;
                 let cpu = match self.prev_proc.get(&pid) { Some(&b) if self.init && t >= b => ((t - b) as f64 * self.tick / 1e9 / dt * 100.0) as f32, _ => 0.0 };
                 cur.insert(pid, t);
+                if let Some(a) = p.exe.ancestors().filter(|a| a.extension().is_some_and(|e| e == "app")).last() { let e = apps.entry(a.into()).or_default(); e.0 += cpu; e.1 += i.pti_resident_size; }
                 s.procs.push(Proc { pid, name: name(&p.exe), cpu, rss: i.pti_resident_size });
             }
             self.prev_proc = cur;
@@ -164,6 +188,9 @@ impl Sampler {
             let weight = |p: &Proc| p.cpu + p.rss as f32 / mt * 50.0;
             s.procs.sort_by(|a, b| weight(b).total_cmp(&weight(a)));
             s.procs.truncate(6);
+            s.apps = apps.into_iter().map(|(path, (cpu, rss))| AppUse { path, cpu, rss }).collect();
+            let weight = |p: &AppUse| p.cpu + p.rss as f32 / mt * 50.0;
+            s.apps.sort_by(|a, b| weight(b).total_cmp(&weight(a)));
         }
         self.prev_t = now; self.init = true;
         s
@@ -187,6 +214,13 @@ mod tests {
         assert_eq!(parse_battery("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=22413411)\t85%; discharging; 4:12 remaining present: true\n"), Some((85, false)));
         assert_eq!(parse_battery("Now drawing from 'AC Power'\n -InternalBattery-0 (id=22413411)\t100%; charged; 0:00 remaining present: true\n"), Some((100, true)));
         assert_eq!(parse_battery("Now drawing from 'AC Power'\n"), None);
+    }
+    #[test]
+    fn alarms_go_off_once() {
+        let mut a = Alarm::default();
+        assert_eq!([(true, false), (false, false), (true, false), (true, false), (true, false), (false, false), (true, false), (true, false)].map(|(b, g)| a.rise(b, g)), [false, false, false, true, false, false, false, false]);
+        assert_eq!([(false, true), (true, false), (true, false)].map(|(b, g)| a.rise(b, g)), [false, false, true]);
+        assert_eq!([128u64, 256, 1000].map(|g| nearly_full_below(g << 30) >> 30), [6, 12, 20]);
     }
     #[test]
     fn real_figures() {

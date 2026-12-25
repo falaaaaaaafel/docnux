@@ -1747,3 +1747,63 @@ msgstr "Buat ulang indeks Spotlight"
 #: ui/state.slint
 msgid "Thin out local snapshots"
 msgstr "Kurangi snapshot lokal"
+
+#: ui/pages.slint
+msgid "Menu bar"
+msgstr "Bilah menu"
+
+#: ui/pages.slint
+msgid "Next to the icon"
+msgstr "Di sebelah ikon"
+
+#: ui/pages.slint
+msgid "The menu always shows all figures"
+msgstr "Menunya selalu menampilkan semua angka"
+
+#: ui/pages.slint
+msgid "Nothing"
+msgstr "Tidak ada"
+
+#: ui/pages.slint
+msgid "Warnings"
+msgstr "Peringatan"
+
+#: ui/pages.slint
+msgid "When the disk is nearly full or memory runs out"
+msgstr "Saat disk hampir penuh atau memori habis"
+
+#: ui/state.slint
+msgid "{} free"
+msgstr "{} kosong"
+
+#: ui/state.slint
+msgid "{}, charging"
+msgstr "{}, mengisi daya"
+
+#: ui/state.slint
+msgid "Uses the most right now"
+msgstr "Paling banyak memakai saat ini"
+
+#: ui/state.slint
+msgid "Quit {}"
+msgstr "Tutup {}"
+
+#: ui/state.slint
+msgid "Your disk is nearly full"
+msgstr "Disk Anda hampir penuh"
+
+#: ui/state.slint
+msgid "Only {} is free. Open DocMac to make room."
+msgstr "Hanya {} yang kosong. Buka DocMac untuk memberi ruang."
+
+#: ui/state.slint
+msgid "Your Mac runs out of memory"
+msgstr "Memori Mac Anda hampir habis"
+
+#: ui/state.slint
+msgid "{} uses the most. You can quit it from the DocMac icon in the menu bar."
+msgstr "{} memakai paling banyak. Anda bisa menutupnya dari ikon DocMac di bilah menu."
+
+#: ui/state.slint
+msgid "Show in Monitor"
+msgstr "Tampilkan di Monitor"

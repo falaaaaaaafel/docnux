@@ -265,6 +265,16 @@ export global AppState {
     in-out property <bool> mal-available: true;
     in-out property <string> mal-error: "";
     in-out property <[InfoRow]> mal-rows: [];
+    // the menu of the icon in the menu bar, and its warnings
+    in-out property <int> bar-title: 0;     // 0 nothing, 1 CPU, 2 memory, 3 free space
+    in-out property <bool> warn: true;
+    public pure function bar-text(what: int, x: string) -> string {
+        return what == 0 ? @tr("CPU") : what == 1 ? @tr("Memory") : what == 2 ? @tr("Disk") : what == 3 ? @tr("Battery") : what == 4 ? @tr("Network")
+            : what == 10 ? @tr("{} free", x) : what == 11 ? @tr("{}, charging", x) : what == 12 ? @tr("Uses the most right now") : what == 13 ? @tr("Quit {}", x)
+            : what == 14 ? @tr("Open DocMac") : what == 15 ? @tr("Run Smart Scan") : what == 16 ? @tr("Maintenance") : what == 17 ? @tr("Quit DocMac")
+            : what == 18 ? @tr("Your disk is nearly full") : what == 19 ? @tr("Only {} is free. Open DocMac to make room.", x)
+            : what == 20 ? @tr("Your Mac runs out of memory") : what == 21 ? @tr("{} uses the most. You can quit it from the DocMac icon in the menu bar.", x) : @tr("Show in Monitor");
+    }
     // Maintenance: addresses of websites, search index, snapshots
     out property <[string]> care-names: [@tr("Flush the DNS cache"), @tr("Rebuild the Spotlight index"), @tr("Thin out local snapshots")];
     in-out property <[bool]> care-on: [true, false, false];
@@ -340,6 +350,8 @@ export global AppState {
     callback ask-reveal();
     callback mal-run();
     callback upd-refresh();
+    callback set-bar-title(int);
+    callback set-warn(bool);
     callback care-toggle(int);
     callback care-run();
     callback doctor-run();

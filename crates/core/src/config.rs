@@ -23,6 +23,10 @@ pub struct Config {
     pub dup_min_kb: u64,
     pub artifact_days: u32,
     pub large_min_mb: u64,
+    /// DocMac: what stands next to the icon in the menu bar. 0 nothing, 1 CPU, 2 memory, 3 free space
+    pub bar_title: u8,
+    /// DocMac: say so when the disk is nearly full or memory is very short.
+    pub warn: bool,
     pub total_freed: u64,
     pub cleans: u32,
 }
@@ -34,7 +38,7 @@ pub const KEEP_DAYS: std::ops::RangeInclusive<u32> = if cfg!(target_os = "macos"
 impl Default for Config {
     fn default() -> Self {
         Config { dark: true, accent: 0, look: LOOK, reduce_motion: false, sound: true, schedule: 0, auto_clean: false, notify_gb: 2, dry_run: false, quarantine_days: if cfg!(target_os = "macos") { 30 } else { 7 }, risk_auto: 0.25, dup_min_kb: 256,
-                 artifact_days: 45, large_min_mb: 100, total_freed: 0, cleans: 0 }
+                 artifact_days: 45, large_min_mb: 100, bar_title: 0, warn: true, total_freed: 0, cleans: 0 }
     }
 }
 

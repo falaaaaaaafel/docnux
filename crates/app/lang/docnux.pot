@@ -457,18 +457,6 @@ msgid_plural "{n} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/mac.slint
-msgid "Open DocMac"
-msgstr ""
-
-#: ui/mac.slint
-msgid "Run Smart Scan"
-msgstr ""
-
-#: ui/mac.slint
-msgid "Quit DocMac"
-msgstr ""
-
 #: ui/pages.slint
 msgid "{} Needs admin."
 msgstr ""
@@ -1396,6 +1384,30 @@ msgid "Take {} off the ignore list"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Menu bar"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Next to the icon"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The menu always shows all figures"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Warnings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "When the disk is nearly full or memory runs out"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Schedule"
 msgstr ""
 
@@ -1739,6 +1751,54 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} free"
+msgstr ""
+
+#: ui/state.slint
+msgid "{}, charging"
+msgstr ""
+
+#: ui/state.slint
+msgid "Uses the most right now"
+msgstr ""
+
+#: ui/state.slint
+msgid "Quit {}"
+msgstr ""
+
+#: ui/state.slint
+msgid "Open DocMac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Run Smart Scan"
+msgstr ""
+
+#: ui/state.slint
+msgid "Quit DocMac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Your disk is nearly full"
+msgstr ""
+
+#: ui/state.slint
+msgid "Only {} is free. Open DocMac to make room."
+msgstr ""
+
+#: ui/state.slint
+msgid "Your Mac runs out of memory"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} uses the most. You can quit it from the DocMac icon in the menu bar."
+msgstr ""
+
+#: ui/state.slint
+msgid "Show in Monitor"
 msgstr ""
 
 #: ui/state.slint

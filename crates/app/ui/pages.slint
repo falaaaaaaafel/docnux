@@ -446,6 +446,10 @@ export component SettingsPage inherits Page {
                 for l[i] in AppState.left : SetRow { label: l.name; sub: l.kind == 2 ? @tr("A line of the scan") : l.place;
                     IconBtn { icon: Ic.close; label: @tr("Take {} off the ignore list", l.name); clicked => { AppState.leave-remove(i); } } }
             }
+            if AppState.mac : SetGroup { title: @tr("Menu bar");
+                SetRow { label: @tr("Next to the icon"); sub: @tr("The menu always shows all figures"); Segmented { options: [@tr("Nothing"), @tr("CPU"), @tr("Memory"), @tr("Disk")]; index: AppState.bar-title; picked(i) => { AppState.set-bar-title(i); } } }
+                SetRow { label: @tr("Warnings"); sub: @tr("When the disk is nearly full or memory runs out"); Switch { label: @tr("Warnings"); on: AppState.warn; toggled => { AppState.set-warn(!AppState.warn); } } }
+            }
             SetGroup { title: @tr("Schedule");
                 SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you"); Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } } }
                 SetRow { label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }

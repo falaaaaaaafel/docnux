@@ -1,5 +1,7 @@
 //! The app, for Docnux and for DocMac. What the two systems do differently is in `os`.
 mod anim;
+#[cfg(target_os = "macos")]
+mod bar;
 mod care;
 mod cli;
 mod copies;
@@ -776,6 +778,8 @@ fn wire(ui: &MainWindow) {
             });
         });
     }); });
+    a.on_set_bar_title(|v| { ctx(|ui, st| { ui.global::<AppState>().set_bar_title(v); st.cfg.bar_title = v.clamp(0, 3) as u8; st.cfg.save(); os::bar_changed(ui, st); }); });
+    a.on_set_warn(|on| { ctx(|ui, st| { ui.global::<AppState>().set_warn(on); st.cfg.warn = on; st.cfg.save(); }); });
     a.on_care_toggle(|i| { ctx(|ui, _| care::toggle(ui, i)); });
     a.on_care_run(|| { ctx(care::start); });
     a.on_hist_range(|d| { ctx(|ui, st| { ui.global::<AppState>().set_hist_days(d); load_hist(ui, st); }); });
@@ -918,6 +922,7 @@ fn ask(ui: &MainWindow, st: &mut State, kind: i32, name: &str, what: Ask) {
 fn sync_settings(a: &AppState, c: &Config) {
     a.set_sound_on(c.sound); a.set_dry_run(c.dry_run); a.set_q_days(c.quarantine_days as i32); a.set_risk_pct((c.risk_auto * 100.0).round() as i32);
     a.set_schedule(c.schedule as i32); a.set_notify_gb(c.notify_gb as i32); a.set_artifact_days(c.artifact_days as i32); a.set_dup_kb(c.dup_min_kb as i32); a.set_large_mb(c.large_min_mb as i32);
+    a.set_bar_title(c.bar_title as i32); a.set_warn(c.warn);
 }
 
 fn gone(p: &std::path::Path) -> bool { std::fs::symlink_metadata(p).is_err() }

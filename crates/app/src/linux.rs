@@ -35,7 +35,9 @@ pub fn reveal_file(_: &std::path::Path) {}
 pub fn look(_: &std::path::Path) {}
 pub fn pick_files() { leave::picked(vec![]); }
 pub fn reveal(_: &[Job]) {}
-// so is the Maintenance page
+// so is the menu of the icon
+pub fn bar_changed(_: &MainWindow, _: &mut State) {}
+// and the Maintenance page
 pub fn care_info() -> care::Info { care::Info::default() }
 pub fn care_run(_: &[usize]) -> Result<Vec<(usize, Result<String, String>)>, String> { Ok(vec![]) }
 pub fn locked(_: &[i64], _: bool) -> Result<Vec<(i64, Result<quarantine::Restored, String>)>, String> { Ok(vec![]) }

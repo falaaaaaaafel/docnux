@@ -147,7 +147,7 @@ pub fn care_run(v: &[usize]) -> Result<Vec<(usize, Result<String, String>)>, Str
 pub fn startup_kind(e: &startup::Entry) -> &'static str { match e.kind { startup::Kind::Agent => "Launch agent", startup::Kind::Everyone => "Launch agent, all users", startup::Kind::Daemon => "Background service, admin" } }
 pub fn scheduled(v: i32) -> &'static str { match v { 1 => "Daily scan enabled", 2 => "Weekly scan enabled", _ => "Scheduled scan disabled" } }
 
-fn show(ui: &MainWindow) {
+pub fn show(ui: &MainWindow) {
     let _ = ui.show();
     if let Some(m) = MainThreadMarker::new() {
         let app = NSApplication::sharedApplication(m);
@@ -165,12 +165,6 @@ pub fn window(ui: &MainWindow) -> impl Sized {
         if let Some(m) = MainThreadMarker::new() { NSApplication::sharedApplication(m).hide(None); }
         slint::CloseRequestResponse::KeepWindowShown
     });
-    let bar = MenuBar::new().map_err(|e| eprintln!("menu bar icon: {e}")).ok()?;
-    let w = ui.as_weak();
-    bar.on_open(move || if let Some(ui) = w.upgrade() { show(&ui); });
-    let w = ui.as_weak();
-    bar.on_scan(move || { if let Some(ui) = w.upgrade() { show(&ui); } post(|ui, st| { nav(ui, st, 0); start_scan(ui, st); }); });
-    bar.on_quit(|| { let _ = slint::quit_event_loop(); });
-    let _ = bar.show();
-    Some(bar)
+    bar::start(ui)
 }
+pub fn bar_changed(ui: &MainWindow, st: &mut State) { bar::changed(ui, st) }
