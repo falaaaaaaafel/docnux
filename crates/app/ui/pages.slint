@@ -1,8 +1,8 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, InfoRow, PermRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
-import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar, Find, RowMenu, MenuKind } from "components.slint";
+import { AppRow, AppState, InfoRow, PermRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
+import { HeadRow, SortBtn, Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar, Find, RowMenu, MenuKind } from "components.slint";
 
 
 
@@ -112,15 +112,11 @@ component PermItem inherits Rectangle {
     in property <PermRow> r;
     callback toggled(); callback open();
     height: r.head ? 48px : Theme.row-h;
-    if r.head : HorizontalLayout { padding-top: 14px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
-        Section { text: r.name; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
-        Figure { text: r.sub; strong: false; }
-    }
-    if r.head : Line { x: 0; y: parent.height - 1px; width: 100%; }
+    if r.head : HeadRow { width: 100%; title: r.name; count: r.sub; }
     if !r.head : Row { width: 100%; height: 100%; label: r.name; checkable: r.free; checked: r.checked; clicked => { if r.free { root.toggled(); } else { root.open(); } }
         if root.r.free : Check { on: root.r.checked; }
         if !root.r.free : Icon { kind: Ic.lock; size: 18px; tint: Theme.text-3; }
-        Label { title: root.r.name; sub: root.r.note == 1 ? @tr("Controls {}", root.r.sub) : root.r.note == 2 ? @tr("This app is no longer on this Mac") : root.r.note == 3 ? @tr("You allowed this for DocMac itself") : root.r.sub; }
+        Label { title: root.r.name; sub: root.r.note == 1 ? @tr("Controls {}", root.r.sub) : root.r.note == 2 ? @tr("DocMac cannot find this app") : root.r.note == 3 ? @tr("You allowed this for DocMac itself") : root.r.sub; }
         if !root.r.free : Btn { height: 32px; pad: 12px; text: @tr("Open Settings"); label: @tr("Open System Settings for {}", root.r.name); clicked => { root.open(); } }
     }
 }
@@ -320,49 +316,58 @@ export component LensPage inherits Page {
 }
 
 // ---------- Uninstaller ----------
+component AppItem inherits Rectangle {
+    in property <AppRow> a; in property <bool> files: true;      // there is more to see than the thing itself
+    callback toggled(); callback act(int); callback open();
+    height: a.head ? 48px : Theme.row-h;
+    if a.head : HeadRow { width: 100%; title: a.name; count: a.size; }
+    if !a.head : Row { width: 100%; height: 100%; label: a.name; checkable: true; checked: a.checked; clicked => { root.toggled(); }
+        menu: AppState.mac ? MenuKind.app : MenuKind.none; dots: false; act(what) => { root.act(what); }
+        Check { on: root.a.checked; }
+        Label { title: root.a.name; sub: root.a.desc; }
+        if root.width > 480px && root.a.kind != "" : Text { text: root.a.kind; width: 72px; font-size: 13px; color: Theme.text-3; overflow: elide; }
+        Figure { text: root.a.size; width: 72px; }
+        if root.files : IconBtn { icon: Ic.chevron-right; label: @tr("Files of {}", root.a.name); clicked => { root.open(); } }
+    }
+}
+
 export component AppsPage inherits Page {
     property <bool> gone: AppState.app-view == 2;      // files of apps that are no longer there
+    property <bool> plugs: AppState.app-view == 3;
+    property <bool> loose: gone || plugs;              // what is picked is not an app
     property <int> n: AppState.app-count;
     property <bool> narrowed: AppState.app-query != "" || AppState.app-view == 1;
-    title: @tr("Uninstaller"); sub: gone ? @tr("Files of apps that are no longer on this Mac") : @tr("Remove apps together with the files they leave behind");
+    title: @tr("Uninstaller"); sub: gone ? @tr("Files of apps that are no longer on this Mac") : plugs ? @tr("Extras that other apps load") : @tr("Remove apps together with the files they leave behind");
     again: AppState.mac ? @tr("Reload") : ""; again-enabled: !AppState.apps-busy; redo => { AppState.app-reload(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
         if AppState.apps.length > 0 || AppState.app-query != "" || AppState.app-view != 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
-            Find { hint: @tr("Search apps"); text <=> AppState.app-query; edited => { AppState.app-query-edited(self.text); } }
-            if AppState.mac && !root.gone : Segmented { option-w: 84px; options: [@tr("Size"), @tr("Name"), @tr("Last used")]; index: AppState.app-sort; picked(i) => { AppState.app-order(i); } }
+            Find { hint: root.plugs ? @tr("Search plug-ins") : @tr("Search apps"); text <=> AppState.app-query; edited => { AppState.app-query-edited(self.text); } }
+            if AppState.mac && !root.loose : SortBtn { options: [@tr("Size"), @tr("Name"), @tr("Last used"), @tr("Maker"), @tr("Source")]; index: AppState.app-sort; picked(i) => { AppState.app-order(i); } }
             // everything on this computer in one click would be a trap, so this waits for a search
-            if !AppState.mac && root.narrowed : Btn { text: @tr("Select all"); clicked => { AppState.app-all(true); } }
+            if root.narrowed : Btn { text: @tr("Select all"); clicked => { AppState.app-all(true); } }
             if !AppState.mac && root.n > 0 : Btn { text: @tr("Clear"); clicked => { AppState.app-all(false); } }
+            if AppState.mac && root.n > 0 : IconBtn { icon: Ic.close; label: @tr("Clear"); clicked => { AppState.app-all(false); } }
         }
         if AppState.mac && (AppState.apps.length > 0 || AppState.app-query != "" || AppState.app-view != 0) : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
-            Segmented { option-w: 108px; options: [@tr("All apps"), @tr("Rarely used"), @tr("Leftovers")]; index: AppState.app-view; picked(i) => { AppState.app-show(i); } }
+            Segmented { option-w: min(116px, (root.lw - 6px) / 4); options: [@tr("All apps"), @tr("Rarely used"), @tr("Leftovers"), @tr("Plug-ins")]; index: AppState.app-view; picked(i) => { AppState.app-show(i); } }
             Rectangle { horizontal-stretch: 1; min-width: 0px; }
-            if root.narrowed : Btn { pad: 12px; text: @tr("Select all"); clicked => { AppState.app-all(true); } }
-            if root.n > 0 : IconBtn { icon: Ic.close; label: @tr("Clear"); clicked => { AppState.app-all(false); } }
         }
         if AppState.apps.length > 0 : Line { width: root.lw; }
         if AppState.apps.length > 0 : ListView { vertical-stretch: 1;
-            for a[i] in AppState.apps : Row { width: root.lw; label: a.name; checkable: true; checked: a.checked; clicked => { AppState.app-toggle(i); }
-                menu: AppState.mac ? MenuKind.app : MenuKind.none; dots: false; act(what) => { AppState.act(3, i, what); }
-                Check { on: a.checked; }
-                Label { title: a.name; sub: a.desc; }
-                if root.lw > 480px && a.kind != "" : Text { text: a.kind; width: 72px; font-size: 13px; color: Theme.text-3; overflow: elide; }
-                Figure { text: a.size; width: 72px; }
-                IconBtn { icon: Ic.chevron-right; label: @tr("Files of {}", a.name); clicked => { AppState.app-parts(i); } }
-            }
+            for a[i] in AppState.apps : AppItem { width: root.lw; a: a; files: !root.plugs; toggled => { AppState.app-toggle(i); } act(what) => { AppState.act(3, i, what); } open => { AppState.app-parts(i); } }
         }
         if AppState.apps.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
-            title: AppState.apps-busy ? @tr("Loading apps") : AppState.app-query != "" ? @tr("No app matches") : root.gone ? @tr("No leftovers found") : AppState.app-view == 1 ? @tr("You use all your apps") : @tr("No apps were found");
-            text: AppState.apps-busy ? (AppState.mac ? @tr("Reading your Applications folders.") : @tr("Reading the list from your package manager.")) : AppState.app-query != "" ? @tr("Try a shorter name.") : root.gone ? @tr("Apps that you removed earlier left nothing behind that DocMac can tell for sure.") : AppState.app-view == 1 ? @tr("macOS says you opened each of them in the last six months.") : AppState.mac ? @tr("There is nothing in your Applications folders that DocMac may remove.") : @tr("Your package manager lists no apps with a window."); }
+            title: AppState.apps-busy ? @tr("Loading apps") : AppState.app-query != "" ? (root.plugs ? @tr("No plug-in matches") : @tr("No app matches")) : root.gone ? @tr("No leftovers found") : root.plugs ? @tr("No plug-ins") : AppState.app-view == 1 ? @tr("You use all your apps") : @tr("No apps were found");
+            text: AppState.apps-busy ? (AppState.mac ? @tr("Reading your Applications folders.") : @tr("Reading the list from your package manager.")) : AppState.app-query != "" ? @tr("Try a shorter name.") : root.gone ? @tr("Apps that you removed earlier left nothing behind that DocMac can tell for sure.") : root.plugs ? @tr("Nothing was added to your Library that other apps load.") : AppState.app-view == 1 ? @tr("macOS says you opened each of them in the last six months.") : AppState.mac ? @tr("There is nothing in your Applications folders that DocMac may remove.") : @tr("Your package manager lists no apps with a window."); }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: AppState.dry-run && root.n > 0 ? @tr("Dry run, nothing is removed") : root.n == 0 ? (root.gone ? @tr("Nothing picked") : @tr("No app picked")) : root.n == 1 ? AppState.app-name : @tr("{n} app" | "{n} apps" % root.n);
-        lines: AppState.lines; count: root.n > 0 ? AppState.line-count : 0; empty: root.gone ? @tr("Pick what you no longer need.") : @tr("Pick apps to see what goes with them.");
-        option: root.n > 0 && AppState.app-left-count > 0 && !root.gone ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
+        title: AppState.dry-run && root.n > 0 ? @tr("Dry run, nothing is removed") : root.n == 0 ? (root.loose ? @tr("Nothing picked") : @tr("No app picked")) : root.n == 1 ? AppState.app-name : root.plugs ? @tr("{n} plug-in" | "{n} plug-ins" % root.n) : @tr("{n} app" | "{n} apps" % root.n);
+        lines: AppState.lines; count: root.n > 0 ? AppState.line-count : 0; empty: root.loose ? @tr("Pick what you no longer need.") : @tr("Pick apps to see what goes with them.");
+        option: root.n > 0 && AppState.app-left-count > 0 && !root.loose ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
         busy: AppState.apps-busy || AppState.app-working; busy-text: AppState.app-working ? @tr("Removing…") : @tr("Loading apps…"); danger: true; total: root.n == 0 ? "–" : AppState.app-looking ? "…" : AppState.app-sum;
         note: root.n == 0 ? "" : AppState.app-looking ? @tr("Looking for leftovers…") : !AppState.mac ? (AppState.app-left-count == 0 ? @tr("No leftover files found.") : AppState.q-days == 0 ? @tr("Quarantine is off in Settings, so leftovers are deleted for good.") : @tr("Leftovers move to Quarantine."))
             : AppState.app-admin > 0 ? @tr("Moves to Quarantine. macOS asks for an administrator password.") : AppState.app-brew == root.n ? @tr("Homebrew removes the app. Leftovers move to Quarantine.") : @tr("Everything moves to Quarantine, where you can restore it.");
-        button: root.gone ? @tr("Remove…") : root.n > 1 ? @tr("Uninstall {}…", root.n) : @tr("Uninstall…"); enabled: root.n > 0 && !AppState.app-looking; act => { AppState.ask(root.gone ? 5 : 2, "", AppState.app-name); } }
+        button: root.loose ? @tr("Remove…") : root.n > 1 ? @tr("Uninstall {}…", root.n) : @tr("Uninstall…"); enabled: root.n > 0 && !AppState.app-looking; act => { AppState.ask(root.gone ? 5 : root.plugs ? 9 : 2, "", AppState.app-name); } }
 }
 
 // ---------- Startup ----------

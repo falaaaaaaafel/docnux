@@ -183,6 +183,33 @@ export component RowMenu inherits Rectangle {
     }
 }
 
+// In what order a list is, and a menu to change it.
+export component SortBtn inherits Press {
+    in property <[string]> options;
+    in property <int> index;
+    callback picked(int);
+    label: @tr("Sort by, now {}", options[index]);
+    width: text.preferred-width + 52px; height: 36px; border-radius: Theme.r-ctl; ring-radius: Theme.r-ctl; background: self.hovered ? Theme.line-strong : Theme.control;
+    Icon { x: 10px; y: 10px; kind: Ic.sort; size: 16px; tint: Theme.text-2; }
+    text := Text { x: 34px; height: 100%; text: root.options[root.index]; font-size: 14px; font-weight: 500; color: Theme.text; vertical-alignment: center; }
+    clicked => { area.show({ x: 0px, y: root.height + 4px }); }
+    area := ContextMenuArea {
+        enabled: false;
+        Menu { for o[i] in root.options : MenuItem { title: o; checkable: true; checked: i == root.index; activated => { root.picked(i); } } }
+    }
+}
+
+// A line above the rows that belong together, with their number.
+export component HeadRow inherits Rectangle {
+    in property <string> title; in property <string> count;
+    height: 48px;
+    HorizontalLayout { padding-top: 14px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        Section { text: root.title; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+        Figure { text: root.count; strong: false; }
+    }
+    Line { x: 0; y: parent.height - 1px; width: 100%; }
+}
+
 // A search field with an icon.
 export component Find inherits Rectangle {
     in property <string> hint;

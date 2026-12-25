@@ -6,7 +6,7 @@ export struct DupRow { kind: int, title: string, sub: string, copies: int, size:
 // Space Lens entry: a circle, centre and radius on the packed canvas. `rest` stands for everything too small to show.
 export struct Bubble { x: float, y: float, r: float, name: string, size: string, is-dir: bool, rest: bool, selected: bool, pct: string }
 export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
-export struct AppRow { name: string, desc: string, size: string, kind: string, checked: bool }
+export struct AppRow { head: bool, name: string, desc: string, size: string, kind: string, checked: bool }
 export struct PartRow { name: string, place: string, size: string, tag: int, admin: bool, checked: bool }   // what an app leaves behind. tag: 0 its own, 1 only the name matches, 2 came with its installer, 3 runs in the background, 4 shared with other apps
 export struct ResultRow { name: string, note: string, ok: bool }
 export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
@@ -183,8 +183,18 @@ export global AppState {
     in-out property <bool> app-looking: false; // still looking for leftovers of what was ticked
     in-out property <int> app-brew: 0;         // of the ticked: Homebrew removes them
     in-out property <int> app-admin: 0;        // of the ticked: need the password of an administrator
-    in-out property <int> app-view: 0;         // macOS: 0 all apps, 1 not opened for months, 2 files of apps that are gone
-    in-out property <int> app-sort: 0;         // macOS: 0 size, 1 name, 2 last opened
+    in-out property <int> app-view: 0;         // macOS: 0 all apps, 1 not opened for months, 2 files of apps that are gone, 3 plug-ins
+    in-out property <string> app-trashed: ""; // apps that were dragged to the Trash and left files behind
+    callback app-show-trashed();
+    out property <string> other-makers: @tr("Other makers");
+    public pure function source-name(n: int) -> string { return n == 0 ? @tr("App Store") : n == 1 ? "Homebrew" : @tr("From elsewhere"); }
+    // in the order of `SORTS` in mac/plugins.rs
+    public pure function plugin-name(n: int) -> string {
+        return n == 0 ? @tr("Audio") : n == 1 ? @tr("Browsers") : n == 2 ? @tr("Quick Look") : n == 3 ? @tr("System Settings") : n == 4 ? @tr("Screen savers") : n == 5 ? @tr("Input methods") : n == 6 ? @tr("Keyboard layouts") : n == 7 ? @tr("Color pickers") : @tr("Spotlight");
+    }
+    public pure function left-title(name: string) -> string { return @tr("{} left files behind", name); }
+    public pure function left-text(size: string) -> string { return @tr("{} is still on this Mac. Open DocMac to remove it.", size); }
+    in-out property <int> app-sort: 0;         // macOS: 0 size, 1 name, 2 last opened, 3 maker, 4 source
 
     // what belongs to one app
     in-out property <bool> parts-open: false;
@@ -302,7 +312,7 @@ export global AppState {
             : what == 10 ? @tr("{} free", x) : what == 11 ? @tr("{}, charging", x) : what == 12 ? @tr("Uses the most right now") : what == 13 ? @tr("Quit {}", x)
             : what == 14 ? @tr("Open DocMac") : what == 15 ? @tr("Run Smart Scan") : what == 16 ? @tr("Maintenance") : what == 17 ? @tr("Quit DocMac")
             : what == 18 ? @tr("Your disk is nearly full") : what == 19 ? @tr("Only {} is free. Open DocMac to make room.", x)
-            : what == 20 ? @tr("Your Mac runs out of memory") : what == 21 ? @tr("{} uses the most. You can quit it from the DocMac icon in the menu bar.", x) : @tr("Show in Monitor");
+            : what == 20 ? @tr("Your Mac runs out of memory") : what == 21 ? @tr("{} uses the most. You can quit it from the DocMac icon in the menu bar.", x) : what == 22 ? @tr("Show in Monitor") : @tr("Clean up after {}…", x);
     }
     // Maintenance: addresses of websites, search index, snapshots
     out property <[string]> care-names: [@tr("Flush the DNS cache"), @tr("Rebuild the Spotlight index"), @tr("Thin out local snapshots")];

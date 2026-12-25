@@ -9,6 +9,8 @@ pub fn hidden() -> bool { false }
 pub fn full_disk() -> bool { true }
 pub fn open_place(_: &str) {}
 pub fn open_update(_: &str) {}
+#[allow(dead_code)]
+pub fn notify(_: String, _: String) {}
 pub fn rights() -> Result<Vec<perms::Right>, String> { Ok(vec![]) }
 pub fn revoke(_: &[perms::Right]) -> Vec<Result<bool, String>> { vec![] }
 pub fn open_right(_: usize) {}
@@ -26,6 +28,11 @@ pub fn app_desc(a: &apps::App) -> String { a.desc.clone() }
 // what macOS knows about an app, and Linux does not
 pub fn last_used(_: &apps::App) -> i64 { 0 }
 pub fn rarely_used(_: &apps::App) -> bool { false }
+/// Who made it, where it is from (0 App Store, 1 Homebrew, 2 elsewhere) and which kind of plug-in it is.
+pub fn app_maker(_: &apps::App) -> &str { "" }
+pub fn app_from(_: &apps::App) -> i32 { 0 }
+pub fn plugin(_: &apps::App) -> Option<i32> { None }
+pub fn plugins() -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { vec![] }
 pub fn gone(_: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { vec![] }
 /// The package manager asks for the password itself, as it always did.
 pub fn needs_admin(_: &Job) -> bool { false }

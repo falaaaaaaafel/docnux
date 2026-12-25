@@ -6,7 +6,7 @@
 use super::live::Live;
 use super::service::{self, Stopped};
 use super::care::{self, Task};
-use super::{bundle_id, family, halt, pkg, sys, system, vet};
+use super::{bundle_id, family, halt, pkg, plugins, sys, system, vet};
 use crate::quarantine::{self, Restored, Store};
 use crate::{paths, walk};
 use serde::{Deserialize, Serialize};
@@ -267,7 +267,7 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         // what runs as administrator has to say itself that it is of this app
         let fits = known || if p.starts_with(service::HELPERS) { p.file_name().is_some_and(|n| family::same_maker(&n.to_string_lossy(), &w.bundle)) || services.iter().any(|s| own(s) && s.uses(p)) }
             else if daemon(p) || p.starts_with(service::AGENTS) { services.iter().any(|s| s.file == *p && own(s)) } else { true };
-        if !known && !place(p, false) { m.stayed.push(format!("{}: protected", p.display())); }
+        if !known && !place(p, false) && !plugins::system(p) { m.stayed.push(format!("{}: protected", p.display())); }
         else if !fits { m.stayed.push(format!("{}: does not say that it belongs to this app", p.display())); }
         else { go.push(p.clone()); }
     }

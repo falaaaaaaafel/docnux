@@ -25,6 +25,7 @@ const FULL_TEXT: i32 = 19;
 const TIGHT: i32 = 20;
 const TIGHT_TEXT: i32 = 21;
 const MONITOR: i32 = 22;
+const LEFT: i32 = 23;
 fn say(ui: &MainWindow, what: i32, with: &str) -> String { ui.global::<AppState>().invoke_bar_text(what, ss(with)).to_string() }
 
 // what a click does: the tag of an item. From APP on it is a place in `Bar::apps`
@@ -32,6 +33,7 @@ const PAGE: isize = 10;
 const SHOW: isize = 1;
 const START: isize = 2;
 const END: isize = 3;
+const LEFTOVERS: isize = 4;
 const APP: isize = 1000;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -142,6 +144,8 @@ fn fill(b: &mut Bar, ui: &MainWindow) {
         if b.apps.len() == 5 { break; }
     }
     menu.addItem(&NSMenuItem::separatorItem(m));
+    let left = ui.global::<AppState>().get_app_trashed();
+    if !left.is_empty() { menu.addItem(&make(&say(ui, LEFT, &left), LEFTOVERS, "trash")); }
     for (what, tag, symbol) in [(OPEN, SHOW, "macwindow"), (SCAN, START, "sparkles"), (CARE, PAGE + 16, "wrench.and.screwdriver")] { menu.addItem(&make(&say(ui, what, ""), tag, symbol)); }
     menu.addItem(&NSMenuItem::separatorItem(m));
     menu.addItem(&make(&say(ui, QUIT, ""), END, ""));
@@ -167,6 +171,7 @@ fn act(tag: isize) {
         END => { let _ = slint::quit_event_loop(); }
         SHOW => with(|_, ui| os::show(ui)),
         START => { with(|_, ui| os::show(ui)); post(|ui, st| { nav(ui, st, 0); start_scan(ui, st); }); }
+        LEFTOVERS => { with(|_, ui| os::show(ui)); post(uninst::show_trashed); }
         t if t >= APP => {
             let mut path = None;
             with(|b, _| path = b.apps.get((t - APP) as usize).map(|a| a.0.clone()));

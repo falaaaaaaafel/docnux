@@ -1,6 +1,6 @@
 //! What DocMac may and may not do to a home folder, tried on real files in a throwaway one.
 #![cfg(target_os = "macos")]
-use docnux_core::mac::{access, admin, cloud, live, sys, vet, Gate};
+use docnux_core::mac::{access, admin, cloud, live, plugins, sys, trashed, vet, Gate};
 use docnux_core::uninstall::{By, Done, Job, Part};
 use docnux_core::scan::{Finding, GuardMode, Hold, Item, Target};
 use docnux_core::{apps, catalog, clean, config::Config, distro, dupes, guard, lens, media, quarantine, risk, scan, schedule, startup};
@@ -941,4 +941,93 @@ fn traces_of_browsers_and_recent_items() {
     for (_, v) in &expected { for p in v { assert!(p.exists(), "{} did not come back", p.display()); } }
     // not even a broken rule gets at the favourites
     for p in stay.iter().filter(|p| p.to_string_lossy().contains("sharedfilelist") || p.to_string_lossy().contains("Safari")) { refused(clean_all(&[forged(p)]), p); }
+}
+
+#[test]
+fn plug_ins_go_one_by_one() {
+    let h = home();
+    let lib = [h.h.join("Library")];
+    let there = [h.app("Library/Audio/Plug-Ins/VST3/Maker/Verb.vst3", "com.maker.verb"), h.app("Library/PreferencePanes/Panel.prefPane", "com.maker.panel"), h.put("Library/Keyboard Layouts/Mine.keylayout", "x")];
+    let not = [h.app("Library/QuickLook/Own.qlgenerator", "com.apple.own"), h.app("Library/Audio/Plug-Ins/HAL/Driver.driver", "com.maker.driver"), h.put("Library/Audio/Presets/Maker/a.aupreset", "x"), h.put("Library/Screen Savers/notes.txt", "x")];
+    std::os::unix::fs::symlink(&there[0], h.h.join("Library/Audio/Plug-Ins/VST3/Link.vst3")).unwrap();
+    let v = plugins::list_in(&lib);
+    let mut got: Vec<PathBuf> = v.iter().map(|(a, _)| a.path.clone()).collect();
+    got.sort();
+    let mut want = there.to_vec();
+    want.sort();
+    assert_eq!(got, want);
+    let job = |i: usize| { let (app, parts) = v.iter().find(|(a, _)| a.path == there[i]).unwrap().clone(); Job { app, parts, reset: true } };
+    let go = |j: Job, cfg: &Config| apps::remove_in(&[j], cfg, &[h.h.join("Applications")], &nobody).remove(0);
+    assert!(go(job(0), &Config { dry_run: true, ..Default::default() }).ok && there[0].exists());
+    // only what the job is about
+    let mut j = job(0);
+    j.parts[0].path = not[0].clone();
+    assert!(!go(j, &Config::default()).ok);
+    for p in &not { let mut j = job(0); j.app.path = p.clone(); j.parts[0].path = p.clone(); assert!(!go(j, &Config::default()).ok, "{}", p.display()); }
+    let mut j = job(1);
+    j.reset = false;
+    assert!(!go(j, &Config::default()).ok);
+    h.app("Library/PreferencePanes/Panel.prefPane", "com.maker.other");
+    assert!(!go(job(1), &Config::default()).ok);
+    // an app has it loaded
+    let run = start(&there[0]);
+    let r = go(job(0), &Config::default());
+    assert!(r.note.contains("in use") && there[0].exists(), "{r:?}");
+    drop(run);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    for i in [0, 2] { let r = go(job(i), &Config::default()); assert!(r.ok && !there[i].exists(), "{r:?}"); }
+    assert!(there[1].exists() && not.iter().all(|p| p.exists()));
+    for b in quarantine::list() { assert_eq!(quarantine::restore(b.id).unwrap().kept, 0); }
+    assert!(there.iter().all(|p| p.exists()));
+}
+
+#[test]
+fn an_app_in_the_trash_leaves_files_behind() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let app = h.app("Applications/Example.app", "com.example.app");
+    h.app("Applications/Other.app", "com.other.app");
+    let mine = ["Library/Caches/com.example.app/x", "Library/Preferences/com.example.app.plist"].map(|p| h.put(p, "x"));
+    h.put("Library/Application Support/Example/x", "x");
+    h.put("Library/Caches/com.other.app/x", "x");
+    let bin = h.h.join("away.app");
+    let nowhere = |_: &str| false;
+    let mut w = trashed::Watch::default();
+    assert!(w.look_in(&dir, 1000, &nowhere).is_empty());
+    // an update puts it back a moment later
+    fs::rename(&app, &bin).unwrap();
+    assert!(w.look_in(&dir, 1020, &nowhere).is_empty() && w.look_in(&dir, 1040, &nowhere).is_empty());
+    fs::rename(&bin, &app).unwrap();
+    assert!(w.look_in(&dir, 1060, &nowhere).is_empty() && w.look_in(&dir, 9000, &nowhere).is_empty());
+    // only moved to another folder there
+    fs::create_dir(dir[0].join("Tools")).unwrap();
+    fs::rename(&app, dir[0].join("Tools/Example.app")).unwrap();
+    assert!(w.look_in(&dir, 9020, &nowhere).is_empty() && w.look_in(&dir, 9999, &nowhere).is_empty());
+    fs::rename(dir[0].join("Tools/Example.app"), &app).unwrap();
+    assert!(w.look_in(&dir, 10_020, &nowhere).is_empty());
+    // or to where only Spotlight finds it
+    fs::rename(&app, &bin).unwrap();
+    assert!(w.look_in(&dir, 11_000, &nowhere).is_empty() && w.look_in(&dir, 11_100, &|id| id == "com.example.app").is_empty() && w.look_in(&dir, 11_200, &nowhere).is_empty());
+    fs::rename(&bin, &app).unwrap();
+    assert!(w.look_in(&dir, 12_000, &nowhere).is_empty());
+    // while it runs from the Trash its files are in use
+    let run = start(&app);
+    fs::rename(&app, &bin).unwrap();
+    assert!(w.look_in(&dir, 13_000, &nowhere).is_empty() && w.look_in(&dir, 13_100, &nowhere).is_empty());
+    drop(run);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let v = w.look_in(&dir, 13_120, &nowhere);
+    assert!(v.len() == 1 && v[0].0.name == "Example" && v[0].0.kind == apps::Kind::Gone && v[0].1.len() == 2 && v[0].1.iter().all(|p| p.on && p.by == By::Id), "{v:?}");
+    // said once, and removed as any other leftover
+    assert!(w.look_in(&dir, 13_200, &nowhere).is_empty());
+    let (app, parts) = v[0].clone();
+    let r = apps::remove_in(&[Job { app, parts, reset: true }], &Config::default(), &dir, &nobody).remove(0);
+    assert!(r.ok && mine.iter().all(|p| !p.exists()) && h.h.join("Library/Application Support/Example/x").exists() && h.h.join("Library/Caches/com.other.app/x").exists(), "{r:?}");
+    // what DocMac removes itself has had its question
+    fs::rename(&bin, dir[0].join("Example.app")).unwrap();
+    h.put("Library/Caches/com.example.app/x", "x");
+    assert!(w.look_in(&dir, 14_000, &nowhere).is_empty());
+    let a = apps::list_in(&dir).into_iter().find(|a| a.bundle == "com.example.app").unwrap();
+    assert!(apps::remove_in(&[Job { app: a, parts: vec![], reset: false }], &Config::default(), &dir, &nobody).remove(0).ok);
+    assert!(w.look_in(&dir, 14_020, &nowhere).is_empty() && w.look_in(&dir, 14_200, &nowhere).is_empty());
 }

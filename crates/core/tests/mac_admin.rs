@@ -1,7 +1,7 @@
 //! What DocMac does as administrator, tried on the real /Applications and /Library of a Mac that is thrown away afterwards.
 //! Only the runners of GitHub set DOCMAC_ROOT_TEST; do not set it on a Mac that you use.
 #![cfg(target_os = "macos")]
-use docnux_core::mac::{access, admin::{self, Answer, Request, Want}, care, system};
+use docnux_core::mac::{access, admin::{self, Answer, Request, Want}, care, plugins, system};
 use docnux_core::quarantine::{self, Store};
 use docnux_core::uninstall::{By, Job};
 use docnux_core::{apps, config::Config, startup};
@@ -289,6 +289,25 @@ fn as_administrator() {
     let id = quarantine::list_in(Store::Locked)[0].id;
     let v = batches(Request::Restore { ids: vec![id] });
     assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0 && r.done == all.len()) && all.iter().all(|p| there(p)), "{v:?}");
+    // ---- plug-ins for everyone on this Mac: only the plug-in itself, and no drivers
+    let (pane, driver) = ("/Library/PreferencePanes/DocMacTrial.prefPane", "/Library/Audio/Plug-Ins/HAL/DocMacTrial.driver");
+    let info = |id: &str| format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>{id}</string></dict></plist>"#);
+    for (p, id) in [(pane, "org.docmactrial.pane"), (driver, "org.docmactrial.driver")] { sys(&format!("{p}/Contents/Info.plist"), &info(id)); }
+    let v = plugins::list();
+    println!("plug-ins of this Mac: {:?}", v.iter().map(|(a, _)| a.path.clone()).collect::<Vec<_>>());
+    assert!(!v.iter().any(|(a, _)| a.path == Path::new(driver)));
+    let (app, parts) = v.into_iter().find(|(a, _)| a.path == Path::new(pane)).unwrap();
+    assert!(parts.len() == 1 && parts[0].admin);
+    let r = apps::remove_in(&[Job { app, parts, reset: true }], &Config::default(), &dirs, &ask).remove(0);
+    assert!(r.ok && !there(pane), "{r:?}");
+    let id = quarantine::list_in(Store::Locked)[0].id;
+    let v = batches(Request::Restore { ids: vec![id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0) && there(pane), "{v:?}");
+    let alone = |p: &str| Want { label: "x".into(), app: PathBuf::new(), bundle: String::new(), take: false, paths: vec![p.into()], pkgs: vec![], stop: vec![] };
+    for p in [driver, "/Library/PreferencePanes", "/Library/PreferencePanes/DocMacTrial.prefPane/Contents", "/Library/PreferencePanes/../LaunchDaemons/x.prefPane"] { let m = try_want(alone(p)); assert!(!m.ok, "{p}: {m:?}"); }
+    sys(&format!("{pane}/Contents/Info.plist"), &info("com.apple.preference.x"));
+    assert!(!try_want(alone(pane)).ok && there(pane));
+    for p in [pane, driver] { sudo(&["rm", "-rf", p]); }
     // ---- maintenance: the real commands, with whatever this Mac answers
     let r = care::go_with(&care::Task::ALL, &ask).unwrap();
     println!("maintenance: {r:?}, snapshots: {:?}", care::snapshots());

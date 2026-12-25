@@ -845,7 +845,7 @@ msgstr "Simpan di Karantina"
 
 #: ui/pages.slint
 msgid "Items are deleted for good right away. Only what you move in Space Lens stays for a day"
-msgstr "Item langsung dihapus permanen. Hanya yang kamu pindahkan di Space Lens disimpan sehari"
+msgstr "Item langsung dihapus permanen. Hanya yang Anda pindahkan di Space Lens disimpan sehari"
 
 #: ui/pages.slint
 msgid "After that, items are deleted for good"
@@ -1467,15 +1467,15 @@ msgstr "Tidak ada file sisa"
 
 #: ui/pages.slint
 msgid "You use all your apps"
-msgstr "Semua aplikasimu terpakai"
+msgstr "Semua aplikasi Anda terpakai"
 
 #: ui/pages.slint
 msgid "Apps that you removed earlier left nothing behind that DocMac can tell for sure."
-msgstr "Aplikasi yang sudah kamu hapus tidak meninggalkan file yang bisa dikenali DocMac dengan pasti."
+msgstr "Aplikasi yang sudah Anda hapus tidak meninggalkan file yang bisa dikenali DocMac dengan pasti."
 
 #: ui/pages.slint
 msgid "macOS says you opened each of them in the last six months."
-msgstr "Menurut macOS, semuanya kamu buka dalam enam bulan terakhir."
+msgstr "Menurut macOS, semuanya Anda buka dalam enam bulan terakhir."
 
 #: ui/pages.slint
 msgid "Dry run, nothing is removed"
@@ -1492,7 +1492,7 @@ msgstr[0] "{n} aplikasi"
 
 #: ui/pages.slint
 msgid "Pick what you no longer need."
-msgstr "Pilih yang sudah tidak kamu perlukan."
+msgstr "Pilih yang sudah tidak Anda perlukan."
 
 #: ui/pages.slint
 msgid "Pick apps to see what goes with them."
@@ -1521,7 +1521,7 @@ msgstr "Pulihkan {}"
 #: ui/pages.slint
 msgid "{n} item, {}. Past its time, delete it when you are sure"
 msgid_plural "{n} items, {}. Past their time, delete them when you are sure"
-msgstr[0] "{n} item, {}. Sudah lewat waktunya, hapus kalau kamu yakin"
+msgstr[0] "{n} item, {}. Sudah lewat waktunya, hapus kalau Anda yakin"
 
 #: ui/pages.slint
 msgid "Waiting for macOS…"
@@ -1661,7 +1661,7 @@ msgstr "Keluarkan {} dari daftar abaikan"
 
 #: ui/app.slint
 msgid "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
-msgstr "Letaknya di disk lain, jadi Karantina tidak bisa menyimpannya. Kamu tidak akan bisa memulihkannya."
+msgstr "Letaknya di disk lain, jadi Karantina tidak bisa menyimpannya. Anda tidak akan bisa memulihkannya."
 
 #: ui/app.slint
 msgid "Maintenance"
@@ -1673,7 +1673,7 @@ msgstr "Hapus snapshot lokal?"
 
 #: ui/app.slint
 msgid "They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay."
-msgstr "Isinya keadaan berkasmu beberapa jam terakhir. Kamu tidak akan bisa kembali ke sana. Cadangan di disk lain tetap ada."
+msgstr "Isinya keadaan file Anda beberapa jam terakhir. Anda tidak akan bisa kembali ke sana. Cadangan di disk lain tetap ada."
 
 #: ui/pages.slint
 msgid "Small repairs that macOS does itself"
@@ -1955,10 +1955,6 @@ msgid "Controls {}"
 msgstr "Mengendalikan {}"
 
 #: ui/pages.slint
-msgid "This app is no longer on this Mac"
-msgstr "Aplikasi ini sudah tidak ada di Mac ini"
-
-#: ui/pages.slint
 msgid "You allowed this for DocMac itself"
 msgstr "Anda mengizinkan ini untuk DocMac sendiri"
 
@@ -2017,3 +2013,118 @@ msgstr "Cabut"
 #: ui/state.slint
 msgid "Smart home"
 msgstr "Rumah pintar"
+
+#: ui/state.slint
+msgid "Other makers"
+msgstr "Pembuat lain"
+
+#: ui/state.slint
+msgid "App Store"
+msgstr "App Store"
+
+#: ui/state.slint
+msgid "From elsewhere"
+msgstr "Dari tempat lain"
+
+#: ui/state.slint
+msgid "Audio"
+msgstr "Audio"
+
+#: ui/state.slint
+msgid "Browsers"
+msgstr "Browser"
+
+#: ui/state.slint
+msgid "System Settings"
+msgstr "Pengaturan Sistem"
+
+#: ui/state.slint
+msgid "Screen savers"
+msgstr "Screen saver"
+
+#: ui/state.slint
+msgid "Input methods"
+msgstr "Metode input"
+
+#: ui/state.slint
+msgid "Keyboard layouts"
+msgstr "Tata letak keyboard"
+
+#: ui/state.slint
+msgid "Color pickers"
+msgstr "Pemilih warna"
+
+#: ui/state.slint
+msgid "Spotlight"
+msgstr "Spotlight"
+
+#: ui/state.slint
+msgid "{} left files behind"
+msgstr "{} meninggalkan file"
+
+#: ui/state.slint
+msgid "{} is still on this Mac. Open DocMac to remove it."
+msgstr "Masih ada {} di Mac ini. Buka DocMac untuk menghapusnya."
+
+#: ui/state.slint
+msgid "Clean up after {}…"
+msgstr "Bersihkan sisa {}…"
+
+#: ui/components.slint
+msgid "Sort by, now {}"
+msgstr "Urutkan, sekarang {}"
+
+#: ui/pages.slint
+msgid "Extras that other apps load"
+msgstr "Tambahan yang dimuat aplikasi lain"
+
+#: ui/pages.slint
+msgid "Search plug-ins"
+msgstr "Cari plug-in"
+
+#: ui/pages.slint
+msgid "Maker"
+msgstr "Pembuat"
+
+#: ui/pages.slint
+msgid "Source"
+msgstr "Sumber"
+
+#: ui/pages.slint
+msgid "Plug-ins"
+msgstr "Plug-in"
+
+#: ui/pages.slint
+msgid "No plug-in matches"
+msgstr "Tidak ada plug-in yang cocok"
+
+#: ui/pages.slint
+msgid "No plug-ins"
+msgstr "Tidak ada plug-in"
+
+#: ui/pages.slint
+msgid "Nothing was added to your Library that other apps load."
+msgstr "Tidak ada tambahan di Library yang dimuat aplikasi lain."
+
+#: ui/pages.slint
+msgid "{n} plug-in"
+msgid_plural "{n} plug-ins"
+msgstr[0] "{n} plug-in"
+
+#: ui/app.slint
+msgid "Remove {n} plug-in?"
+msgid_plural "Remove {n} plug-ins?"
+msgstr[0] "Hapus {n} plug-in?"
+
+#: ui/app.slint
+msgid "Remove {}?"
+msgstr "Hapus {}?"
+
+#: ui/app.slint
+msgid "Apps that load it start without it. It moves to Quarantine, where you can restore it."
+msgid_plural "Apps that load them start without them. They move to Quarantine, where you can restore them."
+msgstr[0] "Aplikasi yang memuatnya akan berjalan tanpanya. Plug-in pindah ke Karantina dan bisa dipulihkan."
+
+#: ui/pages.slint
+msgid "DocMac cannot find this app"
+msgstr "DocMac tidak menemukan aplikasi ini"

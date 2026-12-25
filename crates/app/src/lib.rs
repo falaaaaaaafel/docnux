@@ -820,6 +820,7 @@ fn wire(ui: &MainWindow) {
     a.on_app_show(|v| { ctx(|ui, st| uninst::view(ui, st, v)); });
     a.on_app_order(|o| { ctx(|ui, st| { ui.global::<AppState>().set_app_sort(o); uninst::filter(ui, st); }); });
     a.on_app_reload(|| { ctx(uninst::load); });
+    a.on_app_show_trashed(|| { ctx(uninst::show_trashed); });
     a.on_app_left_toggle(|| { ctx(|ui, st| { let a = ui.global::<AppState>(); a.set_app_left(!a.get_app_left()); uninst::filter(ui, st); }); });
     a.on_app_parts(|i| { ctx(|ui, st| uninst::open_parts(ui, st, i)); });
     a.on_parts_close(|| { ctx(uninst::close_parts); });
@@ -836,7 +837,7 @@ fn wire(ui: &MainWindow) {
             0 => Ask::Delete(st.held.iter().map(|b| (b.store, b.id)).collect()),
             1 => Ask::Delete(if id.is_empty() { held::picks(st) } else { held::parse(&id).into_iter().collect() }),
             2 => Ask::Uninstall(uninst::jobs(ui, st)),
-            5 => Ask::Gone(uninst::jobs(ui, st)),
+            5 | 9 => Ask::Gone(uninst::jobs(ui, st)),
             _ => match id.parse() { Ok(p) => Ask::EndProcess(p), Err(_) => return },
         };
         if matches!(&what, Ask::Delete(v) if v.is_empty()) || matches!(&what, Ask::Uninstall(v) | Ask::Gone(v) if v.is_empty()) { return; }

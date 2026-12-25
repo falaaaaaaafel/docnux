@@ -210,6 +210,16 @@ msgid "Remove the leftovers of {}?"
 msgstr ""
 
 #: ui/app.slint
+msgid "Remove {n} plug-in?"
+msgid_plural "Remove {n} plug-ins?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Remove {}?"
+msgstr ""
+
+#: ui/app.slint
 msgid "Remove local snapshots?"
 msgstr ""
 
@@ -254,6 +264,12 @@ msgstr ""
 #: ui/app.slint
 msgid "Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new."
 msgstr ""
+
+#: ui/app.slint
+msgid "Apps that load it start without it. It moves to Quarantine, where you can restore it."
+msgid_plural "Apps that load them start without them. They move to Quarantine, where you can restore them."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/app.slint
 msgid "The files move to Quarantine, where you can restore them."
@@ -421,6 +437,10 @@ msgstr ""
 
 #: ui/components.slint
 msgid "More for {}"
+msgstr ""
+
+#: ui/components.slint
+msgid "Sort by, now {}"
 msgstr ""
 
 #: ui/components.slint
@@ -718,7 +738,7 @@ msgid "Controls {}"
 msgstr ""
 
 #: ui/pages.slint
-msgid "This app is no longer on this Mac"
+msgid "DocMac cannot find this app"
 msgstr ""
 
 #: ui/pages.slint
@@ -1058,7 +1078,15 @@ msgid "Click a line to open it"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Files of {}"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Files of apps that are no longer on this Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Extras that other apps load"
 msgstr ""
 
 #: ui/pages.slint
@@ -1070,7 +1098,19 @@ msgid "Reload"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Search plug-ins"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Last used"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Maker"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Source"
 msgstr ""
 
 #: ui/pages.slint
@@ -1086,7 +1126,7 @@ msgid "Leftovers"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Files of {}"
+msgid "Plug-ins"
 msgstr ""
 
 #: ui/pages.slint
@@ -1094,7 +1134,15 @@ msgid "Loading apps"
 msgstr ""
 
 #: ui/pages.slint
+msgid "No plug-in matches"
+msgstr ""
+
+#: ui/pages.slint
 msgid "No leftovers found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No plug-ins"
 msgstr ""
 
 #: ui/pages.slint
@@ -1115,6 +1163,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Apps that you removed earlier left nothing behind that DocMac can tell for sure."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing was added to your Library that other apps load."
 msgstr ""
 
 #: ui/pages.slint
@@ -1140,6 +1192,12 @@ msgstr ""
 #: ui/pages.slint
 msgid "No app picked"
 msgstr ""
+
+#: ui/pages.slint
+msgid "{n} plug-in"
+msgid_plural "{n} plug-ins"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/pages.slint
 msgid "{n} app"
@@ -1966,6 +2024,58 @@ msgid "Developer tools"
 msgstr ""
 
 #: ui/state.slint
+msgid "Other makers"
+msgstr ""
+
+#: ui/state.slint
+msgid "App Store"
+msgstr ""
+
+#: ui/state.slint
+msgid "From elsewhere"
+msgstr ""
+
+#: ui/state.slint
+msgid "Audio"
+msgstr ""
+
+#: ui/state.slint
+msgid "Browsers"
+msgstr ""
+
+#: ui/state.slint
+msgid "System Settings"
+msgstr ""
+
+#: ui/state.slint
+msgid "Screen savers"
+msgstr ""
+
+#: ui/state.slint
+msgid "Input methods"
+msgstr ""
+
+#: ui/state.slint
+msgid "Keyboard layouts"
+msgstr ""
+
+#: ui/state.slint
+msgid "Color pickers"
+msgstr ""
+
+#: ui/state.slint
+msgid "Spotlight"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} left files behind"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} is still on this Mac. Open DocMac to remove it."
+msgstr ""
+
+#: ui/state.slint
 msgid "{} free"
 msgstr ""
 
@@ -2011,6 +2121,10 @@ msgstr ""
 
 #: ui/state.slint
 msgid "Show in Monitor"
+msgstr ""
+
+#: ui/state.slint
+msgid "Clean up after {}…"
 msgstr ""
 
 #: ui/state.slint

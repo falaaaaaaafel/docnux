@@ -105,12 +105,17 @@ pub fn frame(ui: &MainWindow) {
 }
 
 pub fn heat(s: &monitor::Snapshot) -> String { s.heat.map_or(String::new(), |h| h.label().into()) }
-pub fn app_kind(a: &apps::App) -> &'static str { match a.kind { apps::Kind::App => "App", apps::Kind::Cask => "Homebrew", apps::Kind::Admin => "Admin", apps::Kind::Gone => "Leftovers" } }
+pub fn app_kind(a: &apps::App) -> &'static str { match a.kind { apps::Kind::App => "App", apps::Kind::Cask => "Homebrew", apps::Kind::Admin => "Admin", apps::Kind::Gone => "Leftovers", apps::Kind::Plugin(_) => "" } }
 /// 0 DocMac moves it to Quarantine, 1 Homebrew removes it, 2 only an administrator can.
-pub fn app_way(a: &apps::App) -> i32 { match a.kind { apps::Kind::App | apps::Kind::Gone => 0, apps::Kind::Cask => 1, apps::Kind::Admin => 2 } }
+pub fn app_way(a: &apps::App) -> i32 { match a.kind { apps::Kind::App | apps::Kind::Gone | apps::Kind::Plugin(_) => 0, apps::Kind::Cask => 1, apps::Kind::Admin => 2 } }
 pub fn app_desc(a: &apps::App) -> String { a.desc.clone() }
 pub fn last_used(a: &apps::App) -> i64 { a.used }
 pub fn rarely_used(a: &apps::App) -> bool { a.idle }
+pub fn app_maker(a: &apps::App) -> &str { &a.maker }
+/// 0 App Store, 1 Homebrew, 2 elsewhere.
+pub fn app_from(a: &apps::App) -> i32 { if a.store { 0 } else if a.kind == apps::Kind::Cask { 1 } else { 2 } }
+pub fn plugin(a: &apps::App) -> Option<i32> { if let apps::Kind::Plugin(k) = a.kind { Some(k as i32) } else { None } }
+pub fn plugins() -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { docnux_core::mac::plugins::list() }
 pub fn gone(all: &[apps::App]) -> Vec<(apps::App, Vec<docnux_core::uninstall::Part>)> { apps::gone(all) }
 pub fn needs_admin(j: &Job) -> bool { apps::needs_admin(j) }
 /// What still runs of these apps.
@@ -134,7 +139,8 @@ pub fn reveal(jobs: &[Job]) {
     let v: Vec<PathBuf> = jobs.iter().filter(|j| apps::needs_finder(j)).map(|j| j.app.path.clone()).collect();
     if !v.is_empty() { let _ = std::process::Command::new("/usr/bin/open").arg("-R").args(v).status(); }
 }
-pub fn app_id(a: &apps::App) -> &str { &a.bundle }
+/// A plug-in is left alone by its place.
+pub fn app_id(a: &apps::App) -> &str { if plugin(a).is_some() { "" } else { &a.bundle } }
 pub fn app_place(a: &apps::App) -> PathBuf { a.path.clone() }
 /// Is it not on the ignore list?
 pub fn offered(p: &std::path::Path) -> bool { docnux_core::mac::offered(p) }
@@ -203,6 +209,17 @@ pub fn window(ui: &MainWindow) -> impl Sized {
         if let Some(m) = MainThreadMarker::new() { NSApplication::sharedApplication(m).hide(None); }
         slint::CloseRequestResponse::KeepWindowShown
     });
+    std::thread::spawn(|| {
+        let mut w = docnux_core::mac::trashed::Watch::default();
+        loop {
+            // two folders are looked at, and everything else only when something changed there
+            std::thread::sleep(Duration::from_secs(20));
+            let v = w.look();
+            if !v.is_empty() { post(move |ui, st| uninst::trashed(ui, st, v)); }
+        }
+    });
     bar::start(ui)
 }
+/// A message of macOS, for when nobody looks at the window.
+pub fn notify(title: String, text: String) { std::thread::spawn(move || docnux_core::schedule::notify(&title, &text)); }
 pub fn bar_changed(ui: &MainWindow, st: &mut State) { bar::changed(ui, st) }

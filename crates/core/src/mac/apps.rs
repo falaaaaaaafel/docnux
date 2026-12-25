@@ -1,5 +1,5 @@
 //! Uninstaller: the apps in Applications, and what they leave behind.
-use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, halt::{self, Halted}, live, package, pkg, service::{self, Stopped}, sys, vet, Gate};
+use super::mac::{self, admin::{self, Answer, Moved, Request, Want}, brew, family::{self, Who}, halt::{self, Halted}, live, package, pkg, plugins, service::{self, Stopped}, sys, trashed, vet, Gate};
 use super::uninstall::{By, Done, Job, Part};
 use super::{config::Config, distro::Distro, fmt, ignore, paths, quarantine, walk};
 use rayon::prelude::*;
@@ -17,6 +17,8 @@ pub enum Kind {
     Admin,
     /// Not there any more; only its files are.
     Gone,
+    /// Something that other programs load, see `plugins`. Its only part is the plug-in itself.
+    Plugin(u8),
 }
 
 #[derive(Clone, Debug)]
@@ -26,18 +28,24 @@ pub struct App {
     pub used: i64,
     /// Not opened for half a year.
     pub idle: bool,
+    /// Who signed it.
+    pub maker: String,
+    /// Came from the App Store.
+    pub store: bool,
 }
 impl App {
     /// Tells it apart from every other app in the list.
+    /// Is it an app that is there, and can be open?
+    fn whole(&self) -> bool { !matches!(self.kind, Kind::Gone | Kind::Plugin(_)) }
     pub fn key(&self) -> String { if self.kind == Kind::Gone { format!("gone:{}", self.bundle) } else { self.path.to_string_lossy().into_owned() } }
 }
 
 const IDLE: i64 = 180 * 86400;
 
-fn dirs() -> Vec<PathBuf> { vec![PathBuf::from("/Applications"), paths::home().join("Applications")] }
+pub fn dirs() -> Vec<PathBuf> { vec![PathBuf::from("/Applications"), paths::home().join("Applications")] }
 
 /// Every app in `dirs`, and one folder deeper (/Applications/Utilities, /Applications/Adobe …). Nothing inside an app.
-fn find(dirs: &[PathBuf]) -> Vec<PathBuf> {
+pub fn find(dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut v = vec![];
     let list = |d: &Path| -> Vec<PathBuf> { std::fs::read_dir(d).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect() };
     for d in dirs {
@@ -81,8 +89,26 @@ pub fn list_in(dirs: &[PathBuf]) -> Vec<App> {
         // first, because a narrow window cuts the end off
         a.desc = format!("{} · {}", if used > 0 { format!("Opened {}", fmt::age(((now - used).max(0) as f32) / 86400.0)) } else { "Never opened".into() }, a.desc);
     });
+    let signed: Vec<(String, String)> = v.par_iter().map(|a| signer(&a.path)).collect();
+    // the App Store signs with a name of its own, but the number of the maker stays the same
+    let names: HashMap<&str, &str> = signed.iter().filter(|(n, t)| !n.is_empty() && !t.is_empty()).map(|(n, t)| (t.as_str(), n.as_str())).collect();
+    for (a, (name, team)) in v.iter_mut().zip(&signed) {
+        a.maker = if a.bundle.to_lowercase().starts_with("com.apple.") { "Apple".into() } else if !name.is_empty() { name.clone() } else { names.get(team.as_str()).map_or(String::new(), |n| n.to_string()) };
+    }
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     v
+}
+
+/// Name and number of the maker, from the signature. Only shown, never trusted.
+fn signer(app: &Path) -> (String, String) {
+    let o = std::process::Command::new("/usr/bin/codesign").args(["-dv", "--verbose=2"]).arg(app).env("LC_ALL", "C").output().map(|o| String::from_utf8_lossy(&o.stderr).into_owned()).unwrap_or_default();
+    signed_by(&o)
+}
+fn signed_by(s: &str) -> (String, String) {
+    let of = |k: &str| s.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim().to_string();
+    let team = of("TeamIdentifier=");
+    let name = of("Authority=Developer ID Application: ");
+    (name.strip_suffix(&format!(" ({team})")).unwrap_or(&name).to_string(), if team == "not set" { String::new() } else { team })
 }
 
 /// When the app was last opened, from Spotlight; 0 is never. `None` when Spotlight does not know the app, or does not answer.
@@ -109,7 +135,8 @@ pub fn describe(p: PathBuf, casks: &HashMap<PathBuf, String>) -> Option<App> {
     let version = info.get("CFBundleShortVersionString").and_then(|v| v.as_string()).unwrap_or("").to_string();
     let (kind, id) = match casks.get(&p) { Some(t) => (Kind::Cask, t.clone()), None if ours(&p) => (Kind::App, bundle.clone()), None => (Kind::Admin, bundle.clone()) };
     let desc = [version.as_str(), bundle.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
-    Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: 0, desc, path: p, bundle, used: 0, idle: false })
+    let store = p.join("Contents/_MASReceipt/receipt").is_file();
+    Some(App { name: p.file_stem()?.to_string_lossy().into_owned(), id, kind, bytes: 0, desc, path: p, bundle, used: 0, idle: false, maker: String::new(), store })
 }
 
 /// Everything that belongs to the app, and why DocMac thinks so. Only what is certain is ticked.
@@ -144,7 +171,7 @@ pub fn gone_at(apps: &[App], now: i64) -> Vec<(App, Vec<Part>)> {
         if parts.is_empty() || ignore::now().app(&id) { return None; }
         let newest = parts.iter().map(|p| walk::usage(&p.path).newest).max().unwrap_or(0);
         let desc = format!("{} · last changed {}", match parts.len() { 1 => "1 item".into(), n => format!("{n} items") }, fmt::age(((now - newest).max(0) as f32) / 86400.0));
-        Some((App { name: id.clone(), id: id.clone(), kind: Kind::Gone, bytes: parts.iter().map(|p| p.bytes).sum(), desc, path: PathBuf::new(), bundle: id, used: newest, idle: false }, parts))
+        Some((App { name: id.clone(), id: id.clone(), kind: Kind::Gone, bytes: parts.iter().map(|p| p.bytes).sum(), desc, path: PathBuf::new(), bundle: id, used: newest, idle: false, maker: String::new(), store: false }, parts))
     }).collect()
 }
 
@@ -159,17 +186,17 @@ fn services(j: &Job) -> Vec<PathBuf> { j.parts.iter().filter(|p| p.by == By::Ser
 /// What runs of the app right now. `None` when macOS does not say, or when there is no app.
 pub fn state(j: &Job) -> Option<halt::State> {
     let (a, s) = (&j.app, services(j));
-    if a.kind == Kind::Gone { None } else { halt::look(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)) }
+    if !a.whole() { None } else { halt::look(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)) }
 }
 /// Ask the app to quit, as ⌘Q does.
 pub fn quit(j: &Job) {
     let (a, s) = (&j.app, services(j));
-    if a.kind != Kind::Gone { halt::quit(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)); }
+    if a.whole() { halt::quit(&a.path, &a.bundle, &a.name, &|exe| s.iter().any(|x| x == exe)); }
 }
 
 const FINDER: &str = "Skipped because it has a system extension that only Finder can remove. Move the app to the Trash in Finder, then look for its leftovers here";
 /// Can only Finder remove the app completely?
-pub fn needs_finder(j: &Job) -> bool { !j.reset && j.app.kind != Kind::Gone && halt::extension(&j.app.path) }
+pub fn needs_finder(j: &Job) -> bool { !j.reset && j.app.whole() && halt::extension(&j.app.path) }
 
 const OPEN: &str = "Skipped because it is open. Quit it first";
 /// Is it only helpers that run, which DocMac may stop?
@@ -185,6 +212,12 @@ type Ask<'a> = &'a dyn Fn(&Request, &str) -> Result<Answer, String>;
 
 /// `ask` runs a request as administrator. It is called once at most, and not at all when nothing needs it.
 pub fn remove_in(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<Done> {
+    trashed::ours();
+    let out = remove_now(jobs, cfg, dirs, ask);
+    trashed::ours();
+    out
+}
+fn remove_now(jobs: &[Job], cfg: &Config, dirs: &[PathBuf], ask: Ask) -> Vec<Done> {
     let gate = Gate::new();
     let casks = brew::casks();
     let mut out: Vec<Option<Done>> = jobs.iter().map(|j| check(j, dirs, &casks, &gate).err().map(|e| Done::no(j, e))).collect();
@@ -228,6 +261,7 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     free(a)?;
     // the list can have changed since the files were ticked
     if j.parts.iter().any(|p| !mac::offered(&p.path)) { return Err("a file of it is on your ignore list".into()); }
+    if let Kind::Plugin(_) = a.kind { return if j.reset { plugins::check(a, &j.parts) } else { Err("not an app DocMac may remove".into()) }; }
     if a.kind == Kind::Gone {
         if !j.reset || j.parts.is_empty() { return Err("there is nothing to remove".into()); }
         let running = live::running().ok_or("cannot tell which apps are open")?;
@@ -279,7 +313,7 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
     let mut halted: Vec<(usize, Halted)> = vec![];
     for i in some.iter().copied().filter(|i| !root[i]) {
         let j = &jobs[i];
-        if j.app.kind == Kind::Gone || brewed(j) { continue; }
+        if !j.app.whole() || brewed(j) { continue; }
         match halt::stop(&j.app.path, &j.app.bundle, paths::uid(), &[], !j.reset) { Ok(h) => halted.push((i, h)), Err(e) => out[i] = Some(Done::no(j, e)) }
     }
     gate.again();
@@ -290,7 +324,9 @@ fn finish(jobs: &[Job], some: &[usize], out: &mut [Option<Done>], gate: &Gate, a
         let all = if need.iter().any(|i| jobs[*i].parts.iter().any(|p| p.by == By::Installer || p.by == By::Shared)) || need.iter().any(|i| !jobs[*i].reset) { pkg::all().unwrap_or_default() } else { Default::default() };
         let wants = need.iter().map(|i| {
             let j = &jobs[*i];
-            Want { label: j.app.name.clone(), app: j.app.path.clone(), bundle: j.app.bundle.clone(), take: root[i], stop: if root[i] { halt::helpers(&j.app.path) } else { vec![] }, paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
+            // a plug-in stands for itself; there is no app that it would have to fit
+            let (app, bundle) = if let Kind::Plugin(_) = j.app.kind { Default::default() } else { (j.app.path.clone(), j.app.bundle.clone()) };
+            Want { label: j.app.name.clone(), app, bundle, take: root[i], stop: if root[i] { halt::helpers(&j.app.path) } else { vec![] }, paths: j.parts.iter().filter(|p| p.admin).map(|p| p.path.clone()).collect(),
                 pkgs: if j.reset { vec![] } else { pkg::of(&j.app.path, &j.app.bundle, &all).iter().map(|p| p.id.clone()).collect() } }
         }).collect();
         let names: Vec<&str> = need.iter().map(|i| jobs[*i].app.name.as_str()).collect();
@@ -335,7 +371,7 @@ fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
     let a = &j.app;
     // typing a password takes a while, and the app may have been opened again
     let no = |e: String| Done::no(j, if root.as_ref().is_some_and(|m| m.ok && m.bytes > 0) { e + ". What it had in /Library is in the locked Quarantine. Restore it there" } else { e });
-    if !by_admin && a.kind != Kind::Gone && a.path.exists() { if let Err(e) = closed(j) { return no(e); } }
+    if !by_admin && a.whole() && a.path.exists() { if let Err(e) = closed(j) { return no(e); } }
     let mut stayed: Vec<String> = vec![];
     let (mut freed, mut held) = (0, 0);
     if let Some(m) = &root { stayed.extend(m.stayed.iter().cloned()); if !m.ok && m.stayed.is_empty() { stayed.push(m.note.clone()); } freed += m.bytes; held += m.bytes; }
@@ -357,7 +393,7 @@ fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
     }
     quarantine::commit(&b);
     // macOS remembers settings, and would write the old ones again when the app starts
-    if j.reset && a.kind != Kind::Gone { let _ = std::process::Command::new("/usr/bin/killall").args(["-u", &paths::uid().to_string(), "cfprefsd"]).stderr(std::process::Stdio::null()).status(); }
+    if j.reset && a.whole() { let _ = std::process::Command::new("/usr/bin/killall").args(["-u", &paths::uid().to_string(), "cfprefsd"]).stderr(std::process::Stdio::null()).status(); }
     let mut note: String = match a.kind { _ if j.reset => "Moved to Quarantine", Kind::Cask if held > 0 => "Removed by Homebrew, its files moved to Quarantine", Kind::Cask => "Removed by Homebrew", _ => "Moved to Quarantine" }.into();
     if j.reset && held == 0 && !stayed.is_empty() { return no(stayed.remove(0)); }
     if let Some(first) = stayed.first() { note += &format!(". {} stayed: {first}", if stayed.len() == 1 { "1 item".into() } else { format!("{} items", stayed.len()) }); }
@@ -367,6 +403,12 @@ fn own_part(j: &Job, root: Option<Moved>, by_admin: bool, gate: &Gate) -> Done {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn makers() {
+        assert_eq!(signed_by("Executable=/x\nAuthority=Developer ID Application: Mozilla Corporation (43AQ936H96)\nAuthority=Apple Root CA\nTeamIdentifier=43AQ936H96\n"), ("Mozilla Corporation".into(), "43AQ936H96".into()));
+        assert_eq!(signed_by("Authority=Apple Mac OS Application Signing\nTeamIdentifier=BQR82RBBHL\n"), (String::new(), "BQR82RBBHL".into()));
+        assert_eq!(signed_by("Signature=adhoc\nTeamIdentifier=not set\n"), Default::default());
+    }
     #[test]
     fn dates() {
         assert_eq!(when("1970-01-01 00:00:00 +0000"), Some(0));
