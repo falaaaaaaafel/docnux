@@ -15,7 +15,7 @@ export struct QRow { id: string, when: string, label: string, count: int, size: 
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
 export struct LeftRow { name: string, place: string, kind: int }   // on the ignore list. kind: 0 file or folder, 1 app, 2 line of the scan
-export struct InfoRow { title: string, sub: string, tag: string }
+export struct InfoRow { title: string, sub: string, tag: string, button: bool }
 
 export global Pg {
     out property <int> smart: 0;
@@ -265,6 +265,12 @@ export global AppState {
     in-out property <bool> mal-available: true;
     in-out property <string> mal-error: "";
     in-out property <[InfoRow]> mal-rows: [];
+    in-out property <bool> ask-makers: true;
+    in-out property <int> upd-asked: 0;     // apps whose maker was asked
+    in-out property <int> upd-silent: 0;    // apps that do not say where to ask
+    in-out property <int> upd-failed: 0;    // no answer
+    callback upd-open(int);
+    callback set-ask-makers(bool);
     // the menu of the icon in the menu bar, and its warnings
     in-out property <int> bar-title: 0;     // 0 nothing, 1 CPU, 2 memory, 3 free space
     in-out property <bool> warn: true;

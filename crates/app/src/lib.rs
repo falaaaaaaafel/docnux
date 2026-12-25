@@ -79,6 +79,7 @@ struct State {
     held_picked: HashSet<held::Key>,
     last_click: Option<(i32, usize)>,         // page and row, for Shift-click
     startup: Vec<startup::Entry>,
+    upd: Vec<updates::Update>,
     sampler: Sampler,
     cpu_hist: VecDeque<f32>,
     net_hist: VecDeque<f32>,
@@ -292,12 +293,15 @@ fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
         if a.get_upd_busy() { return; }
         a.set_upd_busy(true);
         if audible { st.snd.play(sound::Sfx::ScanStart); }
+        let makers = st.cfg.ask_makers;
         std::thread::spawn(move || {
-            let v = updates::list();
+            let f = updates::look(makers);
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 a.set_upd_busy(false); a.set_upd_done(true);
-                a.set_upd_rows(model(v.iter().map(|u| InfoRow { title: ss(&u.name), sub: ss(if u.from.is_empty() { u.to.clone() } else { format!("{} → {}", u.from, u.to) }), tag: ss(u.source) }).collect()));
+                a.set_upd_rows(model(f.list.iter().map(|u| InfoRow { title: ss(&u.name), sub: ss(if u.from.is_empty() { u.to.clone() } else { format!("{} → {}", u.from, u.to) }), tag: ss(u.source), button: !u.open.is_empty() }).collect()));
+                a.set_upd_asked(f.asked as i32); a.set_upd_silent(f.silent as i32); a.set_upd_failed(f.failed as i32);
+                st.upd = f.list;
                 receipt(ui, st);
                 if audible { st.snd.play(sound::Sfx::ScanDone); }
             });
@@ -738,7 +742,7 @@ fn wire(ui: &MainWindow) {
                 a.set_mal_busy(false); a.set_mal_done(true);
                 match r {
                     Ok(rep) => {
-                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature) }).collect()));
+                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature), button: false }).collect()));
                         st.snd.play(if rep.threats.is_empty() { sound::Sfx::ScanDone } else { sound::Sfx::Warn });
                     }
                     Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); st.snd.play(sound::Sfx::Warn); }
@@ -749,6 +753,8 @@ fn wire(ui: &MainWindow) {
     }); });
     // updater
     a.on_upd_refresh(|| { ctx(|ui, st| start_updates(ui, st, true)); });
+    a.on_upd_open(|i| { ctx(|_, st| if let Some(u) = st.upd.get(i as usize) { os::open_update(&u.open); }); });
+    a.on_set_ask_makers(|on| { ctx(|ui, st| { ui.global::<AppState>().set_ask_makers(on); st.cfg.ask_makers = on; st.cfg.save(); }); });
 
     // Linux Doctor, or Mac Doctor
     a.on_doctor_run(|| { ctx(start_doctor); });
@@ -922,7 +928,7 @@ fn ask(ui: &MainWindow, st: &mut State, kind: i32, name: &str, what: Ask) {
 fn sync_settings(a: &AppState, c: &Config) {
     a.set_sound_on(c.sound); a.set_dry_run(c.dry_run); a.set_q_days(c.quarantine_days as i32); a.set_risk_pct((c.risk_auto * 100.0).round() as i32);
     a.set_schedule(c.schedule as i32); a.set_notify_gb(c.notify_gb as i32); a.set_artifact_days(c.artifact_days as i32); a.set_dup_kb(c.dup_min_kb as i32); a.set_large_mb(c.large_min_mb as i32);
-    a.set_bar_title(c.bar_title as i32); a.set_warn(c.warn);
+    a.set_bar_title(c.bar_title as i32); a.set_warn(c.warn); a.set_ask_makers(c.ask_makers);
 }
 
 fn gone(p: &std::path::Path) -> bool { std::fs::symlink_metadata(p).is_err() }
@@ -962,7 +968,7 @@ pub fn run(version: &'static str) {
         cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
         dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],
-        large: Default::default(), apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], sampler: Sampler::new(),
+        large: Default::default(), apps: Default::default(), held: vec![], held_picked: HashSet::new(), last_click: None, startup: vec![], upd: vec![], sampler: Sampler::new(),
         cpu_hist: VecDeque::new(), net_hist: VecDeque::new(), disk,
     }));
     UIW.with(|u| *u.borrow_mut() = Some(ui.as_weak()));

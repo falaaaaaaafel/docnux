@@ -51,6 +51,14 @@ pub fn open_place(what: &str) {
     std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").args(args).status(); });
 }
 
+/// Open an app, its page in the App Store, or the page of System Settings, to install an update there.
+pub fn open_update(what: &str) {
+    let page = what.strip_prefix("macappstore://apps.apple.com/app/id").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    if !page && !(what.starts_with('/') && what.ends_with(".app") && std::path::Path::new(what).is_dir()) { return open_place(what); }
+    let what = what.to_string();
+    std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg(what).status(); });
+}
+
 /// The title bar takes the colours of the app, not those of the Mac.
 pub fn frame(ui: &MainWindow) {
     let Some(m) = MainThreadMarker::new() else { return };

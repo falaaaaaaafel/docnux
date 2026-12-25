@@ -5,10 +5,12 @@ use crate::distro::{detect, Pkg};
 use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Update { pub name: String, pub from: String, pub to: String, pub source: &'static str }
+pub struct Update { pub name: String, pub from: String, pub to: String, pub source: &'static str,
+    /// What to open to install it: an app, or its page in the App Store. Empty when there is nothing to open.
+    pub open: String }
 
 fn u(name: &str, from: &str, to: &str, source: &'static str) -> Update {
-    Update { name: name.into(), from: from.into(), to: to.into(), source }
+    Update { name: name.into(), from: from.into(), to: to.into(), source, open: String::new() }
 }
 
 // Own runner: `dnf check-update` exits 100 when updates exist, so exit code can't gate output.
@@ -74,18 +76,31 @@ pub fn parse_brew(s: &str) -> Vec<Update> {
     }).collect()
 }
 
-/// Asks macOS and Homebrew. Neither installs anything, and Homebrew does not update itself first either.
+/// What was found, and how many apps were asked for, say nothing about updates, and did not answer.
+#[derive(Debug, Clone, Default)]
+pub struct Found { pub list: Vec<Update>, pub asked: usize, pub silent: usize, pub failed: usize }
+
+/// Asks macOS and Homebrew, and with `makers` also the makers of the other apps. Nothing is installed, and Homebrew does
+/// not update itself first either.
 #[cfg(target_os = "macos")]
-pub fn list() -> Vec<Update> {
+pub fn look(makers: bool) -> Found {
+    use crate::mac::makers;
     let mac = std::thread::spawn(|| parse_softwareupdate(&out("softwareupdate", &["--list"])));
+    let apps = std::thread::spawn(move || if makers { makers::ask() } else { makers::Answer::default() });
     let brew = parse_brew(&out("brew", &["outdated", "--json=v2"]));
-    let mut v = mac.join().unwrap_or_default();
+    let mut v: Vec<Update> = mac.join().unwrap_or_default().into_iter().map(|u| Update { open: "updates".into(), ..u }).collect();
+    let a = apps.join().unwrap_or_default();
+    // what Homebrew can bring is only listed once
+    v.extend(a.news.into_iter().filter(|n| !n.cask.as_ref().is_some_and(|c| brew.iter().any(|b| b.name == *c))).map(|n| Update { name: n.name, from: n.from, to: n.to,
+        source: if n.page.is_some() { "App Store" } else { "App" }, open: n.page.map_or_else(|| n.app.to_string_lossy().into_owned(), |p| format!("macappstore://apps.apple.com/app/id{p}")) }));
     v.extend(brew);
-    v
+    Found { list: v, asked: a.asked, silent: a.silent, failed: a.failed.len() }
 }
+#[cfg(not(target_os = "macos"))]
+pub fn look(_: bool) -> Found { Found { list: list(), ..Default::default() } }
 
 #[cfg(not(target_os = "macos"))]
-pub fn list() -> Vec<Update> {
+fn list() -> Vec<Update> {
     let d = detect();
     let mut v = match d.pkg {
         Pkg::Pacman => parse_pacman(&out("checkupdates", &[])),

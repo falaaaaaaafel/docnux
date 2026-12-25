@@ -49,6 +49,9 @@ fn find(dirs: &[PathBuf]) -> Vec<PathBuf> {
     v
 }
 
+/// Every app that can be looked after here.
+pub fn all() -> Vec<PathBuf> { find(&dirs()) }
+
 /// Can this user move the app away? The folder it is in must be ours to write, and the app itself must be ours.
 fn ours(p: &Path) -> bool {
     use std::os::unix::ffi::OsStrExt;
@@ -57,7 +60,7 @@ fn ours(p: &Path) -> bool {
 }
 
 /// Neither the app nor its place is on the ignore list.
-fn free(a: &App) -> Result<(), String> {
+pub fn free(a: &App) -> Result<(), String> {
     let l = ignore::now();
     mac::left_alone(&a.path, &l)?;
     if l.app(&a.bundle) { Err("is on your ignore list".into()) } else { Ok(()) }

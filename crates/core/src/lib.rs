@@ -22,6 +22,8 @@ pub mod distro;
 pub mod doctor;
 pub mod history;
 pub mod dupes;
+#[cfg(any(target_os = "macos", test))]
+mod feeds;
 pub mod fmt;
 pub mod guard;
 pub mod ignore;

@@ -19,6 +19,7 @@ pub mod disks;
 pub mod family;
 pub mod halt;
 pub mod live;
+pub mod makers;
 pub mod models;
 pub mod package;
 pub mod pkg;

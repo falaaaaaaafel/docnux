@@ -1310,22 +1310,6 @@ msgid "DocMac only reports. You decide what to do."
 msgstr "DocMac hanya melaporkan. Anda yang memutuskan."
 
 #: ui/pages.slint
-msgid "What macOS and Homebrew have waiting"
-msgstr "Pembaruan macOS dan Homebrew yang menunggu"
-
-#: ui/pages.slint
-msgid "Asking macOS and Homebrew"
-msgstr "Bertanya ke macOS dan Homebrew"
-
-#: ui/pages.slint
-msgid "DocMac only looks. You install updates in System Settings or with Homebrew."
-msgstr "DocMac hanya melihat. Anda memasang pembaruan di Pengaturan Sistem atau lewat Homebrew."
-
-#: ui/pages.slint
-msgid "Install them in System Settings, or with “brew upgrade”."
-msgstr "Pasang di Pengaturan Sistem, atau dengan “brew upgrade”."
-
-#: ui/pages.slint
 msgid "Needs Full Disk Access. {}"
 msgstr "Perlu Akses Disk Penuh. {}"
 
@@ -1807,3 +1791,43 @@ msgstr "{} memakai paling banyak. Anda bisa menutupnya dari ikon DocMac di bilah
 #: ui/state.slint
 msgid "Show in Monitor"
 msgstr "Tampilkan di Monitor"
+
+#: ui/pages.slint
+msgid "Ask app makers for new versions"
+msgstr "Tanyakan versi baru ke pembuat aplikasi"
+
+#: ui/pages.slint
+msgid "Their servers see your internet address, but not who you are"
+msgstr "Server mereka melihat alamat internet Anda, tetapi tidak tahu siapa Anda"
+
+#: ui/pages.slint
+msgid "Open"
+msgstr "Buka"
+
+#: ui/pages.slint
+msgid "Open {} to update it"
+msgstr "Buka {} untuk memperbaruinya"
+
+#: ui/pages.slint
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr "Aplikasi yang ditanyakan: {}. Tidak bisa diperiksa di sini: {}"
+
+#: ui/pages.slint
+msgid "What macOS, Homebrew and the makers of your apps have waiting"
+msgstr "Yang tersedia dari macOS, Homebrew, dan pembuat aplikasi Anda"
+
+#: ui/pages.slint
+msgid "Asking macOS, Homebrew and app makers"
+msgstr "Bertanya ke macOS, Homebrew, dan pembuat aplikasi"
+
+#: ui/pages.slint
+msgid "Open what you want to update. For Homebrew, use “brew upgrade”."
+msgstr "Buka yang ingin Anda perbarui. Untuk Homebrew, pakai “brew upgrade”."
+
+#: ui/pages.slint
+msgid "No updates found"
+msgstr "Tidak ada pembaruan"
+
+#: ui/pages.slint
+msgid "DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself."
+msgstr "DocMac hanya memeriksa. Anda memasang pembaruan di Pengaturan Sistem, lewat Homebrew, atau di aplikasinya sendiri."

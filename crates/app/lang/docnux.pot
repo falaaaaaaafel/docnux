@@ -1408,6 +1408,14 @@ msgid "When the disk is nearly full or memory runs out"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Ask app makers for new versions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Their servers see your internet address, but not who you are"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Schedule"
 msgstr ""
 
@@ -1640,6 +1648,14 @@ msgid "Cleanups"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Open"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open {} to update it"
+msgstr ""
+
+#: ui/pages.slint
 msgid "{n} threat found"
 msgid_plural "{n} threats found"
 msgstr[0] ""
@@ -1706,7 +1722,11 @@ msgid "Docnux only reports. You decide what to do."
 msgstr ""
 
 #: ui/pages.slint
-msgid "What macOS and Homebrew have waiting"
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What macOS, Homebrew and the makers of your apps have waiting"
 msgstr ""
 
 #: ui/pages.slint
@@ -1714,11 +1734,15 @@ msgid "What your package manager and Flatpak have waiting"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Asking macOS and Homebrew"
+msgid "Asking macOS, Homebrew and app makers"
 msgstr ""
 
 #: ui/pages.slint
 msgid "Asking your package manager"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No updates found"
 msgstr ""
 
 #: ui/pages.slint
@@ -1730,7 +1754,7 @@ msgid "There is nothing to install."
 msgstr ""
 
 #: ui/pages.slint
-msgid "DocMac only looks. You install updates in System Settings or with Homebrew."
+msgid "DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself."
 msgstr ""
 
 #: ui/pages.slint
@@ -1742,7 +1766,7 @@ msgid "Waiting to be installed"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Install them in System Settings, or with “brew upgrade”."
+msgid "Open what you want to update. For Homebrew, use “brew upgrade”."
 msgstr ""
 
 #: ui/pages.slint

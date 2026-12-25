@@ -887,6 +887,7 @@ dependencies = [
  "libc",
  "objc2-app-kit 0.3.2",
  "plist",
+ "quick-xml 0.42.0",
  "rayon",
  "serde",
  "serde_json",

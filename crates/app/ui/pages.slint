@@ -450,6 +450,9 @@ export component SettingsPage inherits Page {
                 SetRow { label: @tr("Next to the icon"); sub: @tr("The menu always shows all figures"); Segmented { options: [@tr("Nothing"), @tr("CPU"), @tr("Memory"), @tr("Disk")]; index: AppState.bar-title; picked(i) => { AppState.set-bar-title(i); } } }
                 SetRow { label: @tr("Warnings"); sub: @tr("When the disk is nearly full or memory runs out"); Switch { label: @tr("Warnings"); on: AppState.warn; toggled => { AppState.set-warn(!AppState.warn); } } }
             }
+            if AppState.mac : SetGroup { title: @tr("Updates");
+                SetRow { label: @tr("Ask app makers for new versions"); sub: @tr("Their servers see your internet address, but not who you are"); Switch { label: @tr("Ask app makers for new versions"); on: AppState.ask-makers; toggled => { AppState.set-ask-makers(!AppState.ask-makers); } } }
+            }
             SetGroup { title: @tr("Schedule");
                 SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you"); Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } } }
                 SetRow { label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }
@@ -547,9 +550,12 @@ export component HistoryPage inherits Page {
 // ---------- Malware + Updates ----------
 component InfoList inherits VerticalLayout {
     in property <[InfoRow]> rows; in property <length> lw; in property <length> tag-w: 84px;
+    callback open(int);
     Line { width: root.lw; }
     ListView { vertical-stretch: 1;
-        for r in root.rows : Row { width: root.lw; clickable: false; Label { title: r.title; sub: r.sub; } Text { text: r.tag; width: root.tag-w; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; overflow: elide; } }
+        for r[i] in root.rows : Row { width: root.lw; clickable: false; Label { title: r.title; sub: r.sub; }
+            Text { text: r.tag; width: root.tag-w; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; overflow: elide; }
+            if r.button : Btn { height: 32px; pad: 12px; text: @tr("Open"); label: @tr("Open {} to update it", r.title); clicked => { root.open(i); } } }
     }
 }
 
@@ -566,12 +572,12 @@ export component MalwarePage inherits Page {
 }
 
 export component UpdatesPage inherits Page {
-    title: @tr("Updates"); sub: AppState.mac ? @tr("What macOS and Homebrew have waiting") : @tr("What your package manager and Flatpak have waiting");
-    if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; }
+    title: @tr("Updates"); sub: AppState.mac ? (AppState.upd-done && !AppState.upd-busy && AppState.upd-asked + AppState.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", AppState.upd-asked - AppState.upd-failed, AppState.upd-silent + AppState.upd-failed) : @tr("What macOS, Homebrew and the makers of your apps have waiting")) : @tr("What your package manager and Flatpak have waiting");
+    if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; open(i) => { AppState.upd-open(i); } }
     if AppState.upd-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
-        title: AppState.upd-busy ? (AppState.mac ? @tr("Asking macOS and Homebrew") : @tr("Asking your package manager")) : AppState.upd-done ? @tr("Everything is up to date") : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : AppState.mac ? @tr("DocMac only looks. You install updates in System Settings or with Homebrew.") : @tr("Docnux only looks. You install updates with your package manager."); }
+        title: AppState.upd-busy ? (AppState.mac ? @tr("Asking macOS, Homebrew and app makers") : @tr("Asking your package manager")) : AppState.upd-done ? (AppState.upd-silent + AppState.upd-failed > 0 ? @tr("No updates found") : @tr("Everything is up to date")) : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : AppState.mac ? @tr("DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself.") : @tr("Docnux only looks. You install updates with your package manager."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? @tr("There is nothing to install.") : @tr("The result is listed here.");
-        total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.mac ? @tr("Install them in System Settings, or with “brew upgrade”.") : @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
+        total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.mac ? @tr("Open what you want to update. For Homebrew, use “brew upgrade”.") : @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
         button: AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); act => { AppState.upd-refresh(); } }
 }
