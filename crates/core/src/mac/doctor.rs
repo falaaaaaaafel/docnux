@@ -42,6 +42,8 @@ pub fn backup_age(path: &str, now: i64) -> Option<f32> {
     (at > 0).then(|| (now - at).max(0) as f32 / 86400.0)
 }
 
+/// How many settings `security` knows.
+pub const SETTINGS: usize = 4;
 /// Is macOS set to protect itself? A setting that cannot be read is left out.
 pub fn security() -> Vec<Check> {
     let mut v: Vec<Check> = vec![];

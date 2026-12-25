@@ -36,7 +36,7 @@ fn picked<'a>(ui: &MainWindow, p: &'a Page) -> Vec<&'a App> { list(ui, p).iter()
 fn with_parts(ui: &MainWindow) -> bool { ui.global::<AppState>().get_app_left() || loose(ui).is_some() }
 impl Page {
     /// Every app that is shown somewhere.
-    fn known(&self) -> HashSet<String> { self.all.iter().chain(self.loose.iter().flatten().flatten()).map(|x| x.key()).collect() }
+    fn known(&self) -> HashSet<String> { self.all.iter().chain(self.loose.iter().flatten().flatten()).chain(self.trashed.iter().map(|(x, _)| x)).map(|x| x.key()).collect() }
     /// The apps in the rows, from top to bottom.
     fn rows(&self) -> impl Iterator<Item = usize> + '_ { self.view.iter().filter_map(|l| if let Line::App(i) = l { Some(*i) } else { None }) }
     fn keep(&mut self, k: String, mut v: Vec<Part>) {
@@ -60,6 +60,8 @@ pub fn load(ui: &MainWindow, st: &mut State) {
         let rest = want.map(|i| (i, if i == 0 { os::gone(&all) } else { os::plugins() }));
         post(move |ui, st| {
             let p = &mut st.apps;
+            // it was put back, or installed again
+            p.trashed.retain(|(x, _)| !all.iter().any(|a| os::app_id(a).eq_ignore_ascii_case(os::app_id(x))));
             p.all = all; p.parts.clear(); p.looking.clear();
             p.loose = [None, None];
             if let Some((i, v)) = rest {
@@ -73,6 +75,7 @@ pub fn load(ui: &MainWindow, st: &mut State) {
             a.set_apps_busy(false);
             // the view can have changed while the list was read
             if loose(ui).is_some_and(|i| st.apps.loose[i].is_none()) { load(ui, st); }
+            offer(ui, st);
             filter(ui, st);
             look(ui, st);
         });
@@ -128,9 +131,9 @@ fn show(ui: &MainWindow, st: &mut State) {
     let v = list(ui, &st.apps);
     // under "Other makers" each row says who made it
     let (others, mut mixed) = (a.get_other_makers(), false);
-    let rows = st.apps.view.iter().map(|l| match l {
-        Line::App(i) => row(&st.apps, &v[*i], mixed),
-        Line::Head(s, n) => { mixed = *s == others; AppRow { head: true, name: s.clone(), size: ss(n.to_string()), ..AppRow::default() } }
+    let rows = st.apps.view.iter().filter_map(|l| match l {
+        Line::App(i) => Some(row(&st.apps, v.get(*i)?, mixed)),
+        Line::Head(s, n) => { mixed = *s == others; Some(AppRow { head: true, name: s.clone(), size: ss(n.to_string()), ..AppRow::default() }) }
     }).collect();
     if let Some(m) = sync(a.get_apps(), rows) { a.set_apps(m); }
     let picks = picked(ui, &st.apps);
@@ -200,7 +203,7 @@ pub fn left_out(ui: &MainWindow, st: &mut State) {
     for v in p.parts.values_mut() { v.retain(|f| os::offered(&f.path)); }
     let there = p.known();
     p.picked.retain(|k| there.contains(k));
-    if p.open.as_ref().is_some_and(|x| !there.contains(&x.key())) { close_parts(ui, st); }
+    if p.open.as_ref().is_some_and(|x| !there.contains(&x.key())) { p.open = None; ui.global::<AppState>().set_parts_open(false); }
     filter(ui, st);
 }
 
@@ -211,7 +214,7 @@ pub fn toggle(ui: &MainWindow, st: &mut State, i: i32) {
     let len = st.apps.view.len();
     let Some((i, span)) = pick::click(ui, st, i, len) else { return };
     // a heading in between has no key
-    let keys: Vec<Option<String>> = { let v = list(ui, &st.apps); st.apps.view.iter().map(|l| if let Line::App(j) = l { Some(v[*j].key()) } else { None }).collect() };
+    let keys: Vec<Option<String>> = { let v = list(ui, &st.apps); st.apps.view.iter().map(|l| if let Line::App(j) = l { v.get(*j).map(|x| x.key()) } else { None }).collect() };
     let Some(k) = &keys[i] else { return };
     let to = !st.apps.picked.contains(k);
     for k in keys[span].iter().flatten() { pick(&mut st.apps, k.clone(), to); }
@@ -220,7 +223,7 @@ pub fn toggle(ui: &MainWindow, st: &mut State, i: i32) {
 
 pub fn all(ui: &MainWindow, st: &mut State, to: bool) {
     if busy(ui) { return; }
-    let keys: Vec<String> = { let v = list(ui, &st.apps); st.apps.rows().map(|j| v[j].key()).collect() };
+    let keys: Vec<String> = { let v = list(ui, &st.apps); st.apps.rows().filter_map(|j| v.get(j)).map(|x| x.key()).collect() };
     // "Clear" means everything, also what a search hides
     if to { for k in keys { pick(&mut st.apps, k, true); } } else { st.apps.picked.clear(); }
     look(ui, st);
@@ -360,7 +363,7 @@ pub fn trashed(ui: &MainWindow, st: &mut State, new: Vec<(App, Vec<Part>)>) {
     }
     // read them when they are looked at
     st.apps.loose[0] = None;
-    if ui.global::<AppState>().get_app_view() == GONE { load(ui, st); }
+    if ui.global::<AppState>().get_app_view() == GONE { filter(ui, st); load(ui, st); }
     offer(ui, st);
     let a = ui.global::<AppState>();
     if let [(name, size)] = &lines[..] { toast(ui, st, &format!("{name} is gone, but {size} of its files stayed")); }

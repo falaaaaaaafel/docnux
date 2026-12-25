@@ -281,8 +281,8 @@ export component MainWindow inherits Window {
             text: AppState.ask-kind == 0 ? @tr("This permanently deletes {}. You will not be able to restore anything.", AppState.ask-name)
                 : AppState.ask-kind == 1 ? @tr("You will not be able to restore these items.")
                 : AppState.ask-kind == 8 ? @tr("They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay.")
-                : AppState.ask-kind == 7 ? @tr("They are on another disk, where Quarantine cannot keep them. You will not be able to restore them.")
-                : AppState.ask-kind == 6 ? @tr("Quarantine is off in Settings, so you will not be able to restore them.")
+                : AppState.ask-kind == 7 ? @tr("It is on another disk, where Quarantine cannot keep it. You will not be able to restore it." | "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them." % AppState.ask-count)
+                : AppState.ask-kind == 6 ? @tr("Quarantine is off in Settings, so you will not be able to restore it." | "Quarantine is off in Settings, so you will not be able to restore them." % AppState.ask-count)
                 : AppState.ask-kind == 3 ? @tr("Unsaved work in this program may be lost.")
                 : AppState.dry-run ? @tr("Dry run is on, so nothing will be removed.")
                 : AppState.ask-kind == 4 ? @tr("Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new.")
@@ -294,6 +294,9 @@ export component MainWindow inherits Window {
                 : AppState.app-left && AppState.app-left-count > 0 ? @tr("The app is removed and its leftover files move to Quarantine." | "The apps are removed and their leftover files move to Quarantine." % AppState.app-count) : @tr("The app is removed. Its settings stay where they are." | "The apps are removed. Their settings stay where they are." % AppState.app-count); }
         if AppState.ask-kind == 2 && !AppState.dry-run && AppState.app-brew > 0 && AppState.app-brew < AppState.app-count : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: @tr("Homebrew removes {n} of them, which cannot be restored." | "Homebrew removes {n} of them, which cannot be restored." % AppState.app-brew); }
+        if AppState.ask-snaps : Rectangle { height: 8px; }
+        if AppState.ask-snaps : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
+            text: @tr("The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."); }
         if AppState.ask-admin && !AppState.dry-run : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;
             text: @tr("macOS asks for an administrator password. DocMac never sees it."); }
         if AppState.ask-helpers != "" && !AppState.dry-run : Text { font-size: 14px; line-height-factor: 1.2; color: Theme.text-2; wrap: word-wrap;

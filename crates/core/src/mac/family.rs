@@ -3,13 +3,15 @@
 //! Only what carries the app's own identifier is ticked for the user. A file that merely has the same name can be
 //! another program's, so it is shown and left to the user.
 use super::service::{self, Service};
-use super::{access, admin, bundle_id, pkg, plist};
+use super::{access, admin, bundle_id, pkg, plist, sys};
 use crate::uninstall::{By, Part};
 use crate::{guard, paths, walk};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 /// An app as its bundle describes it.
@@ -84,21 +86,26 @@ const PLAIN: &[&str] = &["app", "apple", "macos", "electron", "java", "python", 
     "movies", "pictures", "public", "sites", "applications", "containers", "keychains", "fonts", "terminal", "tools", "utilities", "backup", "backups", "icloud", "cloud", "drive", "store", "applet", "droplet", "test", "demo", "wineskin", "steam_osx", "nwjs", "jarlauncher", "javaapplauncher", "universaljavaapplicationstub", "appstub", "share", "state", "bin", "lib"];
 fn distinct(n: &str) -> bool { n.chars().count() >= 3 && !n.starts_with(['.', '-']) && !n.contains(['/', '\0']) && !n.to_lowercase().starts_with("com.apple") && !PLAIN.contains(&n.to_lowercase().as_str()) }
 
-/// Groups of an app and of what is inside it: programs that share a folder. Asking takes a moment, so the answer is kept.
-fn groups(app: &Path) -> Vec<String> {
-    static SEEN: Mutex<Option<HashMap<PathBuf, Vec<String>>>> = Mutex::new(None);
-    if let Some(g) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(app) { return g.clone(); }
+/// Groups of an app and of what is inside it: programs that share a folder. `None` when that cannot be told. Asking
+/// takes a moment, so the answer is kept, for as long as it is the same app.
+fn groups(app: &Path) -> Option<Vec<String>> {
+    static SEEN: Mutex<Option<HashMap<(PathBuf, u64, i64), Vec<String>>>> = Mutex::new(None);
+    let key = (app.to_path_buf(), std::fs::metadata(app).ok()?.ino(), std::fs::metadata(app.join("Contents/Info.plist")).map_or(0, |m| m.mtime()));
+    if let Some(g) = SEEN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(&key) { return Some(g.clone()); }
+    let sure = AtomicBool::new(true);
     let mut all: Vec<PathBuf> = bundles(&app.join("Contents"), 0);
     all.push(app.into());
     let mut v: Vec<String> = all.par_iter().flat_map_iter(|b| {
-        let o = Command::new("/usr/bin/codesign").args(["-d", "--entitlements", "-", "--xml"]).arg(b).stderr(std::process::Stdio::null()).output().map(|o| o.stdout).unwrap_or_default();
+        let o = Command::new("/usr/bin/codesign").args(["-d", "--entitlements", "-", "--xml"]).arg(b).output();
+        let o = match o { Ok(o) if o.status.success() || String::from_utf8_lossy(&o.stderr).contains("not signed at all") => o.stdout, o => { if b == app { sure.store(false, Ordering::Relaxed); } o.map(|o| o.stdout).unwrap_or_default() } };
         let d = plist::Value::from_reader(std::io::Cursor::new(o)).ok().and_then(|v| v.into_dictionary()).unwrap_or_default();
         d.get("com.apple.security.application-groups").and_then(|g| g.as_array()).into_iter().flatten().filter_map(|g| g.as_string().map(String::from)).collect::<Vec<_>>()
     }).collect();
     v.sort();
     v.dedup();
-    SEEN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(app.into(), v.clone());
-    v
+    // one that is still being copied can say more later
+    if sure.into_inner() { SEEN.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(key, v.clone()); }
+    Some(v)
 }
 
 /// In ~/Library, what stands after an identifier in the name of a file, and where.
@@ -162,12 +169,12 @@ pub fn parts(me: &Who, rest: &[Who]) -> Vec<Part> {
             if part_of(&id, &me.id) && !theirs(&id) { v.push((p, By::Name)); }
         }
     }
-    let boxes: Vec<String> = if access::may_enter(&lib.join("Group Containers")) { groups(&me.path) } else { vec![] };
+    let boxes: Vec<String> = if access::may_enter(&lib.join("Group Containers")) { groups(&me.path).unwrap_or_default() } else { vec![] };
     let boxes: Vec<(PathBuf, String)> = boxes.into_iter().map(|g| (lib.join("Group Containers").join(&g), g)).filter(|(p, _)| p.exists()).collect();
     if !boxes.is_empty() {
-        let others: HashSet<String> = rest.par_iter().flat_map_iter(|o| groups(&o.path)).collect();
+        let others: Option<Vec<Vec<String>>> = rest.par_iter().map(|o| groups(&o.path)).collect();
         for (p, g) in boxes {
-            let by = if others.contains(&g) { By::Shared } else { By::Id };
+            let by = if others.as_ref().is_none_or(|v| v.iter().flatten().any(|o| *o == g)) { By::Shared } else { By::Id };
             v.push((lib.join("Application Scripts").join(&g), by));
             v.push((p, by));
         }
@@ -217,6 +224,8 @@ fn finish(v: Vec<(PathBuf, By)>, app: &Path) -> Vec<Part> {
     let mut kept: BTreeMap<PathBuf, By> = BTreeMap::new();
     let mut seen = HashSet::new();
     for (p, by) in v {
+        // as the disk writes it, because an administrator takes no other spelling
+        let p = sys::spelled(&p);
         let own = p.starts_with(&h);
         let may = if own { access::may_enter(&p) && !guard::protected(&p) } else { admin::place(&p, by == By::Installer) };
         // the disk does not tell upper from lower case, so two spellings are one file

@@ -96,7 +96,7 @@ Package and service names are checked against a strict pattern. Commands are sta
 
 ## The same on a Mac
 
-[DocMac](docmac/README.md) stays in your home folder, except when you uninstall an app. Its data is in `~/Library/Application Support/DocMac`. Every file passes these checks right before it moves, in `crates/core/src/mac/vet.rs`:
+[DocMac](docmac/README.md) stays in your home folder, except when you uninstall an app, tick old system caches and logs, or empty your Trash on another disk. Its data is in `~/Library/Application Support/DocMac`. Every file passes these checks right before it moves, in `crates/core/src/mac/vet.rs`:
 
 1. The path is absolute, plain, inside your home folder, and does not lead through a link.
 2. It is not on the list of things that are never touched, whether written in upper or lower case.
@@ -110,7 +110,7 @@ If a check cannot be made, the answer is no. Files only ever move by a rename on
 
 ### As administrator
 
-Uninstalling some apps, the locked Quarantine and services of the whole Mac need more rights. Nothing of DocMac is installed for that. Instead:
+Uninstalling some apps, old caches and logs of the whole Mac, Maintenance, the locked Quarantine and services of the whole Mac need more rights. Nothing of DocMac is installed for that. Instead:
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +125,7 @@ sequenceDiagram
     macOS->>Root: deletes the copy
 ```
 
-There are four requests: remove, restore, delete for good, and switch a service. The root side (`crates/core/src/mac/admin.rs`) does not believe the app. It works out for itself which files a package installed, refuses places that are not on [its list](docmac/what-it-cleans.md#where-the-administrator-part-may-go), and never follows a link.
+There are six requests: remove, restore, delete for good, clear old caches and logs, run a maintenance task, and switch a service. A maintenance task is one of three fixed commands of macOS. The root side (`crates/core/src/mac/admin.rs`) does not believe the app. It works out for itself which files a package installed, refuses places that are not on [its list](docmac/what-it-cleans.md#where-the-administrator-part-may-go), and never follows a link.
 
 A system-wide service never outlives its app, because anyone could then put another program in that place and have the system start it. So the service goes first, the app stays if that fails, and restoring brings the service back last, and only when everything else is back.
 

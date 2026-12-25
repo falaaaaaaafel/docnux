@@ -696,7 +696,16 @@ fn what_cannot_work_any_more() {
     for (label, program) in [("com.example.here", tool.to_str().unwrap()), ("com.example.shell", "/bin/sh"), ("com.example.path", "node"), ("com.example.usb", "/Volumes/Not Here/x"), ("com.apple.example", "/Applications/Not There.app/x"),
         ("com.example.cloud", "/Users/nobody/Library/CloudStorage/x/y"), ("com.example.box", "/Users/nobody/Dropbox/y"), ("com.example.elsewhere", "/net/server/x")] { agent(&h, label, program); }
     let late = agent(&h, "com.example.late", h.h.join("bin/late").to_str().unwrap());
+    // a link into a disk that is not plugged in
+    fs::create_dir_all(h.h.join("Applications")).unwrap();
+    std::os::unix::fs::symlink("/Volumes/Not Here/Linked.app", h.h.join("Applications/Linked.app")).unwrap();
+    std::os::unix::fs::symlink("/Volumes/Not Here/tool", h.h.join("bin/linked")).unwrap();
+    for (label, program) in [("com.example.linked", "Applications/Linked.app/Contents/MacOS/x"), ("com.example.linkedtool", "bin/linked")] { agent(&h, label, h.h.join(program).to_str().unwrap()); }
     let bad = h.put("Library/Preferences/com.example.bad.plist", "<plist><dict><key>half");
+    let empty = h.put("Library/Preferences/com.example.empty.plist", "");
+    // an app may keep what it likes
+    h.put("Library/Preferences/com.example.own.plist", "licence 1234");
+    h.put("Library/Preferences/com.example.json.plist", "{\"a\": [1]}");
     h.put("Library/Preferences/com.example.good.plist", r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>a</key><true/></dict></plist>"#);
     // the way that `defaults` wrote them long ago, which macOS still reads
     h.put("Library/Preferences/com.example.old.plist", "{ a = 1; }");
@@ -706,12 +715,13 @@ fn what_cannot_work_any_more() {
     let mut login = found(&f, "broken-login");
     login.sort();
     assert_eq!(login, [gone.clone(), late.clone()]);
-    assert_eq!(found(&f, "broken-prefs"), [bad.clone()]);
+    assert_eq!(found(&f, "broken-prefs"), [bad.clone(), empty.clone()]);
+    assert!(f.iter().any(|f| f.id == "broken-prefs" && f.manual));
     // its program is back by the time of the cleanup
     h.put("bin/late", "x");
     let r = clean_all(&f.into_iter().filter(|f| f.id.starts_with("broken")).collect::<Vec<_>>());
-    assert!(r.removed == 2 && r.errors.len() == 1 && r.errors[0].contains("works again") && late.exists() && !gone.exists() && !bad.exists(), "{r:?}");
-    assert_eq!(quarantine::list()[0].entries.len(), 2);
+    assert!(r.removed == 3 && r.errors.len() == 1 && r.errors[0].contains("works again") && late.exists() && !gone.exists() && !bad.exists() && !empty.exists(), "{r:?}");
+    assert_eq!(quarantine::list()[0].entries.len(), 3);
 }
 
 #[test]
@@ -800,7 +810,18 @@ fn the_ignore_list_wins_everywhere() {
     let a = apps::list_in(&dirs).remove(0);
     let j = job(&a, &dirs);
 
+    // folders that do not carry the identifier of their app
+    let named = [("com.microsoft.VSCode", "Library/Application Support/Code/Cache/x"), ("com.google.Chrome", "Library/Caches/Google/Chrome/Default/Cache/x"), ("com.jetbrains.intellij", "Library/Caches/JetBrains/IntelliJIdea2025.1/x")].map(|(id, p)| (id, h.put(p, "x")));
+    let f = scan_later(200);
+    for (id, p) in &named { assert!(offered(&f, p), "{}", p.display()); on(Kind::App, id); }
+    let now = scan_later(200);
+    for (_, p) in &named { assert!(!offered(&now, p), "{}", p.display()); }
+    let r = clean_all(&f.iter().filter(|f| named.iter().any(|(_, p)| offered(&[(*f).clone()], p))).cloned().collect::<Vec<_>>());
+    assert!(r.errors.len() >= 3 && named.iter().all(|(_, p)| p.exists()), "{r:?}");
+    ignore::clear().unwrap();
+
     on(Kind::App, "com.example.keep");
+    assert!(!docnux_core::mac::offered(Path::new("/Library/Caches/com.example.keep")) && !docnux_core::mac::offered(Path::new("/Library/LaunchDaemons/com.example.keep.helper.plist")) && docnux_core::mac::offered(Path::new("/Library/Caches/com.example.other")));
     // something deep inside keeps the folder around it
     ignore::add_path(&modules).unwrap();
     ignore::add_path(&h.h.join("Downloads/keep")).unwrap();
@@ -991,7 +1012,7 @@ fn an_app_in_the_trash_leaves_files_behind() {
     h.put("Library/Application Support/Example/x", "x");
     h.put("Library/Caches/com.other.app/x", "x");
     let bin = h.h.join("away.app");
-    let nowhere = |_: &str| false;
+    let nowhere = |_: &str| Some(false);
     let mut w = trashed::Watch::default();
     assert!(w.look_in(&dir, 1000, &nowhere).is_empty());
     // an update puts it back a moment later
@@ -1007,7 +1028,7 @@ fn an_app_in_the_trash_leaves_files_behind() {
     assert!(w.look_in(&dir, 10_020, &nowhere).is_empty());
     // or to where only Spotlight finds it
     fs::rename(&app, &bin).unwrap();
-    assert!(w.look_in(&dir, 11_000, &nowhere).is_empty() && w.look_in(&dir, 11_100, &|id| id == "com.example.app").is_empty() && w.look_in(&dir, 11_200, &nowhere).is_empty());
+    assert!(w.look_in(&dir, 11_000, &nowhere).is_empty() && w.look_in(&dir, 11_100, &|id| Some(id == "com.example.app")).is_empty() && w.look_in(&dir, 11_200, &nowhere).is_empty());
     fs::rename(&bin, &app).unwrap();
     assert!(w.look_in(&dir, 12_000, &nowhere).is_empty());
     // while it runs from the Trash its files are in use
@@ -1021,6 +1042,11 @@ fn an_app_in_the_trash_leaves_files_behind() {
     // said once, and removed as any other leftover
     assert!(w.look_in(&dir, 13_200, &nowhere).is_empty());
     let (app, parts) = v[0].clone();
+    // it came back before the files were removed
+    fs::rename(&bin, dir[0].join("Example.app")).unwrap();
+    let r = apps::remove_in(&[Job { app: app.clone(), parts: parts.clone(), reset: true }], &Config::default(), &dir, &nobody).remove(0);
+    assert!(!r.ok && r.note.contains("is on this Mac") && mine.iter().all(|p| p.exists()), "{r:?}");
+    fs::rename(dir[0].join("Example.app"), &bin).unwrap();
     let r = apps::remove_in(&[Job { app, parts, reset: true }], &Config::default(), &dir, &nobody).remove(0);
     assert!(r.ok && mine.iter().all(|p| !p.exists()) && h.h.join("Library/Application Support/Example/x").exists() && h.h.join("Library/Caches/com.other.app/x").exists(), "{r:?}");
     // what DocMac removes itself has had its question
@@ -1030,4 +1056,66 @@ fn an_app_in_the_trash_leaves_files_behind() {
     let a = apps::list_in(&dir).into_iter().find(|a| a.bundle == "com.example.app").unwrap();
     assert!(apps::remove_in(&[Job { app: a, parts: vec![], reset: false }], &Config::default(), &dir, &nobody).remove(0).ok);
     assert!(w.look_in(&dir, 14_020, &nowhere).is_empty() && w.look_in(&dir, 14_200, &nowhere).is_empty());
+}
+
+#[test]
+fn an_app_may_be_on_its_way_back() {
+    let h = home();
+    let dir = [h.h.join("Applications")];
+    let app = h.app("Applications/Example.app", "com.example.app");
+    h.app("Applications/Other.app", "com.other.app");
+    h.put("Library/Caches/com.example.app/x", "x");
+    let nowhere = |_: &str| Some(false);
+    let mut w = trashed::Watch::default();
+    assert!(w.look_in(&dir, 1000, &nowhere).is_empty());
+    fs::rename(&app, h.h.join("away.app")).unwrap();
+    assert!(w.look_in(&dir, 1020, &nowhere).is_empty());
+    // Spotlight cannot tell yet
+    assert!(w.look_in(&dir, 1100, &|_| None).is_empty() && w.look_in(&dir, 1120, &nowhere).is_empty());
+    // the new one is being copied, and does not say what it is
+    fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    for t in [1200, 1300, 1400] { assert!(w.look_in(&dir, t, &nowhere).is_empty(), "{t}"); }
+    // nothing in the folder of the apps changes when that is written
+    fs::copy(h.h.join("away.app/Contents/Info.plist"), app.join("Contents/Info.plist")).unwrap();
+    assert!(w.look_in(&dir, 1500, &nowhere).is_empty() && w.look_in(&dir, 1600, &nowhere).is_empty());
+    fs::remove_dir_all(&app).unwrap();
+    assert!(w.look_in(&dir, 1700, &nowhere).is_empty());
+    assert_eq!(w.look_in(&dir, 1800, &nowhere).len(), 1);
+}
+
+#[test]
+fn databases_go_and_come_back_whole() {
+    use docnux_core::ignore;
+    let h = home();
+    let at = |n: &str| h.h.join("Library/Application Support/Firefox/Profiles/a.default").join(n);
+    let sql = "SQLite format 3\0 and its pages";
+    let put = |n: &str, s: &str| { fs::create_dir_all(at("")).unwrap(); fs::write(at(n), s).unwrap(); };
+    put("cookies.sqlite", sql);
+    put("cookies.sqlite-wal", "newest");
+    let cookies = || scan_with(1, |r| r.id == "c-firefox");
+    // the user keeps one of them, so the other one stays too
+    ignore::add_path(&at("cookies.sqlite")).unwrap();
+    assert!(found(&cookies(), "c-firefox").is_empty());
+    ignore::clear().unwrap();
+    let f = cookies();
+    assert_eq!(found(&f, "c-firefox").len(), 2);
+    // a file of it that the scan did not see
+    put("cookies.sqlite-shm", "x");
+    let r = clean_all(&f);
+    assert!(r.removed == 0 && r.errors.len() == 2 && at("cookies.sqlite").exists() && at("cookies.sqlite-wal").exists(), "{r:?}");
+    fs::remove_file(at("cookies.sqlite-shm")).unwrap();
+    let r = clean_all(&f);
+    assert!(r.removed == 2 && r.errors.is_empty() && !at("cookies.sqlite-wal").exists(), "{r:?}");
+    // the browser has made a new one
+    put("cookies.sqlite", sql);
+    let id = quarantine::list()[0].id;
+    let r = quarantine::restore(id).unwrap();
+    assert!(r.done == 0 && r.kept == 2 && !at("cookies.sqlite-wal").exists());
+    fs::remove_file(at("cookies.sqlite")).unwrap();
+    // or only its changes are left there
+    put("cookies.sqlite-wal", "of another");
+    assert_eq!(quarantine::restore(id).unwrap().done, 0);
+    fs::remove_file(at("cookies.sqlite-wal")).unwrap();
+    assert_eq!(quarantine::restore(id).unwrap().done, 2);
+    assert!(fs::read_to_string(at("cookies.sqlite")).unwrap() == sql && fs::read_to_string(at("cookies.sqlite-wal")).unwrap() == "newest");
 }

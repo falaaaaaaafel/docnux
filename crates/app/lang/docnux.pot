@@ -246,12 +246,16 @@ msgid "They hold your files as they were in the last hours. You will not be able
 msgstr ""
 
 #: ui/app.slint
-msgid "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
-msgstr ""
+msgid "It is on another disk, where Quarantine cannot keep it. You will not be able to restore it."
+msgid_plural "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/app.slint
-msgid "Quarantine is off in Settings, so you will not be able to restore them."
-msgstr ""
+msgid "Quarantine is off in Settings, so you will not be able to restore it."
+msgid_plural "Quarantine is off in Settings, so you will not be able to restore them."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/app.slint
 msgid "Unsaved work in this program may be lost."
@@ -314,6 +318,10 @@ msgid "Homebrew removes {n} of them, which cannot be restored."
 msgid_plural "Homebrew removes {n} of them, which cannot be restored."
 msgstr[0] ""
 msgstr[1] ""
+
+#: ui/app.slint
+msgid "The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."
+msgstr ""
 
 #: ui/app.slint
 msgid "macOS asks for an administrator password. DocMac never sees it."
@@ -590,7 +598,7 @@ msgid "Ready to install"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Freed so far"
+msgid "Cleaned so far"
 msgstr ""
 
 #: ui/pages.slint
@@ -758,14 +766,20 @@ msgid "Checking the security settings"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Not checked yet"
+msgstr ""
+
+#: ui/pages.slint
 msgid "{n} security setting needs a look"
 msgid_plural "{n} security settings need a look"
 msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "The security settings cannot be read"
-msgstr ""
+msgid "{n} security setting cannot be read"
+msgid_plural "{n} security settings cannot be read"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/pages.slint
 msgid "The security settings are fine"
@@ -800,29 +814,25 @@ msgid "Asking macOS, Homebrew and app makers"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Not checked yet"
-msgstr ""
-
-#: ui/pages.slint
 msgid "{n} update to install"
 msgid_plural "{n} updates to install"
 msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "No updates found"
-msgstr ""
-
-#: ui/pages.slint
 msgid "Everything is up to date"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Apps asked: {}. Cannot be checked here: {}"
+msgid "No updates found"
 msgstr ""
 
 #: ui/pages.slint
 msgid "Comparing files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Cannot look into {}"
 msgstr ""
 
 #: ui/pages.slint
@@ -834,6 +844,10 @@ msgid "{n} copy selected"
 msgid_plural "{n} copies selected"
 msgstr[0] ""
 msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Allow it in System Settings, Privacy & Security."
+msgstr ""
 
 #: ui/pages.slint
 msgid "Looked in Downloads"
@@ -1147,6 +1161,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "No similar photos"
+msgstr ""
+
+#: ui/pages.slint
+msgid "You are not allowed to read it."
 msgstr ""
 
 #: ui/pages.slint
@@ -1766,7 +1784,7 @@ msgid "Warnings"
 msgstr ""
 
 #: ui/pages.slint
-msgid "When the disk is nearly full or memory runs out"
+msgid "A full disk, little memory, and what an app in the Trash left behind"
 msgstr ""
 
 #: ui/pages.slint
@@ -1982,7 +2000,7 @@ msgid "Your cleanups will be listed here."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Freed"
+msgid "Cleaned"
 msgstr ""
 
 #: ui/pages.slint
@@ -1995,6 +2013,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Open {} to update it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The last scan did not finish. These were found before."
 msgstr ""
 
 #: ui/pages.slint
@@ -2075,6 +2097,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "There is nothing to install."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing is waiting where there was an answer."
 msgstr ""
 
 #: ui/pages.slint
@@ -2235,6 +2261,18 @@ msgstr ""
 
 #: ui/state.slint
 msgid "{} is still on this Mac. Open DocMac to remove it."
+msgstr ""
+
+#: ui/state.slint
+msgid "No answer from {}. Try again later."
+msgstr ""
+
+#: ui/state.slint
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr ""
+
+#: ui/state.slint
+msgid "Only macOS and Homebrew were asked"
 msgstr ""
 
 #: ui/state.slint

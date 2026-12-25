@@ -126,12 +126,12 @@ fn as_administrator() {
     sudo(&["mkdir", "-p", "/Library/Application Support/DocMac Trial Vendor"]);
     sudo(&["ln", "-s", "/Library/Preferences", "/Library/Application Support/DocMac Trial Vendor/link"]);
     for p in ["/Library/Preferences/com.apple.loginwindow.plist", "/private/etc/hosts", "/etc/hosts", "/Library/Keychains/System.keychain", "/usr/local/bin", "/usr/local", "/Library/Application Support", "/usr/bin/true", "/bin/ls",
-        h.join("trap/x").to_str().unwrap(), "/Library/Application Support/DocMac Trial Vendor/link/x.plist", "/Library/Application Support/../Keychains/System.keychain", "/Applications/Safari.app", "/usr/local/share", "/Library/Application Support/com.apple.TCC/TCC.db"] {
+        h.join("trap/x").to_str().unwrap(), "/Library/Application Support/DocMac Trial Vendor/link/x.plist", "/Library/Application Support/DOCMAC Trial Vendor", "/Library/Application Support/../Keychains/System.keychain", "/Applications/Safari.app", "/usr/local/share", "/Library/Application Support/com.apple.TCC/TCC.db"] {
         let before = there(p);
         let m = try_want(Want { paths: vec![p.into()], ..base.clone() });
         assert!(!m.ok && m.stayed.len() == 1 && there(p) == before, "{p}: {m:?}");
     }
-    for w in [Want { take: true, bundle: "org.other".into(), ..base.clone() }, Want { take: true, app: h.join("Applications/X.app"), ..base.clone() }, Want { take: true, app: "/System/Applications/Mail.app".into(), bundle: "com.apple.mail".into(), ..base.clone() }] {
+    for w in [Want { take: true, bundle: "org.other".into(), ..base.clone() }, Want { app: PathBuf::new(), paths: vec![daemon.clone().into()], ..base.clone() }, Want { take: true, app: h.join("Applications/X.app"), ..base.clone() }, Want { take: true, app: "/System/Applications/Mail.app".into(), bundle: "com.apple.mail".into(), ..base.clone() }] {
         let m = try_want(w);
         assert!(!m.ok && m.bytes == 0, "{m:?}");
     }

@@ -14,6 +14,7 @@ fn u(name: &str, from: &str, to: &str, source: &'static str) -> Update {
 }
 
 // Own runner: `dnf check-update` exits 100 when updates exist, so exit code can't gate output.
+#[cfg(not(target_os = "macos"))]
 fn out(cmd: &str, args: &[&str]) -> String {
     let Some(bin) = which(cmd) else { return String::new() };
     Command::new(bin).args(args).env("LC_ALL", "C").env("HOMEBREW_NO_AUTO_UPDATE", "1").stderr(std::process::Stdio::null()).output()
@@ -78,23 +79,36 @@ pub fn parse_brew(s: &str) -> Vec<Update> {
 
 /// What was found, and how many apps were asked for, say nothing about updates, and did not answer.
 #[derive(Debug, Clone, Default)]
-pub struct Found { pub list: Vec<Update>, pub asked: usize, pub silent: usize, pub failed: usize }
+pub struct Found { pub list: Vec<Update>, pub asked: usize, pub silent: usize, pub failed: usize,
+    /// macOS or Homebrew, when it did not answer.
+    pub lost: Vec<&'static str> }
+
+/// What a command says, and `None` when it failed. One that is not here has nothing to say.
+#[cfg(target_os = "macos")]
+fn ask(cmd: &str, args: &[&str]) -> Option<String> {
+    let Some(bin) = which(cmd) else { return Some(String::new()) };
+    let o = Command::new(bin).args(args).env("LC_ALL", "C").env("HOMEBREW_NO_AUTO_UPDATE", "1").stderr(std::process::Stdio::null()).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
 
 /// Asks macOS and Homebrew, and with `makers` also the makers of the other apps. Nothing is installed, and Homebrew does
 /// not update itself first either.
 #[cfg(target_os = "macos")]
 pub fn look(makers: bool) -> Found {
     use crate::mac::makers;
-    let mac = std::thread::spawn(|| parse_softwareupdate(&out("softwareupdate", &["--list"])));
+    let mac = std::thread::spawn(|| ask("softwareupdate", &["--list"]).map(|s| parse_softwareupdate(&s)));
     let apps = std::thread::spawn(move || if makers { makers::ask() } else { makers::Answer::default() });
-    let brew = parse_brew(&out("brew", &["outdated", "--json=v2"]));
-    let mut v: Vec<Update> = mac.join().unwrap_or_default().into_iter().map(|u| Update { open: "updates".into(), ..u }).collect();
+    let brew = ask("brew", &["outdated", "--json=v2"]).map(|s| parse_brew(&s));
+    let mac = mac.join().ok().flatten();
+    let lost = [("macOS", mac.is_none()), ("Homebrew", brew.is_none())].into_iter().filter(|x| x.1).map(|x| x.0).collect();
+    let brew = brew.unwrap_or_default();
+    let mut v: Vec<Update> = mac.unwrap_or_default().into_iter().map(|u| Update { open: "updates".into(), ..u }).collect();
     let a = apps.join().unwrap_or_default();
     // what Homebrew can bring is only listed once
     v.extend(a.news.into_iter().filter(|n| !n.cask.as_ref().is_some_and(|c| brew.iter().any(|b| b.name == *c))).map(|n| Update { name: n.name, from: n.from, to: n.to,
         source: if n.page.is_some() { "App Store" } else { "App" }, open: n.page.map_or_else(|| n.app.to_string_lossy().into_owned(), |p| format!("macappstore://apps.apple.com/app/id{p}")) }));
     v.extend(brew);
-    Found { list: v, asked: a.asked, silent: a.silent, failed: a.failed.len() }
+    Found { list: v, asked: a.asked, silent: a.silent, failed: a.failed.len(), lost }
 }
 #[cfg(not(target_os = "macos"))]
 pub fn look(_: bool) -> Found { Found { list: list(), ..Default::default() } }

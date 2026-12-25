@@ -22,7 +22,13 @@ pub struct Groups {
     done: bool,
     /// Only Downloads was looked at, for Smart Care.
     part: bool,
+    /// Groups that found no place in the list, and what they waste.
+    more: (usize, u64),
+    /// Folders that DocMac may not look into.
+    shut: String,
 }
+/// More groups than anyone looks through.
+const MOST: usize = 400;
 /// The list of the tab that is open.
 pub fn now(st: &State) -> &Groups { if st.photos_open { &st.photos } else { &st.dupes } }
 fn list(st: &mut State) -> &mut Groups { if st.photos_open { &mut st.photos } else { &mut st.dupes } }
@@ -89,10 +95,11 @@ fn totals(ui: &MainWindow, st: &mut State) {
         }
     }).collect();
     if let Some(m) = sync(a.get_dupes(), rows) { a.set_dupes(m); }
-    a.set_dupe_groups(d.all.len() as i32); a.set_dupe_wasted(ss(fmt::bytes(d.all.iter().map(|g| wasted(g)).sum())));
+    a.set_dupe_groups((d.all.len() + d.more.0) as i32); a.set_dupe_wasted(ss(fmt::bytes(d.all.iter().map(|g| wasted(g)).sum::<u64>() + d.more.1)));
+    a.set_dupe_shut(ss(&d.shut));
     a.set_dupe_sel_text(ss(fmt::bytes(d.picked().map(|f| f.bytes).sum()))); a.set_dupe_sel_count(d.picked().count() as i32);
     let d = &st.dupes;
-    a.set_files_done(d.done); a.set_files_part(d.part); a.set_files_found(d.all.len() as i32);
+    a.set_files_done(d.done); a.set_files_part(d.part); a.set_files_found((d.all.len() + d.more.0) as i32); a.set_files_shut(ss(&d.shut));
     a.set_files_count(d.picked().count() as i32); a.set_files_text(ss(fmt::bytes(d.picked().map(|f| f.bytes).sum())));
     receipt(ui, st);
 }
@@ -122,8 +129,14 @@ fn look(ui: &MainWindow, st: &mut State, places: Vec<PathBuf>, part: bool) {
     }); });
     let min = st.cfg.dup_min_kb * 1024;
     std::thread::spawn(move || {
+        // the first look can wait for an answer to macOS
+        let no: Vec<String> = if photos { os::photo_places() } else { places.clone() }.iter().filter(|p| std::fs::read_dir(p).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)).map(|p| files::name(p)).collect();
+        let mut more = (0, 0);
         let v: Vec<Vec<Photo>> = if photos { os::photos(&pr) } else {
-            dupes::find(&places, min, &pr).into_iter().take(400).map(|g| { let (bytes, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| Photo { path: f.path, bytes, keep: i == keep, size: (0, 0), small: None }).collect() }).collect()
+            let mut found = dupes::find(&places, min, &pr);
+            let rest = found.split_off(found.len().min(MOST));
+            more = (rest.len(), rest.iter().map(|g| g.size * (g.files.len() as u64 - 1)).sum());
+            found.into_iter().map(|g| { let (bytes, keep) = (g.size, g.keep); g.files.into_iter().enumerate().map(|(i, f)| Photo { path: f.path, bytes, keep: i == keep, size: (0, 0), small: None }).collect() }).collect()
         };
         post(move |ui, st| {
             st.dup_timer.stop();
@@ -131,7 +144,7 @@ fn look(ui: &MainWindow, st: &mut State, places: Vec<PathBuf>, part: bool) {
             let d = list(st);
             // no photo is ticked: which of two is the better one is up to you
             d.all = v.into_iter().map(|g| g.into_iter().map(|p| File { bytes: p.bytes, on: !photos && !p.keep && !off.contains(&p.path), path: p.path, keep: p.keep, pic: p.small.and_then(pic), size: p.size }).collect()).collect();
-            d.done = true;
+            d.done = true; d.more = more; d.shut = no.join(", ");
             ui.global::<AppState>().set_dupe_busy(false);
             show(ui, st);
         });
@@ -185,7 +198,11 @@ pub fn clean(ui: &MainWindow, st: &mut State) {
 }
 /// Drop what is no longer there. It can stand in both lists.
 pub fn forget_gone(ui: &MainWindow, st: &mut State) {
-    for d in [&mut st.dupes, &mut st.photos] { d.drop(|f| gone(&f.path)); }
+    for d in [&mut st.dupes, &mut st.photos] {
+        d.drop(|f| gone(&f.path));
+        // there are more, which only a new scan can list
+        if d.all.is_empty() && d.more.0 > 0 { d.done = false; d.more = (0, 0); }
+    }
     show(ui, st);
 }
 

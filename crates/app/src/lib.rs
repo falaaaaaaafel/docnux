@@ -46,9 +46,10 @@ struct State {
     motion_timer: Timer,
     pending: Option<Ask>,
     checks: Vec<doctor::Check>,
+    threats: Vec<malware::Threat>,
     media: files::Files,
     hist: history::Hist,
-    pending_fix: Option<usize>,
+    pending_fix: Option<proto::Request>,
     cfg: Config,
     distro: Distro,
     findings: Vec<Finding>,
@@ -282,6 +283,8 @@ fn finish_scan(ui: &MainWindow, st: &mut State, mut findings: Vec<Finding>) {
     a.set_to_review(st.findings.iter().filter(|f| f.hold == Hold::None).map(|f| f.bytes).sum::<u64>() >= 50 * 1024 * 1024);
     a.set_flash(ss(st.flash.take().unwrap_or_default()));
     a.set_target(0.0);
+    // the drawer goes by rows, and these are new ones
+    if a.get_sheet_open() { if st.findings.iter().any(|f| f.id == st.sheet) { details(ui, st); } else { a.set_sheet_open(false); } }
     refresh(ui, st);
     set_disk(ui, st);
     kick(ui, st);
@@ -308,7 +311,7 @@ fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
                 let a = ui.global::<AppState>();
                 a.set_upd_busy(false); a.set_upd_done(true);
                 a.set_upd_rows(model(f.list.iter().map(|u| InfoRow { title: ss(&u.name), sub: ss(if u.from.is_empty() { u.to.clone() } else { format!("{} → {}", u.from, u.to) }), tag: ss(u.source), button: !u.open.is_empty() }).collect()));
-                a.set_upd_asked(f.asked as i32); a.set_upd_silent(f.silent as i32); a.set_upd_failed(f.failed as i32);
+                a.set_upd_lost(ss(f.lost.join(", "))); a.set_upd_asked(f.asked as i32); a.set_upd_silent(f.silent as i32); a.set_upd_failed(f.failed as i32);
                 st.upd = f.list;
                 receipt(ui, st);
                 if audible { st.snd.play(sound::Sfx::ScanDone); }
@@ -317,7 +320,11 @@ fn start_updates(ui: &MainWindow, st: &mut State, audible: bool) {
 }
 
 /// The whole of Smart Care: on a Mac more than the scan for junk.
-fn smart_scan(ui: &MainWindow, st: &mut State) { if ui.global::<AppState>().get_mac() { smart::scan(ui, st) } else { start_scan(ui, st) } }
+fn smart_scan(ui: &MainWindow, st: &mut State) {
+    // the menu bar can ask for it while a question is open, and the answer is about the list of now
+    if ui.global::<AppState>().get_ask_open() { return; }
+    if ui.global::<AppState>().get_mac() { smart::scan(ui, st) } else { start_scan(ui, st) }
+}
 
 fn start_scan(ui: &MainWindow, st: &mut State) {
     let a = ui.global::<AppState>();
@@ -365,11 +372,16 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     let far = far(&sel);
     if far > 0 && !st.cfg.dry_run && st.cfg.quarantine_days > 0 { ask(ui, st, 7, "", Ask::Files(far, Box::new(move |ui, st| clean_now(ui, st, sel)))); return; }
     // the others are deleted right away also when Quarantine is on
-    let n = sel.iter().filter(|f| f.scope == Scope::User && !(f.direct && risk::tier(f.risk) == Tier::Safe)).count();
+    let n = sel.iter().filter(|f| f.scope == Scope::User && f.items.iter().any(|i| !at_once(f, i))).count();
     unless_for_good(ui, st, n, move |ui, st| clean_now(ui, st, sel));
 }
+/// Is it deleted without a stop in Quarantine, also when that is on?
+fn at_once(f: &Finding, i: &scan::Item) -> bool { f.elsewhere() || (f.direct && risk::tier(i.risk) == Tier::Safe) }
+const BUSY: &str = "Nothing was removed, because DocMac is still busy. Try again in a moment";
 fn clean_now(ui: &MainWindow, st: &mut State, sel: Vec<Finding>) {
     let a = ui.global::<AppState>();
+    // something else can have started while the question was open
+    if matches!(a.get_scan_state(), 1 | 3) || moving(ui) { toast(ui, st, &BUSY.replace("DocMac", docnux_core::NAME)); return; }
     let cfg = st.cfg.clone(); let d = st.distro.clone();
     let dry = cfg.dry_run;
     a.set_scan_state(3);
@@ -380,7 +392,9 @@ fn clean_now(ui: &MainWindow, st: &mut State, sel: Vec<Finding>) {
             let msg = if dry { report_msg(&rep, true) }
                 else if rep.errors.is_empty() { report_msg(&rep, false) }
                 else { format!("{} ({})", report_msg(&rep, false), rep.errors[0].chars().take(60).collect::<String>()) };
-            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); st.flash = Some(fmt::bytes(rep.freed)); }
+            if !dry && rep.freed > 0 { st.cfg.total_freed += rep.freed; st.cfg.cleans += 1; st.cfg.save(); record_clean(st, rep.freed); }
+            // what is in Quarantine still takes up room
+            if !dry && rep.freed > rep.quarantined { st.flash = Some(fmt::bytes(rep.freed - rep.quarantined)); }
             let a = ui.global::<AppState>();
             a.set_scan_state(2);
             st.snd.play(if rep.errors.is_empty() && (rep.freed > 0 || dry) { sound::Sfx::Success } else if rep.freed > 0 { sound::Sfx::Warn } else { sound::Sfx::Error });
@@ -487,16 +501,20 @@ fn start_malware(ui: &MainWindow, st: &mut State, places: Vec<PathBuf>, audible:
     a.set_mal_where(ss(places.iter().map(|p| tilde(p)).collect::<Vec<_>>().join(", ")));
     if audible { st.snd.play(sound::Sfx::ScanStart); }
     std::thread::spawn(move || {
-        let r = malware::scan(&if places.is_empty() { vec![paths::home()] } else { places }, |_| {});
+        let places = if places.is_empty() { vec![paths::home()] } else { places };
+        let r = malware::scan(&places, |_| {});
             post(move |ui, st| {
                 let a = ui.global::<AppState>();
                 a.set_mal_busy(false); a.set_mal_done(true);
                 match r {
                     Ok(rep) => {
-                        a.set_mal_rows(model(rep.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature), button: false }).collect()));
+                        // what an earlier scan found in other places is still a threat
+                        let old = std::mem::take(&mut st.threats).into_iter().filter(|t| { let p = std::path::Path::new(&t.path); !places.iter().any(|d| p.starts_with(d)) && std::fs::symlink_metadata(p).is_ok() });
+                        st.threats = rep.threats.iter().cloned().chain(old).collect();
+                        a.set_mal_rows(model(st.threats.iter().map(|t| InfoRow { title: ss(t.path.rsplit('/').next().unwrap_or("")), sub: ss(tilde(std::path::Path::new(&t.path))), tag: ss(&t.signature), button: false }).collect()));
                         if audible || !rep.threats.is_empty() { st.snd.play(if rep.threats.is_empty() { sound::Sfx::ScanDone } else { sound::Sfx::Warn }); }
                     }
-                    Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); a.set_mal_rows(model(vec![])); if audible { st.snd.play(sound::Sfx::Warn); } }
+                    Err(e) => { a.set_mal_error(ss(format!("ClamAV reported: {e}. Update its signatures with freshclam and try again."))); if audible { st.snd.play(sound::Sfx::Warn); } }
                 }
                 receipt(ui, st);
             });
@@ -657,7 +675,10 @@ fn details(ui: &MainWindow, st: &State) {
         _ if f.elsewhere() => "Deleted for good after you say yes, because Quarantine cannot keep files of another disk.".to_string(),
         _ if st.cfg.quarantine_days == 0 && f.scope != Scope::System => "Deleted for good, because Quarantine is off in Settings.".to_string(),
         _ if f.scope == Scope::System && cfg!(target_os = "macos") => "macOS asks for the password of an administrator, and the files move to the locked Quarantine.".to_string(),
-        // only a fixed list of caches is deleted without a stop in Quarantine
+        // only a fixed list of caches is deleted without a stop in Quarantine, and each folder is judged by itself
+        _ if f.items.iter().any(|i| at_once(f, i)) && !f.items.iter().all(|i| at_once(f, i)) =>
+            format!("{} of {} are deleted directly because they regenerate automatically. The others move to Quarantine for {} days.", f.items.iter().filter(|i| at_once(f, i)).count(), f.items.len(), st.cfg.quarantine_days),
+        _ if !f.items.is_empty() && f.items.iter().all(|i| at_once(f, i)) => "Deleted directly because it regenerates automatically.".to_string(),
         Tier::Safe if !f.direct => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
         Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),
         // only files in the home folder can be quarantined
@@ -799,13 +820,13 @@ fn wire(ui: &MainWindow) {
         let Some((_, req)) = st.checks.get(i as usize).and_then(|c| c.fix.clone()) else { return };
         let (title, cmd) = proto::describe(&req);
         let a = ui.global::<AppState>();
-        a.set_fix_title(ss(title)); a.set_fix_cmd(ss(cmd)); st.pending_fix = Some(i as usize); a.set_fix_open(true);
+        a.set_fix_title(ss(title)); a.set_fix_cmd(ss(cmd)); st.pending_fix = Some(req); a.set_fix_open(true);
     }); });
     a.on_fix_cancel(|| { ctx(|ui, st| { st.pending_fix = None; ui.global::<AppState>().set_fix_open(false); }); });
     a.on_fix_confirm(|| { ctx(|ui, st| {
         let a = ui.global::<AppState>();
         if a.get_fix_busy() { return; }
-        let Some(req) = st.pending_fix.and_then(|i| st.checks.get(i)).and_then(|c| c.fix.clone()).map(|f| f.1) else { return };
+        let Some(req) = st.pending_fix.clone() else { return };
         a.set_fix_busy(true);
         std::thread::spawn(move || {
             let r = proto::call(&req);
@@ -959,7 +980,7 @@ fn ask(ui: &MainWindow, st: &mut State, kind: i32, name: &str, what: Ask) {
     a.set_ask_name(ss(if name.is_empty() { lines.first().map_or("", |l| l.name.as_str()) } else { name }));
     a.set_ask_count(if let Ask::Files(n, _) = &what { *n as i32 } else { lines.iter().filter(|l| !l.on).count() as i32 });
     a.set_ask_lines(model(lines));
-    a.set_ask_admin(admin); a.set_ask_kind(kind); a.set_ask_open(true);
+    a.set_ask_admin(admin); a.set_ask_snaps(false); a.set_ask_kind(kind); a.set_ask_open(true);
     st.pending = Some(what);
     uninst::watch(ui, st);
 }
@@ -1003,7 +1024,7 @@ pub fn run(version: &'static str) {
     let qd = cfg.quarantine_days;
     let cfg_sound = cfg.sound;
     ST.with(|s| *s.borrow_mut() = Some(State {
-        motion_timer: Timer::default(), pending: None, checks: vec![], media: Default::default(), hist: history::Hist::load(), pending_fix: None,
+        motion_timer: Timer::default(), pending: None, checks: vec![], threats: vec![], media: Default::default(), hist: history::Hist::load(), pending_fix: None,
         cfg, distro, findings: vec![], selected: HashSet::new(), unticked: HashSet::new(), scan_prog: Arc::new(scan::Progress::default()), flash: None,
         sp: [Sp::default(); 4], feed: Tween::done(), ticker: Timer::default(), prog_timer: Timer::default(), dup_timer: Timer::default(), mon_timer: Timer::default(), toast_timer: Timer::default(), grant_timer: Timer::default(), ask_timer: Timer::default(), ask_ticks: 0,
         dup_prog: Arc::new(dupes::Progress::default()), snd: sound::Sound::new(cfg_sound), dupes: Default::default(), photos: Default::default(), photos_open: false, perms: Default::default(), sheet: String::new(), lens_at: 0, lens_path: paths::home(), lens_nodes: vec![], lens_checked: vec![],

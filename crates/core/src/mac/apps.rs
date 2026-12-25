@@ -265,6 +265,8 @@ fn check(j: &Job, dirs: &[PathBuf], casks: &HashMap<PathBuf, String>, gate: &Gat
     if a.kind == Kind::Gone {
         if !j.reset || j.parts.is_empty() { return Err("there is nothing to remove".into()); }
         let running = live::running().ok_or("cannot tell which apps are open")?;
+        // it can have been installed again since the list was made
+        if find(dirs).iter().filter_map(|p| mac::bundle_id(p)).any(|i| i.eq_ignore_ascii_case(&a.bundle)) || trashed::copy(&a.bundle) { return Err("its app is on this Mac, so these files stay".into()); }
         return if running.iter().any(|r| family::below(r, &a.bundle)) { Err("Skipped because a program with this name is open".into()) } else { Ok(()) };
     }
     if a.path.extension().map_or(true, |e| e != "app") || !dirs.iter().any(|d| a.path.starts_with(d) && a.path != *d) || a.bundle == crate::BUNDLE_ID { return Err("not an app DocMac may remove".into()); }

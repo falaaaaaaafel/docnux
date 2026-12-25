@@ -19,7 +19,9 @@ pub fn ours() { OWN.store(true, Ordering::Relaxed); }
 
 /// Which apps are there, and which of them have gone missing since when.
 #[derive(Default)]
-pub struct Watch { seen: HashMap<PathBuf, Who>, missing: Vec<(Who, i64)>, stamp: Vec<(PathBuf, i64, i64)> }
+pub struct Watch { seen: HashMap<PathBuf, Who>, missing: Vec<(Who, i64)>, stamp: Vec<(PathBuf, i64, i64)>,
+    /// Apps that do not say yet what they are, because they are still being copied.
+    half: Vec<PathBuf> }
 
 /// When something was put into, or taken out of, the folders that hold apps.
 fn stamp(dirs: &[PathBuf]) -> Vec<(PathBuf, i64, i64)> {
@@ -32,19 +34,22 @@ fn stamp(dirs: &[PathBuf]) -> Vec<(PathBuf, i64, i64)> {
 
 impl Watch {
     /// Look again. Gives back each app that is gone for good, with the files that are certainly its own.
-    pub fn look(&mut self) -> Vec<(App, Vec<Part>)> { let dirs = apps::dirs(); self.look_in(&dirs, fmt::now(), &elsewhere) }
-    /// The same, with the folders, the clock and the search as parameters for tests.
-    pub fn look_in(&mut self, dirs: &[PathBuf], now: i64, elsewhere: &dyn Fn(&str) -> bool) -> Vec<(App, Vec<Part>)> {
+    pub fn look(&mut self) -> Vec<(App, Vec<Part>)> { let dirs = apps::dirs(); self.look_in(&dirs, fmt::now(), &|id| elsewhere(id, &apps::find(&dirs))) }
+    /// The same, with the folders, the clock and the search as parameters for tests. The search says `None` when it
+    /// cannot tell.
+    pub fn look_in(&mut self, dirs: &[PathBuf], now: i64, elsewhere: &dyn Fn(&str) -> Option<bool>) -> Vec<(App, Vec<Part>)> {
         if OWN.swap(false, Ordering::Relaxed) { *self = Watch::default(); }
         let stamp = stamp(dirs);
-        if stamp == self.stamp && self.missing.is_empty() { return vec![]; }
+        if stamp == self.stamp && self.missing.is_empty() && self.half.is_empty() { return vec![]; }
         let first = self.stamp.is_empty();
         self.stamp = stamp;
         let here = apps::find(dirs);
         // a folder that cannot be read says nothing
         if here.is_empty() && !dirs.iter().any(|d| std::fs::read_dir(d).is_ok()) { return vec![]; }
         let new: Vec<(PathBuf, Who)> = here.par_iter().filter(|p| !self.seen.contains_key(*p)).map(|p| (p.clone(), family::who(p))).collect();
-        self.seen.extend(new);
+        let (whole, half): (Vec<_>, Vec<_>) = new.into_iter().partition(|(_, w)| !w.id.is_empty());
+        self.seen.extend(whole);
+        self.half = half.into_iter().map(|(p, _)| p).collect();
         let left: Vec<PathBuf> = self.seen.keys().filter(|p| !here.contains(p)).cloned().collect();
         for p in left { if let Some(w) = self.seen.remove(&p) { if !first && family::usable(&w.id) && w.id != crate::BUNDLE_ID { self.missing.push((w, now)); } } }
         // it came back, or it was moved to another folder or renamed
@@ -60,7 +65,10 @@ impl Watch {
         for (w, t) in due {
             // it goes on running from the Trash until it is quit
             if running.iter().any(|r| family::below(r, &w.id)) { self.missing.push((w, t)); continue; }
-            if left_alone.app(&w.id) || elsewhere(&w.id) { continue; }
+            if left_alone.app(&w.id) { continue; }
+            // this may be the app, on its way back
+            if self.half.iter().any(|p| p.file_name() == w.path.file_name()) { self.missing.push((w, t)); continue; }
+            match elsewhere(&w.id) { Some(false) => {}, Some(true) => continue, None => { self.missing.push((w, now)); continue; } }
             // what an installer spread over the disk needs the app itself to prove that it is of it
             let parts: Vec<Part> = family::parts(&w, &rest).into_iter().filter(|p| p.on && p.by != By::Installer && offered(&p.path)).collect();
             if parts.is_empty() { continue; }
@@ -72,8 +80,18 @@ impl Watch {
     }
 }
 
-/// Is there another copy on this Mac, as far as Spotlight knows?
-fn elsewhere(id: &str) -> bool {
+/// Is there another copy on this Mac? Spotlight has to know the apps that are certainly `here` before its no counts:
+/// it knows little while it makes its list anew, and nothing when it is off.
+fn elsewhere(id: &str, here: &[PathBuf]) -> Option<bool> {
+    if copy(id) { return Some(true); }
+    let all = scan::run_cmd("/usr/bin/mdfind", &["kMDItemContentType == 'com.apple.application-bundle'"])?;
+    let all: std::collections::HashSet<&Path> = all.lines().map(Path::new).collect();
+    let known = here.iter().filter(|p| all.contains(p.as_path())).count();
+    (known > 0 && known * 10 >= here.len() * 9).then_some(false)
+}
+/// Does Spotlight know an app with this identifier that is not in a Trash?
+pub fn copy(id: &str) -> bool {
+    if !family::usable(id) || id.contains('\'') { return false; }
     let q = format!("kMDItemCFBundleIdentifier == '{id}'c");
     scan::run_cmd("/usr/bin/mdfind", &[&q]).unwrap_or_default().lines().map(Path::new).any(|p| !p.components().any(|c| c.as_os_str() == ".Trash" || c.as_os_str() == ".Trashes") && p.exists())
 }

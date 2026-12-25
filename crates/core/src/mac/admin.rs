@@ -8,7 +8,7 @@ use super::service::{self, Stopped};
 use super::care::{self, Task};
 use super::{bundle_id, family, halt, pkg, plugins, sys, system, vet};
 use crate::quarantine::{self, Restored, Store};
-use crate::{paths, walk};
+use crate::{apps, paths, sqlite, walk};
 use serde::{Deserialize, Serialize};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Component, Path, PathBuf};
@@ -183,12 +183,16 @@ fn run(json: &str) -> Result<Answer, String> {
 fn sweep(paths: &[PathBuf], uid: u32) -> Moved {
     let (live, mut m, mut b) = (Live::new(), Moved::default(), quarantine::new_batch_in(Store::Locked, "System junk"));
     let ok = |p: &Path| live.with(|now| system::may(p, now));
+    // what belongs to a database goes after it, and only when that went
+    let mut paths = paths.to_vec();
+    paths.sort_by_key(|p| sqlite::of(p).is_some());
+    let held = |p: &Path| if sqlite::of(p).is_some_and(|d| sqlite::there(&d)) { Err("belongs to a database that stays".to_string()) } else { Ok(()) };
     let services: Vec<PathBuf> = paths.iter().filter(|p| ok(p) == Ok(system::Sort::Broken) && direct(p).is_ok()).cloned().collect();
     // launchd would go on trying to start them
     let mut stopped = Stopped::new(&services, uid);
-    for p in paths {
+    for p in &paths {
         let n = walk::usage(p).bytes;
-        match ok(p).and_then(|_| direct(p)).and_then(|_| vet::foreign(p, false, &live)).and_then(|_| quarantine::stash(&mut b, p, n)) {
+        match ok(p).and_then(|_| held(p)).and_then(|_| direct(p)).and_then(|_| vet::foreign(p, false, &live)).and_then(|_| quarantine::stash(&mut b, p, n)) {
             Ok(()) => m.bytes += n,
             Err(e) => m.stayed.push(format!("{}: {e}", p.display())),
         }
@@ -223,10 +227,13 @@ fn store() -> Result<(), String> {
     Ok(())
 }
 
-/// The folder that holds `p` is what it says it is: no part of the way there is a link.
+/// `p` is what it says it is: no part of the way there is a link, and every name is written as the disk has it. The disk
+/// takes other spellings as well, and what is protected is known by its name.
 fn direct(p: &Path) -> Result<(), String> {
     let d = p.parent().ok_or("no parent folder")?;
-    if std::fs::canonicalize(d).map_err(|e| e.to_string())? == d { Ok(()) } else { Err("leads through a link".into()) }
+    if std::fs::canonicalize(d).map_err(|e| e.to_string())? != d { return Err("leads through a link".into()); }
+    let link = std::fs::symlink_metadata(p).map_err(|e| e.to_string())?.file_type().is_symlink();
+    if link || std::fs::canonicalize(p).map_err(|e| e.to_string())? == p { Ok(()) } else { Err("has another name on the disk".into()) }
 }
 
 /// Look at all of `p`, and wait a moment for programs that are just ending.
@@ -252,6 +259,8 @@ fn remove(w: &Want, uid: u32, all: &[pkg::Pkg], live: &Live) -> Moved {
         // before anything is stopped, because that would be another app
         if let Err(e) = direct(&w.app) { return no(&e); }
         if bundle_id(&w.app).unwrap_or_default() != w.bundle { return no("the app changed since the list was made"); }
+    } else if !w.bundle.is_empty() && apps::find(&["/Applications".into()]).iter().filter_map(|p| bundle_id(p)).any(|i| i.eq_ignore_ascii_case(&w.bundle)) {
+        return no("its app is on this Mac, so these files stay");
     }
     if w.take && halt::extension(&w.app) { return no("has a system extension that only Finder can remove"); }
     // only what the receipts say now, whatever the request says

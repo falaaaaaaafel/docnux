@@ -6,7 +6,9 @@ use crate::proto::{self, Request};
 use crate::quarantine;
 use crate::risk::{tier, Tier};
 use crate::scan::{Finding, GuardMode, Hold, Target};
+use crate::sqlite;
 use rayon::prelude::*;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -46,6 +48,8 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
         for it in &f.items {
             match &it.target {
                 Target::Path(p) => {
+                    #[cfg(target_os = "macos")]
+                    if f.scope == Scope::System && crate::ignore::now().rule(&f.id) { errors.lock().unwrap().push(format!("{}: is on your ignore list", p.display())); continue; }
                     if f.scope == Scope::System { sys_paths.push((p.clone(), it.bytes)); }
                     else { user_jobs.push((f, it, p.clone())); }
                 }
@@ -60,8 +64,14 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
 
     #[cfg(target_os = "macos")]
     let gate = crate::mac::Gate::new();
-    user_jobs.par_iter().for_each(|(f, it, p)| {
-        let ok = validate(f, p);
+    let all: HashSet<PathBuf> = user_jobs.iter().map(|j| j.2.clone()).collect();
+    // what belongs to a database goes after it, and only when that went
+    let (then, first): (Vec<_>, Vec<_>) = user_jobs.into_iter().partition(|j| sqlite::of(&j.2).is_some_and(|db| all.contains(&db)));
+    let work = |(f, it, p): &(&Finding, &crate::scan::Item, PathBuf)| {
+        let ok = validate(f, p).and_then(|_| match sqlite::of(p) {
+            Some(db) if !cfg.dry_run && all.contains(&db) => if sqlite::there(&db) { Err("belongs to a database that stays".into()) } else { Ok(()) },
+            _ => if sqlite::whole(p, &all) { Ok(()) } else { Err("belongs to a database, and a part of that stays".into()) },
+        });
         #[cfg(target_os = "macos")]
         let ok = ok.and_then(|_| gate.rule(f, p));
         if let Err(e) = ok { errors.lock().unwrap().push(format!("{}: {}", p.display(), e)); return; }
@@ -82,7 +92,9 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
             }
             Err(e) => errors.lock().unwrap().push(format!("{}: {}", p.display(), e)),
         }
-    });
+    };
+    first.par_iter().for_each(work);
+    then.par_iter().for_each(work);
     {
         let b = batch.lock().unwrap();
         if !cfg.dry_run { quarantine::commit(&b); }

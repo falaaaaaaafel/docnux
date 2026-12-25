@@ -89,10 +89,14 @@ export global AppState {
     in-out property <string> smart-total: "0 B";
     in-out property <bool> guard-busy: false;
     in-out property <int> guard-bad: 0;        // security settings that need a look
-    in-out property <int> guard-all: 0;        // those that could be read
+    in-out property <int> guard-good: 0;       // those that are fine
+    in-out property <int> guard-lost: 0;       // those that cannot be read
+    in-out property <bool> guard-done: false;
     in-out property <bool> files-done: false;
     in-out property <bool> files-part: false;  // only Downloads was looked at
     in-out property <int> files-found: 0;
+    in-out property <string> files-shut: "";   // folders that cannot be read
+    in-out property <string> dupe-shut: "";
     in-out property <int> files-count: 0;
     in-out property <string> files-text: "0 B";
     callback smart-scan();
@@ -292,6 +296,7 @@ export global AppState {
     in-out property <string> ask-name: "";
     in-out property <int> ask-count: 0;
     in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one. `on` is a file that goes along
+    in-out property <bool> ask-snaps: false;   // local snapshots go along with it
     in-out property <bool> ask-admin: false;   // macOS will ask for the password of an administrator
     // what still runs of the apps it is about (macOS)
     in-out property <string> ask-running: "";
@@ -328,6 +333,12 @@ export global AppState {
     in-out property <int> upd-asked: 0;     // apps whose maker was asked
     in-out property <int> upd-silent: 0;    // apps that do not say where to ask
     in-out property <int> upd-failed: 0;    // no answer
+    in-out property <string> upd-lost: "";  // the same for macOS and Homebrew
+    // everyone was asked and has answered
+    out property <bool> upd-sure: root.upd-lost == "" && root.upd-silent + root.upd-failed == 0 && (!root.mac || root.ask-makers);
+    public pure function upd-who() -> string {
+        return root.upd-lost != "" ? @tr("No answer from {}. Try again later.", root.upd-lost) : root.upd-asked + root.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", root.upd-asked - root.upd-failed, root.upd-silent + root.upd-failed) : root.ask-makers ? "" : @tr("Only macOS and Homebrew were asked");
+    }
     callback upd-open(int);
     callback set-ask-makers(bool);
     // the menu of the icon in the menu bar, and its warnings

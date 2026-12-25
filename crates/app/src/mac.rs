@@ -76,6 +76,7 @@ pub fn open_right(kind: usize) {
     std::thread::spawn(move || { let _ = std::process::Command::new("/usr/bin/open").arg(url).status(); });
 }
 
+pub fn photo_places() -> Vec<PathBuf> { docnux_core::mac::photos::roots() }
 /// Photos that look alike, the most to gain first, each with a small copy to show.
 pub fn photos(pr: &dupes::Progress) -> Vec<Vec<copies::Photo>> {
     use docnux_core::mac::photos;
@@ -178,8 +179,12 @@ pub fn locked(ids: &[i64], restore: bool) -> Result<Vec<(i64, Result<quarantine:
     match admin::call(&req, why)? { Answer::Batches(v) => Ok(v), _ => Err("no answer".into()) }
 }
 /// See `care::Info`.
-/// How many of the settings that protect the Mac need a look, and how many there are.
-pub fn security() -> (usize, usize) { let v = doctor::security(); (v.iter().filter(|c| c.status != doctor::Status::Ok).count(), v.len()) }
+/// How many of the settings that protect the Mac need a look, how many are fine, and how many cannot be read.
+pub fn security() -> (usize, usize, usize) {
+    let v = doctor::security();
+    let bad = v.iter().filter(|c| c.status != doctor::Status::Ok).count();
+    (bad, v.len() - bad, doctor::SETTINGS.saturating_sub(v.len()))
+}
 /// Where unwanted programs arrive, or make themselves start. Not what is in the cloud, or locked for DocMac.
 pub fn quick_places() -> Vec<PathBuf> {
     let (h, cloud) = (paths::home(), docnux_core::mac::cloud::roots());

@@ -57,6 +57,7 @@ fn step_but(p: &Path, md: &Metadata, left: &ignore::List) -> Step {
 pub fn keep_offers(v: &mut Vec<PathBuf>, rule: &Rule, running: &Option<HashSet<String>>) {
     if rule.view { return; }
     let (clouds, left) = (cloud::known(), ignore::now());
+    if left.any_app(&rule.procs) { v.clear(); return; }
     // these look at every place by themselves, because it is not in the home folder
     if matches!(rule.src, Source::Found { guard: GuardMode::Disk | GuardMode::System, .. }) { v.retain(|p| left_alone(p, &left).is_ok()); return; }
     v.retain(|p| !vet::protected(p) && left_alone(p, &left).is_ok() && !cloud::holds(p, &clouds) && !(rule.procs.is_empty() && live::owner_runs(p, running)));
@@ -83,7 +84,7 @@ impl Gate {
         if f.hold != Hold::None { return Err("is only shown".into()); }
         let l = ignore::now();
         left_alone(p, &l)?;
-        if l.rule(&f.id) { return Err("is on your ignore list".into()); }
+        if l.rule(&f.id) || l.any_app(&f.procs) { return Err("is on your ignore list".into()); }
         if f.guard == GuardMode::Disk { return if disks::check(p, &self.live)?.change > f.seen { Err(CHANGED.into()) } else { Ok(()) }; }
         let new = vet::vet(p, false, &self.clouds, &self.live)?;
         // the scan judged it by its age. What is on the known list can be made again, however new it is

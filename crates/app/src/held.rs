@@ -51,6 +51,7 @@ pub fn all(ui: &MainWindow, st: &mut State, to: bool) {
 pub fn act(ui: &MainWindow, st: &mut State, keys: Vec<Key>, restore: bool) {
     let a = ui.global::<AppState>();
     if a.get_q_busy() || keys.is_empty() { return; }
+    if !restore && st.cfg.dry_run { let sum = keys.iter().filter_map(|k| name(st, *k)).map(|n| n.1).sum(); toast(ui, st, &format!("Dry run: {} would be deleted", fmt::bytes(sum))); return; }
     a.set_q_busy(true);
     let names: Vec<String> = keys.iter().map(|k| name(st, *k).map_or(String::new(), |n| n.0)).collect();
     std::thread::spawn(move || {

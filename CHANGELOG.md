@@ -5,14 +5,23 @@
 The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and Intel, from macOS 15.
 
 - The same pages as Docnux: Smart Care, System Junk, Privacy, Space Lens, Large & Old Files, Duplicates, Media, Malware, Uninstaller, Updates, Startup, Monitor, Mac Doctor, Quarantine and History
+- Smart Care has a card for cleanup, protection, performance, applications and files. Each says what it found, and one button runs all that you ticked.
+- An ignore list for files, folders and apps. Lists can be searched and sorted, and a right-click shows a file in Finder or Quick Look.
+- Old caches, logs and reports of the whole Mac, broken login items and settings, the Trash on other disks, and logs and models of AI tools. Nothing that needs an administrator or cannot be restored is ever picked for you.
+- History, cookies and tabs of browsers, and recent items. The Permissions tab shows what each app may do, and takes it back.
+- Duplicates also finds photos that look nearly the same, and ticks none of them
+- Maintenance: empties the DNS cache, makes the Spotlight index anew, and thins out local Time Machine snapshots
+- Updates also lists new versions from the App Store and from the makers of apps, and says how many apps cannot be checked
 - Only a short, fixed list of caches is deleted at once. Everything else goes to Quarantine and can be restored for 30 days.
 - iPhone backups and Messages attachments are shown with their size, and never touched
 - Files in iCloud Drive, Dropbox, Google Drive and OneDrive are left alone
-- The Uninstaller finds what an app left in your Library, in `/Library`, and what its `.pkg` installed. It shows why each file is listed, can reset an app, and lists files of apps that are gone.
+- The Uninstaller finds what an app left in your Library, in `/Library`, and what its `.pkg` installed. It shows why each file is listed, can reset an app, and lists files of apps that are gone. It sorts by maker and source, and removes plug-ins.
+- When you drag an app to the Trash, DocMac says what it left behind
 - Helpers that an app leaves running are stopped before it moves, and an app that is open gets a button to quit it. When something else uses the app, DocMac names it.
 - macOS asks for an administrator only when you remove something that needs one. Those files go to a locked Quarantine.
 - It asks for Full Disk Access only when you want to look into a folder that needs it
-- An icon in the menu bar, a `docmac` command, and a scheduled scan that deletes nothing
+- A menu bar icon with processor, memory, disk, battery, network and the busiest apps, and warnings when the disk or memory runs out
+- A `docmac` command, and a scheduled scan that deletes nothing
 
 ## Unreleased
 
@@ -32,6 +41,12 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - Fixed: Quarantine could leave out an item for a moment, or refuse to restore it, when something else was reading it too
 - Fixed: restoring a batch while its cleanup was still running could lose the files that came in last
 - Fixed: the Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
+- Fixed: Docnux Doctor could run another fix than the one it showed, if the checks ran again while the question was open
+- Fixed: a database could be moved or restored without the files that belong to it, and lose its newest changes. They now go and come back together.
+- Fixed: Quarantine deleted for good while dry run was on
+- Fixed: files in Quarantine counted as freed space right after a cleanup, although they still take up room
+- Fixed: Duplicates left out all groups after the first 400 without saying so. The total now counts them.
+- Fixed: Duplicates said there were none when it was not allowed to read a folder
 
 ## 1.1.0
 

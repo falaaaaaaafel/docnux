@@ -29,11 +29,11 @@ pub fn any(want: &[String], running: &Option<HashSet<String>>) -> bool {
     want.iter().any(|w| match w.strip_suffix('*') { Some(p) => r.iter().any(|x| x.starts_with(p)), None => r.contains(w.as_str()) })
 }
 
-/// The app a folder in ~/Library belongs to, taken from its name: `Caches/com.example.app` is com.example.app's.
+/// The app a folder in ~/Library or /Library belongs to, taken from its name: `Caches/com.example.app` is com.example.app's.
 pub fn owner(p: &Path) -> Option<String> {
-    let rel = p.strip_prefix(home()).ok()?;
+    let rel = p.strip_prefix(home()).or_else(|_| p.strip_prefix("/")).ok()?;
     const AT: &[&str] = &["Library/Application Scripts", "Library/Application Support", "Library/Caches", "Library/Containers", "Library/Cookies", "Library/Group Containers", "Library/HTTPStorages",
-        "Library/LaunchAgents", "Library/Logs", "Library/Preferences", "Library/Saved Application State", "Library/WebKit"];
+        "Library/LaunchAgents", "Library/LaunchDaemons", "Library/Logs", "Library/Preferences", "Library/PrivilegedHelperTools", "Library/Saved Application State", "Library/WebKit"];
     let name = AT.iter().find_map(|a| rel.strip_prefix(a).ok())?.components().next()?.as_os_str().to_string_lossy().to_lowercase();
     let mut n = name.as_str();
     for end in [".savedstate", ".binarycookies", ".plist"] { n = n.strip_suffix(end).unwrap_or(n); }

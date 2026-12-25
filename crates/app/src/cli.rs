@@ -66,7 +66,9 @@ pub fn run(args: &[String], version: &str) -> bool {
     }
     println!("{:-<60}\nTotal found: {}", "", fmt::bytes(total));
     if do_clean {
-        let sel: Vec<&scan::Finding> = f.iter().filter(|x| only.as_ref().map_or(true, |o| o.contains(&x.id))).filter(|x| x.hold == scan::Hold::None && (!x.manual || only.is_some()) && !x.in_use && x.risk <= cfg.risk_auto && (!user_only || x.scope == catalog::Scope::User)).collect();
+        // what cannot wait in Quarantine needs a yes each time, and only the app can ask for one
+        for x in f.iter().filter(|x| x.elsewhere() && only.as_ref().is_some_and(|o| o.contains(&x.id))) { eprintln!("{}: skipped, because it would be deleted for good. Do that in the app.", x.name); }
+        let sel: Vec<&scan::Finding> = f.iter().filter(|x| only.as_ref().map_or(true, |o| o.contains(&x.id))).filter(|x| x.hold == scan::Hold::None && !x.elsewhere() && (!x.manual || only.is_some()) && !x.in_use && x.risk <= cfg.risk_auto && (!user_only || x.scope == catalog::Scope::User)).collect();
         let sum: u64 = sel.iter().map(|x| x.bytes).sum();
         println!("Cleaning {} categories ({}){}", sel.len(), fmt::bytes(sum), if cfg.dry_run { " [dry-run]" } else { "" });
         let rep = clean::clean(&sel, &cfg, &d, "Command line", &|_| {});

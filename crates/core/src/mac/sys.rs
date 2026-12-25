@@ -209,6 +209,12 @@ fn node_path(n: &libc::vnode_info_path) -> Option<PathBuf> {
     (!c.is_empty()).then(|| PathBuf::from(OsStr::from_bytes(c.to_bytes())))
 }
 
+/// `p` with every name as the disk has it, when it is only written in other letters.
+pub fn spelled(p: &Path) -> PathBuf {
+    if std::fs::symlink_metadata(p).map_or(true, |m| m.is_symlink()) { return p.into(); }
+    std::fs::canonicalize(p).ok().filter(|c| c.to_string_lossy().to_lowercase() == p.to_string_lossy().to_lowercase()).unwrap_or_else(|| p.into())
+}
+
 /// The program behind a process.
 pub fn program(pid: i32) -> Option<PathBuf> {
     let mut buf = vec![0u8; 4096];

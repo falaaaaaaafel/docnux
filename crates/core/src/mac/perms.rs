@@ -41,7 +41,7 @@ type Row = (String, String, bool, String);
 fn rows(db: &Path) -> Result<Vec<Row>, String> {
     // 2 is allowed, 3 is allowed for a part, such as some photos
     const ASK: &str = "select service, client, client_type, indirect_object_identifier from access where auth_value in (2, 3)";
-    let o = Command::new("/usr/bin/sqlite3").args(["-batch", "-readonly", "-separator", "\u{1f}"]).arg(db).arg(ASK).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let o = Command::new("/usr/bin/sqlite3").args(["-init", "/dev/null", "-batch", "-readonly", "-separator", "\u{1f}"]).arg(db).arg(ASK).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
     if !o.status.success() { return Err("the list of permissions cannot be read".into()); }
     Ok(parse(&String::from_utf8_lossy(&o.stdout)))
 }

@@ -15,6 +15,7 @@ pub fn rights() -> Result<Vec<perms::Right>, String> { Ok(vec![]) }
 pub fn revoke(_: &[perms::Right]) -> Vec<Result<bool, String>> { vec![] }
 pub fn open_right(_: usize) {}
 pub fn photos(_: &dupes::Progress) -> Vec<Vec<copies::Photo>> { vec![] }
+pub fn photo_places() -> Vec<PathBuf> { vec![] }
 pub fn frame(_: &MainWindow) {}
 pub fn heat(s: &monitor::Snapshot) -> String { s.temp.map_or(String::new(), |t| format!("{:.0} °C", t)) }
 pub fn app_kind(a: &apps::App) -> &'static str { if a.kind == apps::Kind::Flatpak { "Flatpak" } else { "Package" } }
@@ -50,7 +51,7 @@ pub fn reveal(_: &[Job]) {}
 // so is the menu of the icon
 pub fn bar_changed(_: &MainWindow, _: &mut State) {}
 // what Smart Care on a Mac looks at
-pub fn security() -> (usize, usize) { (0, 0) }
+pub fn security() -> (usize, usize, usize) { (0, 0, 0) }
 pub fn quick_places() -> Vec<PathBuf> { vec![] }
 // and the Maintenance page
 pub fn care_info() -> care::Info { care::Info::default() }
@@ -92,7 +93,7 @@ impl ksni::Tray for TrayIcon {
         use ksni::menu::StandardItem;
         vec![
             StandardItem { label: "Open Docnux".into(), activate: Box::new(|_| post(|ui, _| { let _ = ui.show(); })), ..Default::default() }.into(),
-            StandardItem { label: "Run Smart Scan".into(), activate: Box::new(|_| post(|ui, st| { let _ = ui.show(); start_scan(ui, st); })), ..Default::default() }.into(),
+            StandardItem { label: "Run Smart Scan".into(), activate: Box::new(|_| post(|ui, st| { let _ = ui.show(); smart_scan(ui, st); })), ..Default::default() }.into(),
             StandardItem { label: "Quit".into(), icon_name: "application-exit".into(), activate: Box::new(|_| std::process::exit(0)), ..Default::default() }.into(),
         ]
     }

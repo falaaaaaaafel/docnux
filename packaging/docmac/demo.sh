@@ -3,7 +3,8 @@
 #   demo.sh          make “~/DocMac demo” and open DocMac on it
 #   demo.sh check    after cleaning: is everything that must stay still there?
 #   demo.sh remove   delete “~/DocMac demo”
-# The Uninstaller still lists your real apps. Search for “Demo” there and remove only what you find. Leave the scheduled scan off.
+# The Uninstaller still lists your real apps. Search for “Demo” there and remove only what you find. Startup, Permissions,
+# Maintenance and what needs a password also work on your real Mac. Leave the scheduled scan off.
 set -eu
 D="${DOCMAC_DEMO:-$HOME/DocMac demo}"
 APP="${DOCMAC_APP:-/Applications/DocMac.app}"
@@ -63,9 +64,17 @@ put 310 5 "$S/Code/CachedData/code.bin"
 put 420 4 "$S/Slack/Cache/files.bin"
 put 2600 12 "$L/Developer/Xcode/DerivedData/Weather-demo/Build.bin"
 put 380 50 .npm/_cacache/content.bin
+# what a browser remembers: never ticked
+put 42 2 "$S/Google/Chrome/Default/History"
+put 3 2 "$S/Google/Chrome/Default/Network/Cookies"
+put 6 2 "$S/Google/Chrome/Default/Sessions/Tabs_1"
 # these go to Quarantine
 put 620 30 "$C/com.example.music/stream.bin"
 put 130 20 "$L/Logs/Paint Demo/paint.log"
+put 64 20 .claude/debug/session.txt
+plist "$L/LaunchAgents/com.demogone.helper.plist" Label com.demogone.helper Program "/Applications/Demo that is gone.app/Contents/MacOS/helper"
+echo "<plist><dict><key>half" > "$L/Preferences/com.demogone.editor.plist"
+touch -t 202501010900 "$L/LaunchAgents/com.demogone.helper.plist" "$L/Preferences/com.demogone.editor.plist"
 put 760 9 .Trash/Old\ project.zip
 put 420 200 Projects/old-site/node_modules/react/index.js
 echo '{ "name": "old-site" }' > Projects/old-site/package.json; touch -t 202501010900 Projects/old-site/package.json
@@ -78,7 +87,7 @@ i=0; for f in "Bali, sunrise" "Bali, rice fields" "Bali, the ferry" "Birthday" "
 put 118 150 Downloads/Installer.dmg
 put 252 260 Downloads/debian-12.iso
 put 176 200 Downloads/Fonts.zip
-put 85 220 Downloads/Slides.zip
+put 85 220 Downloads/Slides.zip; cp -p Downloads/Slides.zip "Downloads/Slides (1).zip"; cp -p Downloads/Fonts.zip "Downloads/Fonts (1).zip"
 for t in 09.14.02 09.20.41 16.03.55; do put 3 120 "Desktop/Screenshot 2026-03-02 at $t.png"; done
 put 48 300 Documents/Report\ 2025.pdf; cp -p Documents/Report\ 2025.pdf Downloads/Report\ 2025\ copy.pdf
 put 96 310 Pictures/Album.zip; cp -p Pictures/Album.zip Documents/Album.zip
@@ -111,7 +120,8 @@ keep "$L/Messages/chat.db" messages
 keep "$L/Keychains/login.keychain-db" keychain
 keep "$L/Mail/V10/message.emlx" mail
 keep "$L/Safari/Bookmarks.plist" bookmarks
-keep "$L/Preferences/com.example.app.plist" settings
+keep "$L/Preferences/com.example.app.plist" '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>'
+for f in "Login Data" "Web Data" Bookmarks; do keep "$S/Google/Chrome/Default/$f" browser; done
 keep "$S/Slack/storage.json" settings
 keep "$S/Code/User/settings.json" settings
 keep .ssh/id_ed25519 key
@@ -126,7 +136,10 @@ touch "$C/com.example.notes/notes.sqlite"
 keep Documents/Novel.txt novel
 printf '%s' "$kept" | while read -r f; do shasum -a 256 "$f"; done > .docmac-demo
 # makes DocMac show the locked folders of the demo
-keep "$S/com.apple.TCC/TCC.db" demo
+mkdir -p "$S/com.apple.TCC"
+sqlite3 "$S/com.apple.TCC/TCC.db" "create table access(service, client, client_type, auth_value, indirect_object_identifier);
+insert into access values ('kTCCServiceCamera', 'com.example.paintdemo', 0, 2, 'UNUSED'), ('kTCCServiceMicrophone', 'com.example.paintdemo', 0, 2, 'UNUSED'), ('kTCCServiceMicrophone', 'com.example.radiodemo', 0, 2, 'UNUSED'),
+('kTCCServiceSystemPolicyDocumentsFolder', 'com.example.notesdemo', 0, 2, 'UNUSED'), ('kTCCServiceAddressBook', 'com.example.notesdemo', 0, 2, 'UNUSED'), ('kTCCServiceAppleEvents', 'com.example.notesdemo', 0, 2, 'com.apple.finder');"
 
 echo "Made $D. DocMac opens on it now. Quit any other DocMac first."
 open -n -a "$APP" --env HOME="$D" ${DOCMAC_PAGE:+--env DOCNUX_PAGE="$DOCMAC_PAGE"}

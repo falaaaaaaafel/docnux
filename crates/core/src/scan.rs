@@ -407,6 +407,7 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<Str
         Source::BuildArtifacts => (special_items(rule, d, o, now), vec![paths::home()], GuardMode::Artifact),
         _ => (special_items(rule, d, o, now), vec![], GuardMode::None),
     };
+    keep_whole(&mut items);
     if items.is_empty() { return None; }
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     let bytes: u64 = items.iter().map(|i| i.bytes).sum();
@@ -416,6 +417,12 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<Str
     Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope,
         regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use,
         hold: if rule.view { Hold::ViewOnly } else { Hold::None }, direct: rule.direct, manual: rule.manual, procs, seen: now })
+}
+
+/// A database is not offered without the files that belong to it, nor they without it.
+pub fn keep_whole(items: &mut Vec<Item>) {
+    let all: HashSet<PathBuf> = items.iter().filter_map(|i| if let Target::Path(p) = &i.target { Some(p.clone()) } else { None }).collect();
+    items.retain(|i| if let Target::Path(p) = &i.target { crate::sqlite::whole(p, &all) } else { true });
 }
 
 pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> { scan_at(rules, d, o, pr, crate::fmt::now()) }

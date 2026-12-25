@@ -103,6 +103,24 @@ fn restore_never_overwrites_a_newer_file() {
 }
 
 #[test]
+fn a_database_comes_back_only_with_its_own_files() {
+    let (h, _g) = home();
+    let (db, wal) = (h.join("app/cookies.sqlite"), h.join("app/cookies.sqlite-wal"));
+    let sql = "SQLite format 3\0 and its pages";
+    put(db.clone(), sql); put(wal.clone(), "newest");
+    // whatever order they were moved in
+    let mut q = quarantine::new_batch("t");
+    for p in [&wal, &db] { quarantine::stash(&mut q, p, 1).unwrap(); }
+    quarantine::commit(&q);
+    put(db.clone(), sql);
+    let r = quarantine::restore(q.id).unwrap();
+    assert!((r.done, r.kept) == (0, 2) && !wal.exists());
+    fs::remove_file(&db).unwrap();
+    let r = quarantine::restore(q.id).unwrap();
+    assert!((r.done, r.kept) == (2, 0) && fs::read_to_string(&wal).unwrap() == "newest");
+}
+
+#[test]
 fn round_trip_across_filesystems_keeps_modes_dates_and_links() {
     use std::os::unix::fs::MetadataExt;
     let (h, _g) = home();

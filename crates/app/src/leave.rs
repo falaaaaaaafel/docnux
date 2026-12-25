@@ -37,8 +37,9 @@ pub fn rule(ui: &MainWindow, st: &mut State, id: &str) {
 }
 
 pub fn add(ui: &MainWindow, st: &mut State, v: Vec<Entry>) {
+    if v.is_empty() { return; }
     // a cleanup has its list already
-    if v.is_empty() || moving(ui) || ui.global::<AppState>().get_scan_state() == 3 || ui.global::<AppState>().get_app_working() { return; }
+    if moving(ui) || ui.global::<AppState>().get_scan_state() == 3 || ui.global::<AppState>().get_app_working() { toast(ui, st, "Not added, because something is being removed right now. Try again in a moment"); return; }
     let what = if let [e] = &v[..] { e.name.clone() } else { format!("{} items", v.len()) };
     for e in v { if let Err(e) = ignore::add(e) { toast(ui, st, &format!("Not added: {e}")); return; } }
     show(ui);
@@ -51,6 +52,8 @@ pub fn add(ui: &MainWindow, st: &mut State, v: Vec<Entry>) {
     st.findings.retain_mut(|f| {
         let n = f.items.len();
         f.items.retain(|i| match &i.target { scan::Target::Path(p) => os::offered(p), _ => true });
+        scan::keep_whole(&mut f.items);
+        if left.any_app(&f.procs) { return false; }
         f.bytes = f.items.iter().map(|i| i.bytes).sum(); f.files = f.items.iter().map(|i| i.files).sum();
         !left.rule(&f.id) && (n == 0 || !f.items.is_empty())
     });
@@ -83,5 +86,5 @@ pub fn clear(ui: &MainWindow, st: &mut State) {
 }
 /// Files and folders that were picked in the dialog of macOS.
 pub fn picked(v: Vec<PathBuf>) {
-    post(move |ui, st| { let v = v.into_iter().filter_map(|p| Some(Entry { kind: Kind::Path, name: files::name(&p), id: p.to_str()?.into() })).collect(); add(ui, st, v); });
+    post(move |ui, st| { let v = v.iter().filter_map(|p| ignore::path(p)).collect(); add(ui, st, v); });
 }

@@ -4,6 +4,7 @@
 //! app is killed half way or the disk is too full to write the final `manifest.json`.
 use crate::{fmt, guard, paths, walk};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::io::{self, Write};
 #[cfg(not(target_os = "macos"))]
 use std::os::unix::fs::MetadataExt;
@@ -220,11 +221,14 @@ pub fn restore_in(store: Store, id: i64) -> Result<Restored, String> {
     // A service of the whole Mac comes last, and only when all it may run is back. Otherwise the system would start
     // whatever stands in the place of its program now
     let service = |e: &Entry| store == Store::Locked && e.orig.starts_with("/Library/LaunchDaemons");
-    all.sort_by_key(service);
+    // and a file that belongs to a database after that
+    all.sort_by_key(|e| (service(e), crate::sqlite::of(&e.orig).is_some()));
+    let of: HashSet<PathBuf> = all.iter().filter(|e| exists(&d.join(&e.stored))).map(|e| e.orig.clone()).collect();
+    let mut back = HashSet::new();
     for e in all {
         let src = d.join(&e.stored);
         if !exists(&src) { continue; }
-        if !(service(&e) && left.iter().any(|l| !service(l))) && put_back(&src, &e.orig).is_ok() { r.done += 1; } else { r.kept += 1; left.push(e); }
+        if !(service(&e) && left.iter().any(|l| !service(l))) && crate::sqlite::fits(&e.orig, &src, &of, &back) && put_back(&src, &e.orig).is_ok() { r.done += 1; back.insert(e.orig); } else { r.kept += 1; left.push(e); }
     }
     if left.is_empty() && tidy(&d) { return Ok(r); }
     // what could not go back must not expire: it may be the only copy

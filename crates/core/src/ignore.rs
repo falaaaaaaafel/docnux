@@ -44,6 +44,10 @@ impl List {
     pub fn app(&self, id: &str) -> bool {
         self.of(Kind::App).any(|a| !a.is_empty() && id.len() >= a.len() && id.as_bytes()[..a.len()].eq_ignore_ascii_case(a.as_bytes()) && (id.len() == a.len() || id.as_bytes()[a.len()] == b'.'))
     }
+    /// Is one of these an app on the list? They are identifiers in lower case, and "com.example.*" is every one that starts so.
+    pub fn any_app(&self, names: &[impl AsRef<str>]) -> bool {
+        names.iter().map(|n| n.as_ref()).any(|n| match n.strip_suffix('*') { Some(s) => s.contains('.') && self.of(Kind::App).any(|a| a.to_lowercase().starts_with(s)), None => self.app(n) })
+    }
     pub fn rule(&self, id: &str) -> bool { self.of(Kind::Rule).any(|r| r == id) }
 
     fn parse(s: &str) -> List { match serde_json::from_str(s) { Ok(entries) => List { entries, broken: false }, Err(_) => List { broken: true, ..List::default() } } }
@@ -84,9 +88,27 @@ pub fn add(new: Entry) -> Result<(), String> {
     v.push(new);
     save(v)
 }
-pub fn add_path(p: &Path) -> Result<(), String> {
-    let id = p.to_str().ok_or("cannot be put on the list")?.to_string();
-    add(Entry { kind: Kind::Path, name: p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned(), id })
+pub fn add_path(p: &Path) -> Result<(), String> { add(path(p).ok_or("cannot be put on the list")?) }
+pub fn path(p: &Path) -> Option<Entry> {
+    let p = as_stored(p);
+    Some(Entry { kind: Kind::Path, name: p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned(), id: p.to_str()?.into() })
+}
+/// A letter such as é can be written in two ways, and a dialog may give the other one than the disk. A scan compares
+/// with what the disk says, so take the names from there.
+fn as_stored(p: &Path) -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    let mut at = PathBuf::new();
+    for c in p.components() {
+        let next = at.join(c);
+        let name = c.as_os_str();
+        at = if name.is_ascii() { next } else {
+            let same = |m: &std::fs::Metadata| std::fs::symlink_metadata(&next).is_ok_and(|n| (n.dev(), n.ino()) == (m.dev(), m.ino()));
+            let all: Vec<PathBuf> = std::fs::read_dir(&at).into_iter().flatten().flatten().filter(|e| e.metadata().is_ok_and(|m| same(&m))).map(|e| e.path()).collect();
+            // a file can have several names. One of them may be exactly this one
+            if all.contains(&next) { next } else { all.into_iter().next().unwrap_or(next) }
+        };
+    }
+    at
 }
 
 /// Take these off the list.
@@ -112,8 +134,22 @@ mod tests {
     fn apps_and_lines() {
         let l = list(&[(Kind::App, "com.example.App"), (Kind::Rule, "shellhist")]);
         assert!(l.app("com.example.app") && l.app("com.example.app.helper") && !l.app("com.example.app2") && !l.app("com.example") && !l.app(""));
+        let any = |n: &str| l.any_app(&["other", n]);
+        assert!(any("com.example.app") && any("com.example.*") && !any("com.example.apple") && !any("example") && !any("app*") && !any("*"));
         assert!(l.rule("shellhist") && !l.rule("shell"));
         assert!(!l.holds(Path::new("com.example.App")));
+    }
+    #[test]
+    fn names_as_the_disk_has_them() {
+        let d = std::env::temp_dir().join(format!("docnux-ignore-{}", std::process::id()));
+        let f = d.join("Caf\u{e9}/x.txt");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, "x").unwrap();
+        assert_eq!(as_stored(&f), f);
+        // the other way to write it is the same file on a Mac, and no file elsewhere
+        let other = d.join("Cafe\u{301}/x.txt");
+        assert_eq!(as_stored(&other), if cfg!(target_os = "macos") { f } else { other });
+        std::fs::remove_dir_all(&d).unwrap();
     }
     #[test]
     fn a_damaged_list_is_not_an_empty_one() {

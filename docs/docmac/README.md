@@ -14,7 +14,7 @@ One scan shows what takes up space, rates every item by how likely you are to mi
 
 Free, open source, no account, no ads, no telemetry. It asks for an administrator only when you remove something that needs one, and then macOS asks, not DocMac.
 
-<img src="screens/smart.webp" alt="Smart Care: every finding in one list, and a receipt with the total">
+<img src="screens/smart.webp" alt="Smart Care: five cards for cleanup, protection, performance, applications and files, and a receipt with one Run button">
 
 ## Install
 
@@ -52,10 +52,20 @@ macOS asks separately about Desktop, Documents and Downloads, when you open a pa
 ## Your first clean
 
 1. Press **Start scan**. The scan only reads.
-2. Look at the selection. Click a category to see why it got its rating, and which files are in it.
-3. Not sure yet? Turn on **Settings → Dry run** to see the result without deleting anything.
-4. Press **Clean**.
+2. **Smart Care** shows a card for each part. **Review** opens what it found. In Cleanup, click a category to see why it got its rating, and which files are in it.
+3. Not sure yet? Turn on **Settings → Dry run** to see the result without changing anything.
+4. Press **Run**. It does everything that has a tick.
 5. Miss something? Open **Quarantine** and press **Restore**.
+
+| Card | What it does | Ticked at first |
+|---|---|---|
+| Cleanup | Removes what you selected in System Junk and Privacy | Yes, with what DocMac rates as safe |
+| Protection | Looks at FileVault, Gatekeeper and System Integrity Protection. With ClamAV installed, also for malware in Downloads, Desktop and the launch folders. | Only looks |
+| Performance | Runs the tasks you picked in Maintenance | No, because macOS asks for a password |
+| Applications | Looks for [updates](#updates) | Only looks |
+| Files | Moves extra copies of files in Downloads to Quarantine | No, because these are your files |
+
+DocMac remembers what you tick. You can switch off the last four in **Settings → Parts of Smart Care**.
 
 ## Tour
 
@@ -64,7 +74,7 @@ The pictures use a made-up home folder.
 <table>
 <tr>
 <td width="50%"><img src="screens/junk.webp" alt="System Junk: caches, logs, Xcode data and simulators with their rating and size"><br><b>System Junk</b><br>Caches, logs, Xcode data, Homebrew downloads and forgotten build folders. <b>Pick by size</b> selects just enough to free what you need.</td>
-<td width="50%"><img src="screens/privacy.webp" alt="Privacy: browser caches and shell history"><br><b>Privacy</b><br>Browser caches, saved windows and shell history. History is never picked for you.</td>
+<td width="50%"><img src="screens/privacy.webp" alt="Privacy: browser caches and shell history"><br><b>Privacy</b><br>Browser caches, history, cookies and recent items. History and cookies are never picked for you. A second tab shows <a href="#permissions">what apps may do</a>.</td>
 </tr>
 <tr>
 <td><img src="screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside.</td>
@@ -72,7 +82,7 @@ The pictures use a made-up home folder.
 </tr>
 <tr>
 <td><img src="screens/media.webp" alt="Media and Downloads: old installers, archives and screenshots"><br><b>Media & Downloads</b><br>Old screenshots, disk images, archives and downloads you forgot about.</td>
-<td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept.</td>
+<td><img src="screens/dupes.webp" alt="Duplicates: groups of identical files, one marked Keep"><br><b>Duplicates</b><br>Compared by full content, not by name. One copy is always kept. A second tab finds photos that look nearly the same, and ticks none of them.</td>
 </tr>
 <tr>
 <td><img src="screens/apps.webp" alt="Uninstaller: four apps ticked, and a receipt that adds them up"><br><b>Uninstaller</b><br>One app or many, with everything they left on your Mac. [More below](#uninstalling).</td>
@@ -86,9 +96,21 @@ The pictures use a made-up home folder.
 
 **Picking many at once.** Tick rows one by one, or hold **Shift** and click to tick every row in between. **Select all** takes the whole list. The Uninstaller offers it only after you searched or filtered.
 
-There is also **Malware** (with ClamAV, if you install it), **Startup** (what apps run in the background, yours and system-wide), **Updates** (macOS and Homebrew, only listed) and **History**.
+There is also **Malware** (with ClamAV, if you install it), **Startup** (what apps run in the background, yours and system-wide), **Maintenance** (empties the DNS cache, makes the Spotlight index anew, thins out local Time Machine snapshots) and **History**.
 
-Closing the window hides DocMac. It stays in the menu bar and in the Dock until you quit it with ⌘Q.
+**Leave it alone.** Right-click a row and choose **Always leave alone**, and DocMac never offers it again. **Settings → Ignore list** shows what is on it, and takes files, folders and apps too. A right-click also shows a file in Finder, or opens it in Quick Look.
+
+### In the menu bar
+
+Closing the window hides DocMac. It stays in the menu bar and in the Dock until you quit it with ⌘Q. The menu shows processor, memory, disk, battery and network, and the apps that use the most, with a way to quit them. In Settings you choose what stands next to the icon. DocMac tells you when the disk is nearly full or memory runs out, and offers to clean up after an app you moved to the Trash. You can turn that off.
+
+### Permissions
+
+**Privacy → Permissions** lists which app may use the camera, the microphone, your files, other apps and more. Tick what you want to take back. The app then has to ask again. A few, such as those of DocMac itself, can only be changed in System Settings, and the page opens it for you. The list needs Full Disk Access.
+
+### Updates
+
+DocMac lists what waits for macOS, Homebrew, App Store apps, and apps that say where their maker publishes new versions. It only looks: **Open** takes you to the place where you update. Some apps cannot be checked, because they do not say it anywhere. The page counts those, so “no updates found” never pretends to be more.
 
 ## Uninstalling
 
@@ -108,6 +130,9 @@ Then one question lists all of them, with their files. An app stays when a syste
 - **Reset this app…** moves all data of an app away and keeps the app, so it starts like new.
 - **Leftovers** lists files of apps that are no longer on your Mac. DocMac never ticks these for you.
 - **Rarely used** shows apps you have not opened for six months, according to macOS.
+- **Plug-ins** lists sounds, previews, screen savers, panes of System Settings and similar, which rarely come with a way to remove them. Audio drivers are not in the list.
+- Sort by **Maker** or **Source** to see all apps of one company, or all from the App Store.
+- Drag an app to the Trash yourself, and DocMac tells you what it left behind while it runs. Nothing goes until you confirm it.
 
 ### When something still runs
 
@@ -138,12 +163,12 @@ What only an administrator may move goes to a second, locked Quarantine in `/Lib
 The first rule: **when DocMac cannot tell, it leaves the file alone.**
 
 - **Only a short list is deleted at once.** These are caches that a known app makes again, such as Chrome's or Xcode's build data, and only while that app is closed. Everything else goes to Quarantine for at least 30 days. The list is in **[What DocMac cleans](what-it-cleans.md)**.
-- **Never touched:** passwords and keys (Keychain, `~/.ssh`, `~/.gnupg`, password managers, wallets), photo libraries (Photos, Aperture, Lightroom, Capture One), mail, Messages, contacts, calendars and Safari data.
-- **Only shown:** iPhone and iPad backups, and attachments in Messages. DocMac tells you their size and opens Finder or Messages, where you can delete them.
+- **Never touched:** passwords saved in a browser, payment cards, passwords and keys (Keychain, `~/.ssh`, `~/.gnupg`, password managers, wallets), photo libraries (Photos, Aperture, Lightroom, Capture One), mail, Messages, contacts, calendars and Safari data.
+- **Only shown:** iPhone and iPad backups, attachments in Messages, Safari history and Ollama models. DocMac tells you their size, and where you can delete them.
 - **Nothing in the cloud.** iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing and similar folders are skipped wherever they are, because a file deleted there disappears from all your devices. That includes Desktop and Documents, if iCloud keeps them.
 - **Nothing that is in use, and nothing that changed.** Before each file goes, DocMac looks which apps run, which files are open, and whether anyone wrote to it since the scan.
 - **Whole or not at all.** Apps, photo libraries and other packages are never taken apart. If one file in a folder is locked, someone else's, or possibly a password, the whole folder stays.
-- **Only your home folder**, except when you uninstall. Then a list of allowed places applies, and system folders are not on it. macOS's own apps cannot be picked at all.
+- **Only your home folder**, except when you uninstall something, or tick old system caches and logs yourself. Then a list of allowed places applies, and the folders of macOS are not on it. macOS's own apps cannot be picked at all.
 - **The administrator part trusts nobody.** macOS runs it from a checked copy of DocMac that no other program can change. It looks at every path again, moves files instead of deleting them, and quits.
 - **Restoring never overwrites** a newer file. What cannot go back stays in Quarantine until you delete it yourself.
 
@@ -161,7 +186,8 @@ The first rule: **when DocMac cannot tell, it leaves the file alone.**
 - **Updates from Homebrew** are the ones Homebrew already knew about. DocMac does not run `brew update` for you.
 - **Free space can lag behind.** Time Machine keeps snapshots of deleted files for up to a day. Quarantined files take up space until they expire or you empty Quarantine.
 - **Heat is a level, not degrees.** macOS does not tell apps the temperature.
-- Docker, virtual machines and system caches are left alone.
+- **It does not take apps apart.** Removing languages or the Intel half of an app changes the app itself, and the next update brings it all back.
+- Docker, virtual machines and the caches of macOS itself are left alone.
 
 ## Command line
 
@@ -218,7 +244,9 @@ Quit DocMac with ⌘Q and open it again. If DocMac is in the list twice, or came
 <details>
 <summary><b>Does it send anything over the network?</b></summary>
 
-No usage data, ever. It looks up one domain name to test DNS in Mac Doctor. Listing updates runs `softwareupdate`, which contacts Apple, and `brew outdated`.
+No usage data, ever. It looks up one domain name to test DNS in Mac Doctor.
+
+Looking for updates, also as part of Smart Care, runs `softwareupdate`, which contacts Apple, and `brew outdated`. It also asks the App Store about apps that came from there, and reads the list of versions that other makers publish. Those servers see your internet address and which app is asked about, as when the app looks for updates itself. Turn that off with **Settings → Ask app makers for new versions**.
 </details>
 
 <details>

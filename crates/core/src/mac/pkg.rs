@@ -53,7 +53,7 @@ fn real(p: &Path) -> Option<PathBuf> {
 pub fn of<'a>(app: &Path, bundle: &str, all: &'a [Pkg]) -> Vec<&'a Pkg> {
     let id = bundle.to_lowercase();
     let named = |p: &str| id.matches('.').count() >= 2 && p.to_lowercase().strip_prefix(&id).is_some_and(|r| r.is_empty() || r.starts_with('.'));
-    all.iter().filter(|p| valid_id(&p.id)).filter(|p| p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
+    all.iter().filter(|p| valid_id(&p.id)).filter(|p| !app.as_os_str().is_empty() && p.files.iter().any(|f| f.starts_with(app)) || named(&p.id)).collect()
 }
 
 /// Another app that is still here and came with the same packages. It may need the same files.

@@ -294,10 +294,6 @@ msgid "Ready to install"
 msgstr "Siap dipasang"
 
 #: ui/pages.slint
-msgid "Freed so far"
-msgstr "Total dibebaskan"
-
-#: ui/pages.slint
 msgid "in {n} cleanup"
 msgid_plural "in {n} cleanups"
 msgstr[0] "dalam {n} pembersihan"
@@ -1047,10 +1043,6 @@ msgid "Your cleanups will be listed here."
 msgstr "Pembersihan Anda akan tercatat di sini."
 
 #: ui/pages.slint
-msgid "Freed"
-msgstr "Dibebaskan"
-
-#: ui/pages.slint
 msgid "Cleanups"
 msgstr "Pembersihan"
 
@@ -1567,10 +1559,6 @@ msgid_plural "Delete {n} items for good?"
 msgstr[0] "Hapus {n} item secara permanen?"
 
 #: ui/app.slint
-msgid "Quarantine is off in Settings, so you will not be able to restore them."
-msgstr "Karantina dimatikan di Pengaturan, jadi item ini tidak bisa dipulihkan."
-
-#: ui/app.slint
 msgid "The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good."
 msgid_plural "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good."
 msgstr[0] "Aplikasi dihapus. Karantina dimatikan di Pengaturan, jadi file sisanya dihapus permanen."
@@ -1660,10 +1648,6 @@ msgid "Take {} off the ignore list"
 msgstr "Keluarkan {} dari daftar abaikan"
 
 #: ui/app.slint
-msgid "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
-msgstr "Letaknya di disk lain, jadi Karantina tidak bisa menyimpannya. Anda tidak akan bisa memulihkannya."
-
-#: ui/app.slint
 msgid "Maintenance"
 msgstr "Perawatan"
 
@@ -1751,10 +1735,6 @@ msgstr "Tidak ada"
 #: ui/pages.slint
 msgid "Warnings"
 msgstr "Peringatan"
-
-#: ui/pages.slint
-msgid "When the disk is nearly full or memory runs out"
-msgstr "Saat disk hampir penuh atau memori habis"
 
 #: ui/state.slint
 msgid "{} free"
@@ -2192,10 +2172,6 @@ msgid_plural "{n} security settings need a look"
 msgstr[0] "{n} pengaturan keamanan perlu dilihat"
 
 #: ui/pages.slint
-msgid "The security settings cannot be read"
-msgstr "Pengaturan keamanan tidak bisa dibaca"
-
-#: ui/pages.slint
 msgid "The security settings are fine"
 msgstr "Pengaturan keamanan sudah baik"
 
@@ -2285,3 +2261,62 @@ msgstr "Sudah mencari di Unduhan"
 #: ui/pages.slint
 msgid "Looked in your personal folders"
 msgstr "Sudah mencari di folder pribadi Anda"
+
+#: ui/pages.slint
+msgid "A full disk, little memory, and what an app in the Trash left behind"
+msgstr "Disk penuh, memori menipis, dan sisa aplikasi yang masuk Sampah"
+
+#: ui/pages.slint
+msgid "Cleaned so far"
+msgstr "Total dibersihkan"
+
+#: ui/pages.slint
+msgid "Cleaned"
+msgstr "Dibersihkan"
+
+#: ui/pages.slint
+msgid "{n} security setting cannot be read"
+msgid_plural "{n} security settings cannot be read"
+msgstr[0] "{n} pengaturan keamanan tidak bisa dibaca"
+
+#: ui/pages.slint
+msgid "Cannot look into {}"
+msgstr "Tidak bisa melihat isi {}"
+
+#: ui/pages.slint
+msgid "Allow it in System Settings, Privacy & Security."
+msgstr "Izinkan di Pengaturan Sistem, Privasi & Keamanan."
+
+#: ui/pages.slint
+msgid "You are not allowed to read it."
+msgstr "Anda tidak punya izin untuk membacanya."
+
+#: ui/pages.slint
+msgid "The last scan did not finish. These were found before."
+msgstr "Pemindaian terakhir tidak selesai. Ini temuan sebelumnya."
+
+#: ui/app.slint
+msgid "It is on another disk, where Quarantine cannot keep it. You will not be able to restore it."
+msgid_plural "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
+msgstr[0] "Letaknya di disk lain, sehingga Karantina tidak bisa menyimpannya. Anda tidak akan bisa memulihkannya."
+
+#: ui/app.slint
+msgid "Quarantine is off in Settings, so you will not be able to restore it."
+msgid_plural "Quarantine is off in Settings, so you will not be able to restore them."
+msgstr[0] "Karantina dimatikan di Pengaturan, sehingga Anda tidak akan bisa memulihkannya."
+
+#: ui/app.slint
+msgid "The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."
+msgstr "Snapshot lokal Time Machine ikut dihapus. Isinya berkas Anda seperti beberapa jam terakhir. Cadangan di disk lain tetap ada."
+
+#: ui/state.slint
+msgid "No answer from {}. Try again later."
+msgstr "{} tidak menjawab. Coba lagi nanti."
+
+#: ui/state.slint
+msgid "Only macOS and Homebrew were asked"
+msgstr "Hanya macOS dan Homebrew yang ditanya"
+
+#: ui/pages.slint
+msgid "Nothing is waiting where there was an answer."
+msgstr "Tidak ada yang menunggu dari yang sudah menjawab."

@@ -51,7 +51,7 @@ pub fn build() -> Vec<Rule> {
     r.push(whole("sys-broken", "Broken system services", "They start with the Mac, but their program is gone.", Cache, system::services));
     r.push(rule("broken-login", "Broken login items", "They start when you log in, but their program is gone.", Cache, User, 0.3, 0.1)
         .special(Source::Found { roots: vec![super::service::own()], find: broken::agents, guard: GuardMode::Child }).age(1.0));
-    r.push(rule("broken-prefs", "Broken settings files", "Neither macOS nor their app can read these any more.", Cache, User, 0.3, 0.1)
+    r.push(rule("broken-prefs", "Broken settings files", "Empty or damaged, so macOS cannot read them any more.", Cache, User, 0.3, 0.1).manual()
         .special(Source::Found { roots: vec![l.join("Preferences")], find: broken::prefs, guard: GuardMode::Child }).age(1.0));
     r.push(rule("ios-update", "iPhone and iPad updates", "Update files that were downloaded for a device.", Packages, User, 0.85, 0.05)
         .roots(["iPhone", "iPad", "iPod"].iter().map(|d| l.join(format!("iTunes/{d} Software Updates"))).collect()).filter(Filter::Ext(&[".ipsw"])));

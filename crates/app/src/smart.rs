@@ -44,11 +44,11 @@ fn protection(ui: &MainWindow) {
     if a.get_guard_busy() { return; }
     a.set_guard_busy(true);
     std::thread::spawn(|| {
-        let (bad, all) = os::security();
+        let (bad, good, lost) = os::security();
         let places = if malware::clamav_available() { os::quick_places() } else { vec![] };
         post(move |ui, st| {
             let a = ui.global::<AppState>();
-            a.set_guard_busy(false); a.set_guard_bad(bad as i32); a.set_guard_all(all as i32);
+            a.set_guard_busy(false); a.set_guard_done(true); a.set_guard_bad(bad as i32); a.set_guard_good(good as i32); a.set_guard_lost(lost as i32);
             if !places.is_empty() { start_malware(ui, st, places, false); }
         });
     });
@@ -107,15 +107,16 @@ pub fn run(ui: &MainWindow, st: &mut State) {
         tasks: if on(PERFORMANCE) { care::ticked(ui) } else { vec![] },
     };
     if w.rules.is_empty() && w.copies.is_empty() && w.tasks.is_empty() { return; }
-    // all questions come first, so that nothing is half done while one waits
+    // One question for all of it. A second one in the same place could be answered by a double click on the first
     let (far, dry) = (far(&w.rules), st.cfg.dry_run);
     let snaps = w.tasks.contains(&care::SNAPSHOTS) && !dry;
-    let last = move |ui: &MainWindow, st: &mut State| if snaps { ask(ui, st, 8, "", Ask::Files(1, Box::new(move |ui, st| go(ui, st, w)))) } else { go(ui, st, w) };
-    if far > 0 && !dry { ask(ui, st, 7, "", Ask::Files(far, Box::new(last))) } else { last(ui, st) }
+    let run = move |ui: &MainWindow, st: &mut State| go(ui, st, w);
+    if far > 0 && !dry { ask(ui, st, 7, "", Ask::Files(far, Box::new(run))); ui.global::<AppState>().set_ask_snaps(snaps); }
+    else if snaps { ask(ui, st, 8, "", Ask::Files(1, Box::new(run))) } else { run(ui, st) }
 }
 
 fn go(ui: &MainWindow, st: &mut State, w: Work) {
-    if busy(ui) { return; }
+    if busy(ui) { toast(ui, st, BUSY); return; }
     let a = ui.global::<AppState>();
     let (cfg, d, dry) = (st.cfg.clone(), st.distro.clone(), st.cfg.dry_run);
     // each list is locked on its own page as well

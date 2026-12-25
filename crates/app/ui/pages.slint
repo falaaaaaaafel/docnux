@@ -72,7 +72,7 @@ component RulePage inherits Page {
             Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
             Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
             Fact { label: @tr("Updates"); value: AppState.upd-busy ? "…" : AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.upd-busy ? @tr("Checking…") : !AppState.upd-done ? @tr("After a scan") : AppState.upd-rows.length == 0 ? @tr("Up to date") : @tr("Ready to install"); }
-            Fact { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+            Fact { label: @tr("Cleaned so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
         }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
@@ -145,19 +145,19 @@ export component CardsPage inherits Page {
                     sub: root.scanning ? "" : AppState.to-review || !AppState.tidy ? @tr("Review shows all that was found, also what is not selected") : "";
                     value: AppState.scan-state == 2 && AppState.selected-count > 0 ? AppState.selected-text : ""; }
                 if AppState.smart-show[1] : PartCard { part: 1; icon: Ic.shield;
-                    tone: AppState.mal-rows.length > 0 ? 3 : AppState.guard-busy ? 0 : AppState.guard-bad > 0 || (!AppState.mal-busy && AppState.mal-error != "") ? 2 : AppState.mal-busy || AppState.guard-all == 0 ? 0 : 1;
-                    text: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : AppState.guard-busy ? @tr("Checking the security settings") : AppState.guard-bad > 0 ? @tr("{n} security setting needs a look" | "{n} security settings need a look" % AppState.guard-bad) : AppState.guard-all == 0 ? @tr("The security settings cannot be read") : @tr("The security settings are fine");
-                    sub: AppState.guard-busy ? "" : !root.mal ? @tr("Malware is not checked, because ClamAV is not installed") : AppState.mal-busy ? @tr("Looking for malware…") : AppState.mal-error != "" ? @tr("The check for malware did not finish") : !AppState.mal-done ? "" : AppState.mal-where == "" ? @tr("Checked for malware: your home folder") : @tr("Checked for malware: {}", AppState.mal-where); }
+                    tone: AppState.mal-rows.length > 0 ? 3 : AppState.guard-busy || !AppState.guard-done ? 0 : AppState.guard-bad > 0 || (!AppState.mal-busy && AppState.mal-error != "") ? 2 : AppState.mal-busy || AppState.guard-lost > 0 ? 0 : 1;
+                    text: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : AppState.guard-busy ? @tr("Checking the security settings") : !AppState.guard-done ? @tr("Not checked yet") : AppState.guard-bad > 0 ? @tr("{n} security setting needs a look" | "{n} security settings need a look" % AppState.guard-bad) : AppState.guard-lost > 0 ? @tr("{n} security setting cannot be read" | "{n} security settings cannot be read" % AppState.guard-lost) : @tr("The security settings are fine");
+                    sub: AppState.guard-busy || !AppState.guard-done ? "" : !root.mal ? @tr("Malware is not checked, because ClamAV is not installed") : AppState.mal-busy ? @tr("Looking for malware…") : AppState.mal-error != "" ? @tr("The check for malware did not finish") : !AppState.mal-done ? "" : AppState.mal-where == "" ? @tr("Checked for malware: your home folder") : @tr("Checked for malware: {}", AppState.mal-where); }
                 if AppState.smart-show[2] : PartCard { part: 2; can: true; locked: root.hold; icon: Ic.construction;
                     text: AppState.care-busy ? @tr("Working…") : AppState.care-count == 0 ? @tr("Nothing selected") : AppState.care-text();
                     sub: @tr("macOS asks for the password of an administrator."); }
                 if AppState.smart-show[3] : PartCard { part: 3; icon: Ic.apps;
-                    tone: AppState.upd-busy || !AppState.upd-done ? 0 : AppState.upd-rows.length > 0 ? 4 : AppState.upd-silent + AppState.upd-failed > 0 ? 0 : 1;
-                    text: AppState.upd-busy ? @tr("Asking macOS, Homebrew and app makers") : !AppState.upd-done ? @tr("Not checked yet") : AppState.upd-rows.length > 0 ? @tr("{n} update to install" | "{n} updates to install" % AppState.upd-rows.length) : AppState.upd-silent + AppState.upd-failed > 0 ? @tr("No updates found") : @tr("Everything is up to date");
-                    sub: AppState.upd-done && !AppState.upd-busy && AppState.upd-asked + AppState.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", AppState.upd-asked - AppState.upd-failed, AppState.upd-silent + AppState.upd-failed) : ""; }
+                    tone: AppState.upd-busy || !AppState.upd-done ? 0 : AppState.upd-rows.length > 0 ? 4 : AppState.upd-sure ? 1 : 0;
+                    text: AppState.upd-busy ? @tr("Asking macOS, Homebrew and app makers") : !AppState.upd-done ? @tr("Not checked yet") : AppState.upd-rows.length > 0 ? @tr("{n} update to install" | "{n} updates to install" % AppState.upd-rows.length) : AppState.upd-sure ? @tr("Everything is up to date") : @tr("No updates found");
+                    sub: AppState.upd-done && !AppState.upd-busy ? AppState.upd-who() : ""; }
                 if AppState.smart-show[4] : PartCard { part: 4; can: true; locked: root.hold; icon: Ic.content-copy;
-                    text: AppState.dupe-busy ? @tr("Comparing files") : !AppState.files-done ? @tr("Not checked yet") : AppState.files-found == 0 ? @tr("No duplicates") : @tr("{n} copy selected" | "{n} copies selected" % AppState.files-count);
-                    sub: AppState.dupe-busy || !AppState.files-done ? "" : AppState.files-found == 0 ? (AppState.files-part ? @tr("Looked in Downloads") : @tr("Looked in your personal folders")) : AppState.files-part ? @tr("In Downloads. One of each stays") : @tr("In your folders. One of each stays");
+                    text: AppState.dupe-busy ? @tr("Comparing files") : !AppState.files-done ? @tr("Not checked yet") : AppState.files-found == 0 ? (AppState.files-shut != "" ? @tr("Cannot look into {}", AppState.files-shut) : @tr("No duplicates")) : @tr("{n} copy selected" | "{n} copies selected" % AppState.files-count);
+                    sub: AppState.dupe-busy || !AppState.files-done ? "" : AppState.files-found == 0 ? (AppState.files-shut != "" ? @tr("Allow it in System Settings, Privacy & Security.") : AppState.files-part ? @tr("Looked in Downloads") : @tr("Looked in your personal folders")) : AppState.files-part ? @tr("In Downloads. One of each stays") : @tr("In your folders. One of each stays");
                     value: !AppState.dupe-busy && AppState.files-count > 0 ? AppState.files-text : ""; }
             }
         }
@@ -165,7 +165,7 @@ export component CardsPage inherits Page {
         if root.facts : HorizontalLayout { width: root.lw; height: 91px; vertical-stretch: 0; padding-left: 4px; padding-bottom: 8px; spacing: 16px;
             Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
             Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
-            Fact { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+            Fact { label: @tr("Cleaned so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
         }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
@@ -342,8 +342,8 @@ export component DupesPage inherits Page {
         if AppState.dupe-groups > 0 : Line { width: root.lw; }
         if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } act(what) => { AppState.act(2, i, what); } } }
         if AppState.dupes.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
-            title: AppState.dupe-busy ? (AppState.dupe-tab == 1 ? @tr("Comparing photos") : @tr("Comparing files")) : AppState.dupe-groups > 0 ? @tr("No file matches") : AppState.dupe-done ? (AppState.dupe-tab == 1 ? @tr("No similar photos") : @tr("No duplicates")) : @tr("Nothing scanned yet");
-            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-tab == 1 ? @tr("Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes.") : AppState.dupe-done && !AppState.dupe-busy ? (AppState.dupe-part ? @tr("Every file in Downloads is unique. Scan again to look in all your folders.") : @tr("Every file in your personal folders is unique.")) : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
+            title: AppState.dupe-busy ? (AppState.dupe-tab == 1 ? @tr("Comparing photos") : @tr("Comparing files")) : AppState.dupe-groups > 0 ? @tr("No file matches") : AppState.dupe-done && AppState.dupe-shut != "" ? @tr("Cannot look into {}", AppState.dupe-shut) : AppState.dupe-done ? (AppState.dupe-tab == 1 ? @tr("No similar photos") : @tr("No duplicates")) : @tr("Nothing scanned yet");
+            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-done && !AppState.dupe-busy && AppState.dupe-shut != "" ? (AppState.mac ? @tr("Allow it in System Settings, Privacy & Security.") : @tr("You are not allowed to read it.")) : AppState.dupe-tab == 1 ? @tr("Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes.") : AppState.dupe-done && !AppState.dupe-busy ? (AppState.dupe-part ? @tr("Every file in Downloads is unique. Scan again to look in all your folders.") : @tr("Every file in your personal folders is unique.")) : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupe-groups > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : AppState.dupe-tab == 1 ? @tr("Find similar photos") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
@@ -601,7 +601,7 @@ export component SettingsPage inherits Page {
             }
             if AppState.mac : SetGroup { title: @tr("Menu bar");
                 SetRow { label: @tr("Next to the icon"); sub: @tr("The menu always shows all figures"); Segmented { options: [@tr("Nothing"), @tr("CPU"), @tr("Memory"), @tr("Disk")]; index: AppState.bar-title; picked(i) => { AppState.set-bar-title(i); } } }
-                SetRow { label: @tr("Warnings"); sub: @tr("When the disk is nearly full or memory runs out"); Switch { label: @tr("Warnings"); on: AppState.warn; toggled => { AppState.set-warn(!AppState.warn); } } }
+                SetRow { label: @tr("Warnings"); sub: @tr("A full disk, little memory, and what an app in the Trash left behind"); Switch { label: @tr("Warnings"); on: AppState.warn; toggled => { AppState.set-warn(!AppState.warn); } } }
             }
             if AppState.mac : SetGroup { title: @tr("Updates");
                 SetRow { label: @tr("Ask app makers for new versions"); sub: @tr("Their servers see your internet address, but not who you are"); Switch { label: @tr("Ask app makers for new versions"); on: AppState.ask-makers; toggled => { AppState.set-ask-makers(!AppState.ask-makers); } } }
@@ -697,7 +697,7 @@ export component HistoryPage inherits Page {
             Figure { text: AppState.hist-min; strong: false; } }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("Past cleanups"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Your cleanups will be listed here."); total-label: @tr("Freed"); total: AppState.total-freed; note: @tr("Cleanups"); note-value: AppState.cleans; }
+        title: @tr("Past cleanups"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Your cleanups will be listed here."); total-label: @tr("Cleaned"); total: AppState.total-freed; note: @tr("Cleanups"); note-value: AppState.cleans; }
 }
 
 // ---------- Malware + Updates ----------
@@ -713,24 +713,24 @@ component InfoList inherits VerticalLayout {
 }
 
 export component MalwarePage inherits Page {
-    title: @tr("Malware"); sub: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : @tr("Viruses and unwanted files in your home folder");
+    title: @tr("Malware"); sub: AppState.mal-rows.length > 0 ? (AppState.mal-error != "" && !AppState.mal-busy ? @tr("The last scan did not finish. These were found before.") : @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length)) : @tr("Viruses and unwanted files in your home folder");
     if AppState.mal-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; tag-w: min(200px, root.lw * 0.4); rows: AppState.mal-rows; }
     if AppState.mal-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
         title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Checking your files") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Nothing scanned yet");
         text: !AppState.mal-available ? (AppState.mac ? @tr("Install it with “brew install clamav” and run freshclam, then open DocMac again.") : @tr("Install the clamav package, then open Docnux again.")) : AppState.mal-busy ? (AppState.mac ? @tr("This can take a while. You can keep using DocMac.") : @tr("This can take a while. You can keep using Docnux.")) : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? (AppState.mal-where != "" ? @tr("Looked only in {}. Scan again for your whole home folder.", AppState.mal-where) : @tr("Your home folder looks clean.")) : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Virus scan"); lines: AppState.lines; count: AppState.line-count; empty: AppState.mal-done && AppState.mal-error == "" ? @tr("No threats found") : @tr("The result is listed here.");
-        total-label: @tr("Threats"); total: AppState.mal-done && AppState.mal-error == "" ? AppState.mal-rows.length : "–"; note: AppState.mac ? @tr("DocMac only reports. You decide what to do.") : @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
+        total-label: @tr("Threats"); total: AppState.mal-done && (AppState.mal-error == "" || AppState.mal-rows.length > 0) ? AppState.mal-rows.length : "–"; note: AppState.mac ? @tr("DocMac only reports. You decide what to do.") : @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
         button: AppState.mal-done ? @tr("Scan again") : @tr("Start scan"); icon: AppState.mal-done ? -1 : Ic.search; enabled: AppState.mal-available; act => { AppState.mal-run(); } }
 }
 
 export component UpdatesPage inherits Page {
-    title: @tr("Updates"); sub: AppState.mac ? (AppState.upd-done && !AppState.upd-busy && AppState.upd-asked + AppState.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", AppState.upd-asked - AppState.upd-failed, AppState.upd-silent + AppState.upd-failed) : @tr("What macOS, Homebrew and the makers of your apps have waiting")) : @tr("What your package manager and Flatpak have waiting");
+    title: @tr("Updates"); sub: AppState.mac ? (AppState.upd-done && !AppState.upd-busy && AppState.upd-who() != "" ? AppState.upd-who() : @tr("What macOS, Homebrew and the makers of your apps have waiting")) : @tr("What your package manager and Flatpak have waiting");
     if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; open(i) => { AppState.upd-open(i); } }
     if AppState.upd-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
-        title: AppState.upd-busy ? (AppState.mac ? @tr("Asking macOS, Homebrew and app makers") : @tr("Asking your package manager")) : AppState.upd-done ? (AppState.upd-silent + AppState.upd-failed > 0 ? @tr("No updates found") : @tr("Everything is up to date")) : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : AppState.mac ? @tr("DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself.") : @tr("Docnux only looks. You install updates with your package manager."); }
+        title: AppState.upd-busy ? (AppState.mac ? @tr("Asking macOS, Homebrew and app makers") : @tr("Asking your package manager")) : AppState.upd-done ? (AppState.upd-sure ? @tr("Everything is up to date") : @tr("No updates found")) : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? (AppState.upd-sure ? @tr("There is nothing to install.") : @tr("Nothing is waiting where there was an answer.")) : AppState.mac ? @tr("DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself.") : @tr("Docnux only looks. You install updates with your package manager."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? @tr("There is nothing to install.") : @tr("The result is listed here.");
+        title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? (AppState.upd-sure ? @tr("There is nothing to install.") : @tr("Nothing is waiting where there was an answer.")) : @tr("The result is listed here.");
         total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.mac ? @tr("Open what you want to update. For Homebrew, use “brew upgrade”.") : @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
         button: AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); act => { AppState.upd-refresh(); } }
 }

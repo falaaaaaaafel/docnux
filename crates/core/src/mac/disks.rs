@@ -11,7 +11,8 @@ fn disk(p: &Path) -> bool { p.strip_prefix("/Volumes").is_ok_and(|r| r.component
 
 /// The Trash on `at`, when that is a disk that is plugged in here, that can be written, and that is no backup of Time Machine.
 fn trash(d: &sys::Disk) -> Option<PathBuf> {
-    if !d.local || d.read_only || !disk(&d.at) || d.from.contains("TimeMachine") || ["Backups.backupdb", "backup_manifest.plist"].iter().any(|f| d.at.join(f).exists()) { return None; }
+    // a drive in the cloud can say that it is local, but it does not come from a device
+    if !d.local || d.read_only || !disk(&d.at) || !d.from.starts_with("/dev/") || d.from.contains("TimeMachine") || ["Backups.backupdb", "backup_manifest.plist"].iter().any(|f| d.at.join(f).exists()) { return None; }
     Some(d.at.join(".Trashes").join(paths::uid().to_string()))
 }
 /// Is another disk plugged in? This needs no permission.
@@ -50,6 +51,7 @@ mod tests {
         assert_eq!(trash(&d("/Volumes/USB")), Some(format!("/Volumes/USB/.Trashes/{uid}").into()));
         for at in ["/", "/Volumes", "/System/Volumes/Data", "/Volumes/a/b", "/Users/x"] { assert_eq!(trash(&d(at)), None, "{at}"); }
         assert_eq!(trash(&sys::Disk { local: false, ..d("/Volumes/NAS") }), None);
+        assert_eq!(trash(&sys::Disk { from: "drive@cloud".into(), ..d("/Volumes/Drive") }), None);
         assert_eq!(trash(&sys::Disk { read_only: true, ..d("/Volumes/CD") }), None);
         assert_eq!(trash(&sys::Disk { from: "com.apple.TimeMachine.2026-01-01.backup@/dev/disk5s2".into(), ..d("/Volumes/T") }), None);
     }

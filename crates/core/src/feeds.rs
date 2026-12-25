@@ -88,6 +88,8 @@ pub fn sparkle(xml: &str, have: &str, h: &Host) -> Option<String> {
                 open.pop();
                 if open != ["rss", "channel"] || now.version.is_empty() { continue; }
                 let o = std::mem::take(&mut now);
+                // no version is that long, and there can be very many of them
+                if [&o.version, &o.min, &o.max].iter().any(|v| v.len() > 100) { continue; }
                 let fits = o.channel.trim().is_empty() && (o.os.is_empty() || o.os == "macos") && (o.min.trim().is_empty() || compare(&h.os, &o.min).is_ge())
                     && (o.max.trim().is_empty() || compare(&h.os, &o.max).is_le()) && (h.arm || !o.needs.contains("arm64"));
                 if fits && best.as_ref().map_or(true, |b| newer(&o.version, &b.version)) { best = Some(o); }
@@ -190,6 +192,10 @@ mod tests {
         assert_eq!(ask(&item(r#"<sparkle:version>100</sparkle:version><sparkle:deltas><enclosure url="d" sparkle:version="300" sparkle:deltaFrom="99"/></sparkle:deltas>"#)), None);
         // nothing that a page of an app maker could do harm with
         assert_eq!(ask(&item("<sparkle:version>200</sparkle:version><sparkle:shortVersionString>&lt;b&gt;</sparkle:shortVersionString>")).as_deref(), Some("200"));
+        // a list that would take hours to compare
+        let long = "9".repeat(4 << 20);
+        let many = item("<sparkle:version>1</sparkle:version>").repeat(20_000);
+        assert_eq!(ask(&(item(&format!("<sparkle:version>{long}</sparkle:version>")) + &many)), None);
         for bad in ["", "not xml", "<html><body>404</body></html>", "<rss><channel><item>", &"<a>".repeat(5000)] { assert_eq!(sparkle(bad, "1", &mac()), None); }
         assert_eq!(sparkle(r#"<!DOCTYPE x [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]><rss><channel><item><version>&b;</version></item></channel></rss>"#, "1", &mac()), None);
     }

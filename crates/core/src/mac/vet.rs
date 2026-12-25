@@ -163,7 +163,8 @@ fn place(p: &Path) -> Result<PathBuf, String> {
     let rel = p.strip_prefix(&h).map_err(|_| "outside your home folder")?;
     let (parent, name) = (p.parent().ok_or("no parent folder")?, p.file_name().ok_or("no name")?);
     let rh = fs::canonicalize(&h).map_err(show)?;
-    let real = fs::canonicalize(parent).map_err(show)?.join(name);
+    // the name as the disk has it as well, because what is protected is known by its name
+    let real = if fs::symlink_metadata(p).map_err(show)?.file_type().is_symlink() { fs::canonicalize(parent).map_err(show)?.join(name) } else { fs::canonicalize(p).map_err(show)? };
     // the same place written in other letters (the disk ignores upper and lower case) is still the same place
     if real.to_string_lossy().to_lowercase() != rh.join(rel).to_string_lossy().to_lowercase() { return Err("leads through a link".into()); }
     if never(real.strip_prefix(&rh).map_err(|_| "outside your home folder")?) { return Err("protected".into()); }
