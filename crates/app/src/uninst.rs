@@ -43,7 +43,14 @@ impl Page {
         for f in &mut v { if let Some(on) = self.chosen.get(&(k.clone(), f.path.clone())) { f.on = *on; } }
         self.parts.insert(k, v);
     }
+    /// The files of apps that are gone, or the plug-ins. What you just dragged to the Trash comes first.
+    fn put(&mut self, i: usize, v: Vec<(App, Vec<Part>)>) {
+        let first = if i == 0 { self.trashed.clone() } else { vec![] };
+        let new: Vec<_> = v.into_iter().filter(|(x, _)| !first.iter().any(|(f, _)| f.key() == x.key())).collect();
+        self.loose[i] = Some(first.into_iter().chain(new).map(|(app, parts)| { self.keep(app.key(), parts); app }).collect());
+    }
 }
+fn others(i: usize, all: &[App]) -> Vec<(App, Vec<Part>)> { if i == 0 { os::gone(all) } else { os::plugins() } }
 fn on(p: &Page, app: &App) -> Vec<Part> { p.parts.get(&app.key()).into_iter().flatten().filter(|x| x.on).cloned().collect() }
 
 pub fn open(ui: &MainWindow, st: &mut State) { if st.apps.all.is_empty() && !ui.global::<AppState>().get_apps_busy() { load(ui, st); } }
@@ -57,25 +64,40 @@ pub fn load(ui: &MainWindow, st: &mut State) {
     let want = loose(ui);
     std::thread::spawn(move || {
         let all = apps::list(&d);
-        let rest = want.map(|i| (i, if i == 0 { os::gone(&all) } else { os::plugins() }));
+        let rest = want.map(|i| (i, others(i, &all)));
         post(move |ui, st| {
             let p = &mut st.apps;
             // it was put back, or installed again
             p.trashed.retain(|(x, _)| !all.iter().any(|a| os::app_id(a).eq_ignore_ascii_case(os::app_id(x))));
             p.all = all; p.parts.clear(); p.looking.clear();
             p.loose = [None, None];
-            if let Some((i, v)) = rest {
-                let first = if i == 0 { p.trashed.clone() } else { vec![] };
-                let new: Vec<_> = v.into_iter().filter(|(x, _)| !first.iter().any(|(f, _)| f.key() == x.key())).collect();
-                p.loose[i] = Some(first.into_iter().chain(new).map(|(app, parts)| { p.keep(app.key(), parts); app }).collect());
-            }
+            if let Some((i, v)) = rest { p.put(i, v); }
             let there = p.known();
             p.picked.retain(|k| there.contains(k));
             let a = ui.global::<AppState>();
             a.set_apps_busy(false);
             // the view can have changed while the list was read
-            if loose(ui).is_some_and(|i| st.apps.loose[i].is_none()) { load(ui, st); }
+            more(ui, st);
             offer(ui, st);
+            filter(ui, st);
+            look(ui, st);
+        });
+    });
+}
+/// Read the list of the view that is open, if that did not happen yet. The apps themselves take longer, and are there.
+fn more(ui: &MainWindow, st: &mut State) {
+    let Some(i) = loose(ui).filter(|i| st.apps.loose[*i].is_none()) else { return };
+    let a = ui.global::<AppState>();
+    if a.get_apps_busy() { return; }
+    if st.apps.all.is_empty() { return load(ui, st); }
+    a.set_apps_busy(true);
+    let all = st.apps.all.clone();
+    std::thread::spawn(move || {
+        let v = others(i, &all);
+        post(move |ui, st| {
+            st.apps.put(i, v);
+            ui.global::<AppState>().set_apps_busy(false);
+            more(ui, st);
             filter(ui, st);
             look(ui, st);
         });
@@ -237,7 +259,7 @@ pub fn view(ui: &MainWindow, st: &mut State, v: i32) {
     a.set_app_view(v);
     // an app and the files of another that is gone are two different questions
     if v >= GONE || old >= GONE { st.apps.picked.clear(); a.set_app_query(ss("")); }
-    if loose(ui).is_some_and(|i| st.apps.loose[i].is_none()) { load(ui, st); }
+    more(ui, st);
     filter(ui, st);
 }
 

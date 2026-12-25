@@ -1,4 +1,4 @@
-# TEMPORARY: pictures of every page for the docs, with a DMG that was built already
+# TEMPORARY: pictures of every page for the docs, with the DMG of the same commit
 name: Again
 on:
   push:
@@ -8,23 +8,32 @@ permissions:
   contents: read
   actions: read
 jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      run: ${{ steps.w.outputs.run }}
+    steps:
+      - id: w
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 160); do
+            r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=20" --jq '[.workflow_runs[]|select(.name=="DocMac")][0].id // empty')
+            if [ -n "$r" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts" --jq '[.artifacts[]|select(.name=="DocMac")]|length')" = 1 ]; then echo "run=$r" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 30
+          done; exit 1
   again:
+    needs: wait
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: DocMac
           path: dist
-          run-id: 51728412405
+          run-id: ${{ needs.wait.outputs.run }}
           github-token: ${{ github.token }}
       - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
       - run: bash .github/shots.sh
-  servers:
-    runs-on: macos-15-intel
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test -p docnux-core --lib -- --ignored makers --nocapture
-# round 2

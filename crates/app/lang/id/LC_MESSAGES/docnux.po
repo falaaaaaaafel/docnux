@@ -2320,3 +2320,19 @@ msgstr "Hanya macOS dan Homebrew yang ditanya"
 #: ui/pages.slint
 msgid "Nothing is waiting where there was an answer."
 msgstr "Tidak ada yang menunggu dari yang sudah menjawab."
+
+#: ui/pages.slint
+msgid "Looking for leftovers"
+msgstr "Mencari file sisa"
+
+#: ui/pages.slint
+msgid "Looking for plug-ins"
+msgstr "Mencari plug-in"
+
+#: ui/pages.slint
+msgid "Reading your Library folders."
+msgstr "Membaca folder Library Anda."
+
+#: ui/pages.slint
+msgid "Looking…"
+msgstr "Mencari…"

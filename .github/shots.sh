@@ -39,27 +39,27 @@ shot() { # NAME PAGE WAIT env...
   ps -o %cpu=,rss= -p "$(pgrep -x docmac)"
   pkill -x docmac; sleep 0.7
 }
-D="$HOME/DocMac demo"
-shot smart 0 14 DOCNUX_AUTOSCAN=1
-CLICKS="762,137 s:cleanup 292,118" shot smart2 0 12 DOCNUX_AUTOSCAN=1
-CLICKS="762,520 s:files" shot files 0 12 DOCNUX_AUTOSCAN=1
-CLICKS="471,117 s:permissions 640,300" shot perm 2 6
+shot smart 0 60 DOCNUX_AUTOSCAN=1
+shot junk 1 14 DOCNUX_AUTOSCAN=1
+shot privacy 2 14 DOCNUX_AUTOSCAN=1
+CLICKS="471,117" shot permissions 2 6
+shot lens 4 8
+CLICKS="1006,375" shot large 5 6
+shot media 11 8 DOCNUX_MEDIA=1
+CLICKS="1006,375 w:25" shot dupes 3 5
+CLICKS="471,117 1006,370 w:15" shot photos 3 6
+CLICKS="1006,380 w:80" shot updates 15 4
 shot care 16 6
-CLICKS="1006,380" shot care2 16 6; pkill -x osascript; sleep 2
-shot settings 10 3
-CLICKS="600,500" shot updates 15 4
-CLICKS="1006,380 w:75" shot updates2 15 4
-CLICKS="400,118 t:demo 764,166 s:appsall 1006,420 s:appsask" shot apps 6 100
-CLICKS="640,166 s:plugs 545,166" shot gone 6 100
-CLICKS="471,117 s:photos0 1006,360 w:15" shot photos 3 6
+shot doctor 12 14 DOCNUX_DOCTOR=1
+shot monitor 8 10
+shot startup 7 4
+CLICKS="545,166 w:30 s:gone 640,166 s:looking w:20" shot plugs 6 110
+CLICKS="400,118 t:demo 764,117 s:apps 1006,420 s:question 792,577 w:5 s:after" shot held 6 110
+shot quarantine 9 5
 defaults write io.github.falaaaaaaafel.DocMac AppleLanguages -array id
 shot indonesian 0 14 DOCNUX_AUTOSCAN=1
 defaults delete io.github.falaaaaaaafel.DocMac AppleLanguages
-# the menu of the icon in the menu bar opens by itself
 open -n -a /Applications/DocMac.app --env HOME="$D" --env DOCNUX_MENU=1
 open -a Safari; open -a Maps; sleep 11; screencapture -x "$T/menu.png"; out menu "$T/menu.png"
 pkill -x docmac
-shot privacy 2 12 DOCNUX_AUTOSCAN=1
-shot junk 1 12 DOCNUX_AUTOSCAN=1
-CLICKS="1006,380" shot dupes 3 4
 packaging/docmac/demo.sh check

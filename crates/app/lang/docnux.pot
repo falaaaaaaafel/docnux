@@ -1308,6 +1308,14 @@ msgid "Plug-ins"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Looking for leftovers"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking for plug-ins"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Loading apps"
 msgstr ""
 
@@ -1329,6 +1337,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "No apps were found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Reading your Library folders."
 msgstr ""
 
 #: ui/pages.slint
@@ -1397,6 +1409,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Removing…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking…"
 msgstr ""
 
 #: ui/pages.slint
