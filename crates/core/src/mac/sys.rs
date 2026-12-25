@@ -112,7 +112,14 @@ pub fn is_package(dir: &Path) -> Option<bool> {
 }
 
 /// Every mounted volume.
-pub fn mounts() -> Option<Vec<PathBuf>> {
+pub fn mounts() -> Option<Vec<PathBuf>> { Some(disks()?.into_iter().map(|d| d.at).collect()) }
+
+/// Something that is mounted: where it is, and what it is.
+#[derive(Clone, Debug)]
+pub struct Disk { pub at: PathBuf, pub from: String, /// Not on a server
+    pub local: bool, pub read_only: bool }
+
+pub fn disks() -> Option<Vec<Disk>> {
     let n = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
     if n <= 0 { return None; }
     let mut v: Vec<libc::statfs> = Vec::with_capacity(n as usize + 16);
@@ -120,9 +127,13 @@ pub fn mounts() -> Option<Vec<PathBuf>> {
     let n = unsafe { libc::getfsstat(v.as_mut_ptr(), size as c_int, libc::MNT_NOWAIT) };
     if n <= 0 || n as usize > v.capacity() { return None; }
     unsafe { v.set_len(n as usize) };
-    let all: Vec<PathBuf> = v.iter().map(|m| unsafe { CStr::from_ptr(m.f_mntonname.as_ptr()) }).map(|c| PathBuf::from(OsStr::from_bytes(c.to_bytes()))).collect();
+    let all: Vec<Disk> = v.iter().map(|m| Disk {
+        at: PathBuf::from(OsStr::from_bytes(unsafe { CStr::from_ptr(m.f_mntonname.as_ptr()) }.to_bytes())),
+        from: unsafe { CStr::from_ptr(m.f_mntfromname.as_ptr()) }.to_string_lossy().into_owned(),
+        local: m.f_flags & libc::MNT_LOCAL as u32 != 0, read_only: m.f_flags & libc::MNT_RDONLY as u32 != 0,
+    }).collect();
     // the startup disk is always there, so a list without it is not the whole list
-    all.iter().any(|m| m == Path::new("/")).then_some(all)
+    all.iter().any(|m| m.at == Path::new("/")).then_some(all)
 }
 
 #[link(name = "CoreGraphics", kind = "framework")]

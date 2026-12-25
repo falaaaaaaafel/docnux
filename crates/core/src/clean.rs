@@ -20,6 +20,11 @@ fn validate(f: &Finding, p: &Path) -> Result<(), String> {
         GuardMode::Under => guard::validate_under(p, &f.roots),
         GuardMode::Artifact => guard::validate_artifact(p, &f.roots[0]),
         GuardMode::None => Err("no guard mode".into()),
+        // `Gate::rule` looks at these, or an administrator
+        #[cfg(target_os = "macos")]
+        GuardMode::Disk => Ok(()),
+        #[cfg(target_os = "macos")]
+        GuardMode::System => Err("only for an administrator".into()),
     }
 }
 
@@ -30,8 +35,7 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
     let errors = Mutex::new(Vec::<String>::new());
     let batch = Mutex::new(quarantine::new_batch(label));
     let removed = std::sync::atomic::AtomicUsize::new(0);
-    let mut sys_paths: Vec<String> = vec![];
-    let mut sys_bytes = 0u64;
+    let mut sys_paths: Vec<(PathBuf, u64)> = vec![];
     let mut pkgs: Vec<String> = vec![];
     let mut pkg_bytes = 0u64;
     let mut specials: Vec<(Request, u64)> = vec![];
@@ -42,7 +46,7 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
         for it in &f.items {
             match &it.target {
                 Target::Path(p) => {
-                    if f.scope == Scope::System { sys_paths.push(p.to_string_lossy().into_owned()); sys_bytes += it.bytes; }
+                    if f.scope == Scope::System { sys_paths.push((p.clone(), it.bytes)); }
                     else { user_jobs.push((f, it, p.clone())); }
                 }
                 Target::Pkg(n) => { pkgs.push(n.clone()); pkg_bytes += it.bytes; }
@@ -62,8 +66,12 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
         let ok = ok.and_then(|_| gate.rule(f, p));
         if let Err(e) = ok { errors.lock().unwrap().push(format!("{}: {}", p.display(), e)); return; }
         if cfg.dry_run { freed.fetch_add(it.bytes, Ordering::Relaxed); removed.fetch_add(1, Ordering::Relaxed); return; }
-        let permanent = (f.direct && tier(it.risk) == Tier::Safe) || (cfg.quarantine_days == 0 && cfg!(not(target_os = "macos")));
-        let res = if permanent { guard::remove(p).map_err(|e| e.to_string()) }
+        let permanent = f.elsewhere() || (f.direct && tier(it.risk) == Tier::Safe) || (cfg.quarantine_days == 0 && cfg!(not(target_os = "macos")));
+        #[cfg(target_os = "macos")]
+        let gone = f.elsewhere().then(|| crate::mac::disks::remove(p));
+        #[cfg(not(target_os = "macos"))]
+        let gone = None;
+        let res = if let Some(r) = gone { r } else if permanent { guard::remove(p).map_err(|e| e.to_string()) }
                   else { let mut b = batch.lock().unwrap(); quarantine::stash(&mut b, p, it.bytes) };
         match res {
             Ok(()) => {
@@ -84,9 +92,12 @@ pub fn clean(findings: &[&Finding], cfg: &Config, d: &Distro, label: &str, progr
     rep.quarantined = quarantined.load(Ordering::Relaxed);
     rep.errors = errors.into_inner().unwrap();
 
+    #[cfg(target_os = "macos")]
+    if !sys_paths.is_empty() { crate::mac::system::clean(std::mem::take(&mut sys_paths), cfg, &mut rep); progress(rep.freed); }
+
     // privileged work: one polkit prompt per kind of request
     let mut sys_reqs: Vec<(Request, u64, usize)> = vec![];
-    if !sys_paths.is_empty() { let n = sys_paths.len(); sys_reqs.push((Request::Delete { paths: sys_paths }, sys_bytes, n)); }
+    if !sys_paths.is_empty() { let (n, b) = (sys_paths.len(), sys_paths.iter().map(|x| x.1).sum()); sys_reqs.push((Request::Delete { paths: sys_paths.iter().map(|x| x.0.to_string_lossy().into_owned()).collect() }, b, n)); }
     if !pkgs.is_empty() && d.pkg != Pkg::None {
         let n = pkgs.len();
         sys_reqs.push((Request::PkgRemove { manager: d.pkg.label().into(), names: pkgs }, pkg_bytes, n));

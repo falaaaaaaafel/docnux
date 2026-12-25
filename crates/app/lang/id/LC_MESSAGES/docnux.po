@@ -1674,3 +1674,7 @@ msgstr "Satu baris hasil pemindaian"
 #: ui/pages.slint
 msgid "Take {} off the ignore list"
 msgstr "Keluarkan {} dari daftar abaikan"
+
+#: ui/app.slint
+msgid "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
+msgstr "Letaknya di disk lain, jadi Karantina tidak bisa menyimpannya. Kamu tidak akan bisa memulihkannya."

@@ -5,7 +5,7 @@
 //! is what that copy does. It believes nothing that it is told: it looks at every place and every file again by itself.
 use super::live::Live;
 use super::service::{self, Stopped};
-use super::{bundle_id, family, halt, pkg, sys, vet};
+use super::{bundle_id, family, halt, pkg, sys, system, vet};
 use crate::quarantine::{self, Restored, Store};
 use crate::{paths, walk};
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,8 @@ pub enum Request {
     Remove { uid: u32, wants: Vec<Want> },
     Restore { ids: Vec<i64> },
     Purge { ids: Vec<i64> },
+    /// Old caches, logs and reports of the whole Mac, see `system`.
+    Sweep { uid: u32, paths: Vec<PathBuf> },
     /// Switch a service of the whole Mac on or off. It counts from the next start.
     Service { label: String, on: bool },
 }
@@ -125,7 +127,7 @@ pub fn script(req: &Request) -> Result<String, String> {
     let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x86_64" };
     let json = serde_json::to_string(req).map_err(|e| e.to_string())?;
     // far below the limit of the system for one command
-    if json.len() > 200_000 { return Err("too much at once. Pick fewer apps".into()); }
+    if json.len() > 200_000 { return Err("too much at once. Pick less".into()); }
     Ok(format!(r#"set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
 umask 077
@@ -162,6 +164,7 @@ fn run(json: &str) -> Result<Answer, String> {
             let live = Live::new();
             Answer::Moved(wants.iter().map(|w| remove(w, uid, &all, &live)).collect())
         }
+        Request::Sweep { uid, paths } => { store()?; Answer::Moved(vec![sweep(&paths, uid)]) }
         Request::Restore { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, restore(id))).collect()) }
         Request::Purge { ids } => { store()?; Answer::Batches(ids.into_iter().map(|id| (id, purge(id))).collect()) }
         Request::Service { label, on } => {
@@ -170,6 +173,27 @@ fn run(json: &str) -> Result<Answer, String> {
             Answer::Done
         }
     })
+}
+
+/// Everything that `system` allows. One that cannot go does not hold up the others.
+fn sweep(paths: &[PathBuf], uid: u32) -> Moved {
+    let (live, mut m, mut b) = (Live::new(), Moved::default(), quarantine::new_batch_in(Store::Locked, "System junk"));
+    let ok = |p: &Path| live.with(|now| system::may(p, now));
+    let services: Vec<PathBuf> = paths.iter().filter(|p| ok(p) == Ok(system::Sort::Broken) && direct(p).is_ok()).cloned().collect();
+    // launchd would go on trying to start them
+    let mut stopped = Stopped::new(&services, uid);
+    for p in paths {
+        let n = walk::usage(p).bytes;
+        match ok(p).and_then(|_| direct(p)).and_then(|_| vet::foreign(p, false, &live)).and_then(|_| quarantine::stash(&mut b, p, n)) {
+            Ok(()) => m.bytes += n,
+            Err(e) => m.stayed.push(format!("{}: {e}", p.display())),
+        }
+    }
+    quarantine::commit(&b);
+    stopped.restart();
+    m.ok = !b.entries.is_empty();
+    if !m.ok { m.note = m.stayed.first().cloned().unwrap_or_default(); }
+    m
 }
 
 /// Services that come back run again, as they did before.

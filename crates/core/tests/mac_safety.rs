@@ -37,9 +37,12 @@ fn home() -> Home {
 }
 
 /// Findings as they would look `days` from now.
-fn scan_later(days: i64) -> Vec<Finding> {
+/// Without what lies outside the made-up home folder, because that is real.
+fn scan_later(days: i64) -> Vec<Finding> { scan_with(days, |r| r.scope == catalog::Scope::User && r.id != "trash-disks") }
+fn scan_with(days: i64, want: impl Fn(&catalog::Rule) -> bool) -> Vec<Finding> {
     let d = distro::detect();
-    scan::scan_at(&catalog::build(&d), &d, &scan::ScanOpts { artifact_days: 45.0 }, &scan::Progress::default(), docnux_core::fmt::now() + days * 86400)
+    let rules: Vec<catalog::Rule> = catalog::build(&d).into_iter().filter(want).collect();
+    scan::scan_at(&rules, &d, &scan::ScanOpts { artifact_days: 45.0 }, &scan::Progress::default(), docnux_core::fmt::now() + days * 86400)
 }
 fn clean_all(f: &[Finding]) -> clean::Report { clean::clean(&f.iter().collect::<Vec<_>>(), &Config::default(), &distro::detect(), "t", &|_| {}) }
 fn trash(p: &Path) -> clean::Report { clean::trash_files(&[(p.to_path_buf(), 1)], &Config::default(), "t") }
@@ -88,7 +91,7 @@ fn whole_flow_scan_clean_restore() {
     let old_log = h.put("Library/Logs/Example/app.log", "log");
     let trashed = h.put(".Trash/photo.jpg", "thrown away");
     let stay = [h.put("Documents/thesis.pdf", "x"), h.put(".ssh/id_ed25519", "x"), h.put("Library/Application Support/Example/save", "x"), h.put("Library/Keychains/login.keychain-db", "x"),
-        h.put("Library/Preferences/com.example.tool.plist", "x"), h.put("Library/Caches/com.apple.finder/x", "x"), h.put("Library/Mail/V10/x.emlx", "x"), h.put("Library/Messages/chat.db", "x")];
+        h.put("Library/Preferences/com.example.tool.plist", "{ a = 1; }"), h.put("Library/Caches/com.apple.finder/x", "x"), h.put("Library/Mail/V10/x.emlx", "x"), h.put("Library/Messages/chat.db", "x")];
     let f = scan_later(100);
     for id in ["pip", "user-cache", "logs", "trash"] { assert!(f.iter().any(|x| x.id == id), "{id} is missing"); }
     // a dry run touches nothing
@@ -677,6 +680,102 @@ fn quarantine_does_not_expire_by_surprise() {
     assert_eq!(quarantine::restore(quarantine::list()[0].id).unwrap().done, 1);
     there(0);
     assert_eq!(fs::read_to_string(&f).unwrap(), "old");
+}
+
+fn agent(h: &Home, label: &str, program: &str) -> PathBuf {
+    h.put(&format!("Library/LaunchAgents/{label}.plist"), &format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>{label}</string><key>ProgramArguments</key><array><string>{program}</string></array></dict></plist>"#))
+}
+fn found(f: &[Finding], id: &str) -> Vec<PathBuf> { f.iter().filter(|f| f.id == id).flat_map(|f| &f.items).filter_map(|i| if let Target::Path(p) = &i.target { Some(p.clone()) } else { None }).collect() }
+
+#[test]
+fn what_cannot_work_any_more() {
+    let h = home();
+    let gone = agent(&h, "com.example.gone", "/Applications/Not There.app/Contents/MacOS/x");
+    // each of these may still start something, or is not certain
+    let tool = h.put("bin/tool", "x");
+    for (label, program) in [("com.example.here", tool.to_str().unwrap()), ("com.example.shell", "/bin/sh"), ("com.example.path", "node"), ("com.example.usb", "/Volumes/Not Here/x"), ("com.apple.example", "/Applications/Not There.app/x"),
+        ("com.example.cloud", "/Users/nobody/Library/CloudStorage/x/y"), ("com.example.elsewhere", "/net/server/x")] { agent(&h, label, program); }
+    let late = agent(&h, "com.example.late", h.h.join("bin/late").to_str().unwrap());
+    let bad = h.put("Library/Preferences/com.example.bad.plist", "<plist><dict><key>half");
+    h.put("Library/Preferences/com.example.good.plist", r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>a</key><true/></dict></plist>"#);
+    // the way that `defaults` wrote them long ago, which macOS still reads
+    h.put("Library/Preferences/com.example.old.plist", "{ a = 1; }");
+    h.put("Library/Preferences/com.apple.bad.plist", "<plist><dict>");
+    assert!(found(&scan_later(0), "broken-login").is_empty() && found(&scan_later(0), "broken-prefs").is_empty());
+    let f = scan_later(3);
+    let mut login = found(&f, "broken-login");
+    login.sort();
+    assert_eq!(login, [gone.clone(), late.clone()]);
+    assert_eq!(found(&f, "broken-prefs"), [bad.clone()]);
+    // its program is back by the time of the cleanup
+    h.put("bin/late", "x");
+    let r = clean_all(&f.into_iter().filter(|f| f.id.starts_with("broken")).collect::<Vec<_>>());
+    assert!(r.removed == 2 && r.errors.len() == 1 && r.errors[0].contains("works again") && late.exists() && !gone.exists() && !bad.exists(), "{r:?}");
+    assert_eq!(quarantine::list()[0].entries.len(), 2);
+}
+
+#[test]
+fn trash_on_another_disk() {
+    let h = home();
+    let (dmg, name) = (h.h.join("t.dmg"), format!("DocMacT{}", std::process::id()));
+    let ok = |c: &mut Command| c.stdout(std::process::Stdio::null()).status().unwrap().success();
+    let made = (0..5).any(|i| { if i > 0 { std::thread::sleep(std::time::Duration::from_secs(2)); } ok(Command::new("hdiutil").args(["create", "-ov", "-size", "8m", "-fs", "HFS+", "-volname", &name]).arg(&dmg)) });
+    assert!(made && ok(Command::new("hdiutil").args(["attach", "-nobrowse"]).arg(&dmg)));
+    let disk = PathBuf::from("/Volumes").join(&name);
+    let mine = disk.join(format!(".Trashes/{}", docnux_core::paths::uid()));
+    let r = std::panic::catch_unwind(|| {
+        let put = |p: PathBuf| { fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(&p, "x").unwrap(); p };
+        let (a, keep, other) = (put(mine.join("old/a")), put(disk.join("photo.jpg")), put(disk.join(".Trashes/9999/b")));
+        std::os::unix::fs::symlink(disk.join("photo.jpg"), mine.join("link")).unwrap();
+        let shut = put(mine.join("safe.kdbx"));
+        let open = put(mine.join("open"));
+        let _held = fs::File::open(&open).unwrap();
+        let f: Vec<Finding> = scan_with(1, |r| r.id == "trash-disks");
+        let mut got = found(&f, "trash-disks");
+        got.retain(|p| p.starts_with(&disk));
+        got.sort();
+        assert_eq!(got, [mine.join("old"), open.clone(), shut.clone()]);
+        assert!(f[0].manual && f[0].elsewhere());
+        // nothing that such a finding could point at by mistake
+        for p in [&disk, &keep, &other, &mine, &a, &h.put("Documents/x", "x")] { refused(clean_all(&[Finding { guard: GuardMode::Disk, ..forged(p) }]), p); }
+        let r = clean_all(&f);
+        assert!(r.errors.len() == 2 && !mine.join("old").exists() && open.exists() && shut.exists() && keep.exists() && other.exists(), "{r:?}");
+        assert!(quarantine::list().is_empty());
+    });
+    ok(Command::new("hdiutil").args(["detach", "-force"]).arg(&disk));
+    r.unwrap();
+}
+
+#[test]
+fn models_of_ai_tools() {
+    let h = home();
+    let m = h.put(".ollama/models/manifests/registry.ollama.ai/library/tiny/1b", r#"{"config":{"size":100},"layers":[{"size":5000},{"size":1}]}"#);
+    let hf = h.put(".cache/huggingface/hub/models--org--tiny/blobs/abc", "x");
+    h.put(".cache/huggingface/hub/version.txt", "1");
+    let lm = h.put(".lmstudio/models/org/tiny/m.gguf", "x");
+    let chat = h.put(".claude/projects/x/talk.jsonl", "x");
+    let log = h.put(".claude/debug/x.txt", "x");
+    let f = scan_later(100);
+    let one = |id: &str| f.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("{id}"));
+    assert!(one("ai-ollama").hold == Hold::ViewOnly && one("ai-ollama").items[0].name == "tiny:1b" && one("ai-ollama").items[0].bytes == 5101);
+    assert_eq!((one("ai-hf").items.len(), one("ai-hf").items[0].name.as_str()), (1, "org/tiny"));
+    assert_eq!(one("ai-lmstudio").items[0].name, "org/tiny");
+    assert!(["ai-hf", "ai-lmstudio"].iter().all(|i| one(i).manual && !one(i).direct));
+    assert_eq!(found(&f, "ai-logs"), [log]);
+    let r = clean_all(&f.iter().filter(|f| ["ai-ollama", "ai-hf", "ai-lmstudio"].contains(&f.id.as_str())).cloned().collect::<Vec<_>>());
+    assert!(r.removed == 2 && m.exists() && chat.exists() && !hf.exists() && !lm.exists(), "{r:?}");
+}
+
+/// Nobody but an administrator may touch what is outside the home folder, whatever a finding says.
+#[test]
+fn system_junk_needs_an_administrator() {
+    let h = home();
+    let mine = h.put("Library/Caches/com.example.x/a", "x");
+    for p in [mine.parent().unwrap(), Path::new("/Library/Caches"), Path::new("/private/etc/hosts"), Path::new("/Library/Preferences/com.apple.loginwindow.plist")] {
+        if !p.exists() { continue; }
+        refused(clean_all(&[Finding { scope: catalog::Scope::System, guard: GuardMode::System, ..forged(p) }]), p);
+        refused(clean_all(&[Finding { guard: GuardMode::System, ..forged(p) }]), p);
+    }
 }
 
 #[test]

@@ -42,9 +42,12 @@ pub fn owner(p: &Path) -> Option<String> {
     Some(n.strip_prefix("group.").unwrap_or(n).to_string())
 }
 
-/// Does the app that owns `p` run? One identifier may be the start of the other: com.example.app and com.example.app.helper.
-pub fn owner_runs(p: &Path, running: &Option<HashSet<String>>) -> bool {
-    let Some(o) = owner(p) else { return false };
+/// Does the app that owns `p` run?
+pub fn owner_runs(p: &Path, running: &Option<HashSet<String>>) -> bool { owner(p).is_some_and(|o| name_runs(&o, running)) }
+
+/// Does an app of that name run? One identifier may be the start of the other: com.example.app and com.example.app.helper.
+pub fn name_runs(name: &str, running: &Option<HashSet<String>>) -> bool {
+    let o = name.to_lowercase();
     let Some(r) = running else { return true };
     let below = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|x| x.is_empty() || (x.starts_with('.') && b.matches('.').count() >= 2));
     r.iter().any(|x| below(x, &o) || below(&o, x))

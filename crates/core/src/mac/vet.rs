@@ -120,6 +120,9 @@ pub fn vet(p: &Path, own: bool, cloud_roots: &[PathBuf], live: &Live) -> Result<
 /// names do not count.
 pub fn app(p: &Path, real: &Path, live: &Live, but: &dyn Fn(&Path) -> bool) -> Result<(), String> { look(p, real, false, Some(paths::uid()), live, &|u| reads_only(u) || but(&u.exe)).map(|_| ()) }
 
+/// Something in the Trash of another disk, see `disks`.
+pub fn thrown_away(p: &Path, live: &Live) -> Result<Newest, String> { look(p, p, false, Some(paths::uid()), live, &|_| false) }
+
 /// The same for an administrator, who may move what belongs to someone else. `p` must not lead through a link.
 pub fn foreign(p: &Path, app: bool, live: &Live) -> Result<(), String> { look(p, p, false, None, live, &|u| app && reads_only(u)).map(|_| ()) }
 

@@ -2,7 +2,7 @@
 //! macOS keeps locked), `vet` (the last look at a path before it moves or goes) and `rules` (what may be offered).
 //!
 //! One principle runs through all of it: when DocMac cannot tell, it leaves the file alone.
-use crate::catalog::Rule;
+use crate::catalog::{Rule, Source};
 use crate::ignore;
 use crate::scan::{Finding, GuardMode, Hold};
 use std::collections::HashSet;
@@ -12,15 +12,19 @@ use std::path::{Path, PathBuf};
 pub mod access;
 pub mod admin;
 pub mod brew;
+pub mod broken;
 pub mod cloud;
+pub mod disks;
 pub mod family;
 pub mod halt;
 pub mod live;
+pub mod models;
 pub mod package;
 pub mod pkg;
 pub mod rules;
 pub mod service;
 pub mod sys;
+pub mod system;
 pub mod vet;
 
 /// Call once, before anything is read. From here on the process cannot make macOS download a file that is only in
@@ -46,6 +50,8 @@ fn step_but(p: &Path, md: &Metadata, left: &ignore::List) -> Step {
 pub fn keep_offers(v: &mut Vec<PathBuf>, rule: &Rule, running: &Option<HashSet<String>>) {
     if rule.view { return; }
     let (clouds, left) = (cloud::known(), ignore::now());
+    // these look at every place by themselves, because it is not in the home folder
+    if matches!(rule.src, Source::Found { guard: GuardMode::Disk | GuardMode::System, .. }) { v.retain(|p| left_alone(p, &left).is_ok()); return; }
     v.retain(|p| !vet::protected(p) && left_alone(p, &left).is_ok() && !cloud::holds(p, &clouds) && !(rule.procs.is_empty() && live::owner_runs(p, running)));
 }
 
@@ -71,9 +77,11 @@ impl Gate {
         let l = ignore::now();
         left_alone(p, &l)?;
         if l.rule(&f.id) { return Err("is on your ignore list".into()); }
+        if f.guard == GuardMode::Disk { return if disks::check(p, &self.live)?.change > f.seen { Err(CHANGED.into()) } else { Ok(()) }; }
         let new = vet::vet(p, false, &self.clouds, &self.live)?;
         // the scan judged it by its age. What is on the known list can be made again, however new it is
         if !f.direct && (new.change > f.seen || (f.guard == GuardMode::Artifact && crate::scan::project_time(p) > f.seen)) { return Err(CHANGED.into()); }
+        if !broken::still(&f.id, p) { return Err("works again".into()); }
         self.closed(f, p)
     }
 

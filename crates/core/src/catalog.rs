@@ -33,13 +33,14 @@ impl Cat {
 pub enum Scope { User, System }
 
 #[derive(Clone, Debug)]
-pub enum Filter { All, Rotated, Ext(&'static [&'static str]), Names(&'static [&'static str]) }
+pub enum Filter { All, Rotated, Ext(&'static [&'static str]), Names(&'static [&'static str]), Starts(&'static [&'static str]) }
 
 impl Filter {
     pub fn matches(&self, name: &str) -> bool {
         match self {
             Filter::All => true,
             Filter::Names(n) => n.contains(&name),
+            Filter::Starts(s) => s.iter().any(|x| name.starts_with(x)),
             Filter::Ext(e) => e.iter().any(|x| name.ends_with(x)),
             Filter::Rotated => {
                 [".gz", ".xz", ".bz2", ".zst", ".old"].iter().any(|e| name.ends_with(e))
@@ -53,6 +54,9 @@ impl Filter {
 pub enum Source {
     Children { roots: Vec<PathBuf>, filter: Filter, own_only: bool, depth: u8, exclude: Vec<PathBuf> },
     Orphans, OldKernels, Journal, Docker, FlatpakUnused, SnapOld, BuildArtifacts,
+    /// What `find` returns, all of it directly in one of `roots`.
+    #[cfg(target_os = "macos")]
+    Found { roots: Vec<PathBuf>, find: fn() -> Vec<PathBuf>, guard: crate::scan::GuardMode },
 }
 
 #[derive(Clone, Debug)]

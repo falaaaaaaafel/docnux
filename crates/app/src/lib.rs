@@ -338,6 +338,9 @@ fn start_clean(ui: &MainWindow, st: &mut State, scope: i32) {
     if a.get_scan_state() == 3 { return; }
     let sel: Vec<Finding> = st.findings.iter().filter(|f| in_scope(f, scope) && st.selected.contains(&f.id) && f.hold == Hold::None).cloned().collect();
     if sel.is_empty() || moving(ui) { return; }
+    // what is on another disk is asked for each time
+    let far: usize = sel.iter().filter(|f| f.elsewhere()).map(|f| f.items.len()).sum();
+    if far > 0 && !st.cfg.dry_run && st.cfg.quarantine_days > 0 { ask(ui, st, 7, "", Ask::Files(far, Box::new(move |ui, st| clean_now(ui, st, sel)))); return; }
     // the others are deleted right away also when Quarantine is on
     let n = sel.iter().filter(|f| f.scope == Scope::User && !(f.direct && risk::tier(f.risk) == Tier::Safe)).count();
     unless_for_good(ui, st, n, move |ui, st| clean_now(ui, st, sel));
@@ -520,7 +523,7 @@ fn reasons(f: &Finding) -> Vec<ReasonRow> {
         else if age < 3.0 { r(ic::SCHEDULE, 1, "Used recently, probably still needed.") }
         else { r(ic::SCHEDULE, 0, &format!("Last modified about {} ago.", fmt::age(age).replace(" ago", ""))) });
     if f.manual { v.push(r(ic::INFO, 1, "Never picked for you. Tick it yourself if you want it gone.")); }
-    if f.scope == Scope::System { v.push(r(ic::LOCK, 1, "Cleaning system areas asks for admin permission via polkit.")); }
+    if f.scope == Scope::System { v.push(r(ic::LOCK, 1, if cfg!(target_os = "macos") { "macOS asks for the password of an administrator." } else { "Cleaning system areas asks for admin permission via polkit." })); }
     v
 }
 
@@ -599,7 +602,9 @@ fn details(ui: &MainWindow, st: &State) {
     a.set_sheet_size(ss(fmt::bytes(f.bytes))); a.set_sheet_cat(ss(f.cat.label()));
     a.set_sheet_risk(f.risk); a.set_sheet_tier(tier as i32);
     a.set_sheet_action(ss(if f.hold == Hold::ViewOnly { f.desc.clone() } else if f.in_use { "The related app is running. Close it first so it can be cleaned safely.".to_string() } else { match tier {
+        _ if f.elsewhere() => "Deleted for good after you say yes, because Quarantine cannot keep files of another disk.".to_string(),
         _ if st.cfg.quarantine_days == 0 && f.scope != Scope::System => "Deleted for good, because Quarantine is off in Settings.".to_string(),
+        _ if f.scope == Scope::System && cfg!(target_os = "macos") => "macOS asks for the password of an administrator, and the files move to the locked Quarantine.".to_string(),
         // only a fixed list of caches is deleted without a stop in Quarantine
         Tier::Safe if !f.direct => format!("Moved to Quarantine for {} days so it can be restored.", st.cfg.quarantine_days),
         Tier::Safe => "Deleted directly because it regenerates automatically.".to_string(),

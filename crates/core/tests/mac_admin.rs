@@ -1,7 +1,7 @@
 //! What DocMac does as administrator, tried on the real /Applications and /Library of a Mac that is thrown away afterwards.
 //! Only the runners of GitHub set DOCMAC_ROOT_TEST; do not set it on a Mac that you use.
 #![cfg(target_os = "macos")]
-use docnux_core::mac::{access, admin::{self, Answer, Request, Want}};
+use docnux_core::mac::{access, admin::{self, Answer, Request, Want}, system};
 use docnux_core::quarantine::{self, Store};
 use docnux_core::uninstall::{By, Job};
 use docnux_core::{apps, config::Config, startup};
@@ -38,7 +38,8 @@ fn ask(r: &Request, _: &str) -> Result<Answer, String> {
 fn ask_root(r: &Request) -> Result<Answer, String> {
     let json = format!("DOCMAC_ROOT_REQUEST={}", serde_json::to_string(r).unwrap());
     let me = std::env::current_exe().unwrap();
-    let o = sudo(&["env", "HOME=/private/var/root", &json, me.to_str().unwrap(), "--ignored", "--exact", "root_side", "--nocapture"]);
+    let later = format!("DOCMAC_LATER={}", std::env::var("DOCMAC_LATER").unwrap_or_default());
+    let o = sudo(&["env", "HOME=/private/var/root", &later, &json, me.to_str().unwrap(), "--ignored", "--exact", "root_side", "--nocapture"]);
     admin::answer(o.lines().find_map(|l| l.strip_prefix("ANSWER:")).unwrap_or_else(|| panic!("{o}")))
 }
 fn batches(r: Request) -> Vec<(i64, Result<quarantine::Restored, String>)> { match ask(&r, "") { Ok(Answer::Batches(v)) => v, x => panic!("{x:?}") } }
@@ -262,6 +263,38 @@ fn as_administrator() {
     sudo(&["chmod", "777", "/Library/DocMac"]);
     assert!(ask(&Request::Remove { uid: me, wants: vec![Want { take: true, ..base }] }, "").unwrap_err().contains("changed by others") && there(APP));
     sudo(&["chmod", "755", "/Library/DocMac"]);
+
+    // ---- system junk: only what is old, in one of a few places, and not in use
+    let sys = |p: &str, s: &str| { sudo(&["mkdir", "-p", Path::new(p).parent().unwrap().to_str().unwrap()]); sudo(&["sh", "-c", "printf %s \"$1\" > \"$2\"", "sh", s, p]); };
+    let (cache, log, report, old, dead) = ("/Library/Caches/org.docmactrial.junk", "/Library/Logs/DocMacTrial.log", "/Library/Logs/DiagnosticReports/docmactrial-2026.ips", "/private/var/log/docmactrial.log.0.gz", "/Library/LaunchDaemons/org.docmactrial.dead.plist");
+    sys(&format!("{cache}/a/b"), "x");
+    for p in [log, report, old, "/Library/Logs/DiagnosticReports/docmactrial.txt", "/private/var/log/docmactrial.log"] { sys(p, "x"); }
+    sys(dead, r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>org.docmactrial.dead</string><key>ProgramArguments</key><array><string>/Library/PrivilegedHelperTools/org.docmactrial.not.there</string></array><key>KeepAlive</key><true/></dict></plist>"#);
+    let all = [cache, log, report, old, dead];
+    let sweep = |v: &[&str]| match ask(&Request::Sweep { uid: me, paths: v.iter().map(PathBuf::from).collect() }, "") { Ok(Answer::Moved(v)) => v[0].clone(), x => panic!("{x:?}") };
+    // all of it is new
+    let m = sweep(&all);
+    assert!(!m.ok && m.stayed.len() == all.len() && all.iter().all(|p| there(p)), "{m:?}");
+    std::env::set_var("DOCMAC_LATER", "9");
+    let not = ["/Library/Logs/DiagnosticReports/docmactrial.txt", "/private/var/log/docmactrial.log", daemon.as_str(), "/Library/Caches", "/Library/Logs/DiagnosticReports", "/private/etc/hosts", "/Library/Caches/../Preferences/com.apple.loginwindow.plist", APP];
+    let m = sweep(&not);
+    assert!(!m.ok && m.stayed.len() == not.len() && not.iter().all(|p| there(p)), "{m:?}");
+    // the list for the user has the same things on it, and one question is enough
+    let of = |v: Vec<PathBuf>, p: &str| v.iter().any(|x| x == Path::new(p));
+    assert!(of(system::caches(), cache) && of(system::logs(), log) && of(system::logs(), old) && of(system::reports(), report) && of(system::services(), dead));
+    assert!(!of(system::services(), &daemon) && !of(system::logs(), "/private/var/log/docmactrial.log"));
+    let mut rep = docnux_core::clean::Report::default();
+    system::clean_with(all.iter().map(|p| (p.into(), 1)).collect(), &Config::default(), &mut rep, &ask);
+    assert!(rep.errors.is_empty() && rep.removed == all.len() && !all.iter().any(|p| there(p)), "{rep:?}");
+    let id = quarantine::list_in(Store::Locked)[0].id;
+    let v = batches(Request::Restore { ids: vec![id] });
+    assert!(v[0].1.as_ref().is_ok_and(|r| r.kept == 0 && r.done == all.len()) && all.iter().all(|p| there(p)), "{v:?}");
+    // what this Mac really has
+    let real = [system::caches(), system::logs(), system::reports(), system::services()].concat();
+    println!("system junk of this Mac: {} items, such as {:?}", real.len(), real.iter().take(12).collect::<Vec<_>>());
+    std::env::remove_var("DOCMAC_LATER");
+    let _ = Command::new("sudo").args(["-n", "launchctl", "bootout", "system/org.docmactrial.dead"]).output();
+    for p in all.iter().chain(&not[..2]) { sudo(&["rm", "-rf", p]); }
     let _ = fs::remove_dir_all(&h);
 }
 

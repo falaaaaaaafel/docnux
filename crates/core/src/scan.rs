@@ -27,7 +27,11 @@ pub struct Item {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GuardMode { Child, Under, Artifact, None }
+pub enum GuardMode { Child, Under, Artifact, None,
+    /// In your Trash on another disk, see `disks`.
+    #[cfg(target_os = "macos")] Disk,
+    /// Outside your home folder, see `system`.
+    #[cfg(target_os = "macos")] System }
 
 /// What keeps a finding from being removed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +68,16 @@ pub struct Finding {
     pub procs: Vec<String>,
     /// When the scan looked.
     pub seen: i64,
+}
+
+impl Finding {
+    /// It cannot wait in Quarantine, because it is on another disk.
+    pub fn elsewhere(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.guard == GuardMode::Disk;
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
 }
 
 #[derive(Default)]
@@ -163,7 +177,10 @@ fn collect(dir: &Path, depth: u8, filter: &Filter, own: bool, exclude: &[PathBuf
 }
 
 fn mk_item(p: PathBuf, rule: &Rule, in_use: bool, now: i64) -> Option<Item> {
-    let u = walk::usage(&p);
+    #[allow(unused_mut)]
+    let mut u = walk::usage(&p);
+    #[cfg(target_os = "macos")]
+    if let Some(b) = crate::mac::rules::bytes(&rule.id, &p) { u.bytes = b; }
     let age = u.age_days(now);
     if age < rule.min_age_days { return None; }
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -380,6 +397,12 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<Str
             crate::mac::keep_offers(&mut cands, rule, running);
             let items: Vec<Item> = cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect();
             (items, roots.clone(), if *depth > 1 { GuardMode::Under } else { GuardMode::Child })
+        }
+        #[cfg(target_os = "macos")]
+        Source::Found { roots, find, guard } => {
+            let mut cands = find();
+            crate::mac::keep_offers(&mut cands, rule, running);
+            (cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect(), roots.clone(), *guard)
         }
         Source::BuildArtifacts => (special_items(rule, d, o, now), vec![paths::home()], GuardMode::Artifact),
         _ => (special_items(rule, d, o, now), vec![], GuardMode::None),

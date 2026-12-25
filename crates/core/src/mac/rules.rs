@@ -4,14 +4,16 @@
 //! again by itself. It only happens while that app is closed (see `clean`). `.manual()` is never picked for the user,
 //! `.view()` is only shown, and `.locked()` needs Full Disk Access.
 use super::plist;
-use crate::catalog::{rule, subdirs, Cat::*, Filter, Rule, Scope::User, Source};
+use super::{broken, disks, models, system};
+use crate::catalog::{rule, subdirs, Cat::*, Filter, Rule, Scope::{System, User}, Source};
 use crate::paths::{cache, home};
+use crate::scan::GuardMode;
 use std::path::{Path, PathBuf};
 
 /// Apple's own caches without `com.apple.` in front. macOS looks after these.
 const APPLE: &[&str] = &["CloudKit", "FamilyCircle", "GeoServices", "GameKit", "PassKit", "Metadata", "SiriTTS", "TrustedPeers", "ACMigration", "Animoji", "askpermissiond", "familycircled", "icloudmailagent", "knowledge-agent", "Maps", "ap.adprivacyd.trial"];
 
-fn apple(name: &str) -> bool { name.starts_with("com.apple.") || name.starts_with("group.com.apple.") || APPLE.contains(&name) }
+pub(super) fn apple(name: &str) -> bool { name.starts_with("com.apple.") || name.starts_with("group.com.apple.") || APPLE.contains(&name) }
 
 /// What macOS and its own apps made in `base`.
 fn of_macos(base: &Path) -> Vec<PathBuf> {
@@ -34,9 +36,23 @@ pub fn build() -> Vec<Rule> {
 
     // ---------- System ----------
     r.push(rule("trash", "Trash", "Files you deleted that still take up space.", Trash, User, 0.55, 0.30).roots(vec![h.join(".Trash")]).locked());
+    if disks::any() {
+        r.push(rule("trash-disks", "Trash on other disks", "What you threw away on disks that are plugged in now. It is deleted for good, because Quarantine is only on this Mac.", Trash, User, 0.0, 0.5)
+            .special(Source::Found { roots: vec![], find: disks::thrown_away, guard: GuardMode::Disk }).manual().locked());
+    }
     r.push(rule("logs", "App logs", "What apps wrote down about their work, untouched for >7 days.", Logs, User, 0.7, 0.10)
         .roots(vec![l.join("Logs")]).age(7.0).exclude([of_macos(&l.join("Logs")), vec![l.join("Logs/DiagnosticReports"), l.join("Logs/CoreSimulator")]].concat()));
     r.push(rule("crash", "Crash reports", "Reports about apps that quit unexpectedly.", Crash, User, 0.7, 0.10).roots(vec![l.join("Logs/DiagnosticReports")]).age(7.0));
+    // for the whole Mac. An administrator has to allow it, so none of it is ever picked for you
+    let whole = |id: &str, name: &str, desc: &str, cat, find: fn() -> Vec<PathBuf>| rule(id, name, desc, cat, System, 0.6, 0.2).special(Source::Found { roots: vec![], find, guard: GuardMode::System }).manual();
+    r.push(whole("sys-cache", "System caches", "What apps keep for everyone who uses this Mac, untouched for >7 days.", Cache, system::caches));
+    r.push(whole("sys-logs", "System logs", "What apps wrote down for the whole Mac, and logs that macOS already put aside, untouched for >7 days.", Logs, system::logs));
+    r.push(whole("sys-crash", "System reports", "Reports about programs that stopped or got stuck, older than 7 days.", Crash, system::reports));
+    r.push(whole("sys-broken", "Broken system services", "They start with the Mac, but their program is gone.", Cache, system::services));
+    r.push(rule("broken-login", "Broken login items", "They start when you log in, but their program is gone.", Cache, User, 0.3, 0.1)
+        .special(Source::Found { roots: vec![super::service::own()], find: broken::agents, guard: GuardMode::Child }).age(1.0));
+    r.push(rule("broken-prefs", "Broken settings files", "Neither macOS nor their app can read these any more.", Cache, User, 0.3, 0.1)
+        .special(Source::Found { roots: vec![l.join("Preferences")], find: broken::prefs, guard: GuardMode::Child }).age(1.0));
     r.push(rule("ios-update", "iPhone and iPad updates", "Update files that were downloaded for a device.", Packages, User, 0.85, 0.05)
         .roots(["iPhone", "iPad", "iPod"].iter().map(|d| l.join(format!("iTunes/{d} Software Updates"))).collect()).filter(Filter::Ext(&[".ipsw"])));
     r.push(rule("brew", "Homebrew downloads", "Installers and packages that Homebrew already used.", Packages, User, 0.92, 0.0)
@@ -98,6 +114,16 @@ pub fn build() -> Vec<Rule> {
     r.push(rule("jetbrains", "JetBrains and Android Studio cache", "IDE indexes & caches. The local history of your files stays.", Dev, User, 0.8, 0.05)
         .exclude(ide.iter().map(|p| p.join("LocalHistory")).collect()).roots(ide).age(7.0)
         .procs(&["com.jetbrains.*", "com.google.android.studio*", "idea", "pycharm", "clion", "webstorm", "rustrover", "goland", "phpstorm", "rider", "rubymine", "datagrip", "studio"]));
+    // conversations, settings and projects of these tools are next to their logs, so only the logs are named
+    r.push(rule("ai-logs", "Logs of AI tools", "What Claude Code, Codex and ChatGPT wrote down or loaded, untouched for >7 days. Your conversations stay.", Dev, User, 0.7, 0.2)
+        .roots(vec![c.join("claude-cli-nodejs"), h.join(".claude/debug"), h.join(".codex/log"), c.join("com.openai.chat"), c.join("com.openai.codex")]).age(7.0).procs(&["claude", "codex", "com.openai.chat", "com.openai.codex", "chatgpt"]));
+    let ai = |id: &str, name: &str| rule(id, name, "Models you downloaded. Getting them again takes a long download.", Dev, User, 0.3, 0.4).manual();
+    r.push(ai("ai-hf", "AI models: Hugging Face").roots(vec![h.join(".cache/huggingface/hub")]).filter(Filter::Starts(&["models--", "datasets--", "spaces--"])));
+    r.push(ai("ai-lmstudio", "AI models: LM Studio").roots(vec![h.join(".lmstudio/models"), h.join(".cache/lm-studio/models")]).depth(2).procs(&["ai.elementlabs.lmstudio", "lm studio", "lms"]));
+    r.push(ai("ai-gpt4all", "AI models: GPT4All").roots(vec![sup.join("nomic.ai/GPT4All")]).filter(Filter::Ext(&[".gguf"])).procs(&["gpt4all", "io.gpt4all.gpt4all"]));
+    r.push(ai("ai-jan", "AI models: Jan").roots(vec![sup.join("Jan/data/llamacpp/models"), sup.join("Jan/data/mlx/models")]).procs(&["jan", "jan.ai.app"]));
+    r.push(rule("ai-ollama", "AI models: Ollama", "DocMac only shows these, because they share their files. Remove one in Terminal: ollama rm, then its name.", Dev, User, 0.3, 0.4)
+        .special(Source::Found { roots: vec![], find: models::ollama, guard: GuardMode::None }).view());
     r.push(rule("artifacts", "Stale build artifacts", "node_modules, target, .venv from projects untouched for a long time.", Dev, User, 0.75, 0.0).special(Source::BuildArtifacts));
 
     // ---------- Browsers & Privacy ----------
@@ -127,6 +153,7 @@ type Known = (&'static str, &'static str, &'static str, &'static [&'static str])
 const XCODE: &[&str] = &["com.apple.dt.xcode", "xcode", "xcodebuild", "xcbbuildservice", "swbbuildservice", "swift-build", "swift-package", "sourcekit-lsp"];
 /// id, name, folder in Application Support, and the names the app runs under
 const ELECTRON: &[Known] = &[
+    ("claude", "Claude", "Claude", &["com.anthropic.claudefordesktop", "claude"]),
     ("vscode", "Visual Studio Code", "Code", &["com.microsoft.vscode", "visual studio code"]), ("vscodium", "VSCodium", "VSCodium", &["com.vscodium", "vscodium"]),
     ("cursor", "Cursor", "Cursor", &["com.todesktop.230313mzl4w4u92", "cursor"]), ("slack", "Slack", "Slack", &["com.tinyspeck.slackmacgap", "slack"]),
     ("discord", "Discord", "discord", &["com.hnc.discord", "discord"]), ("obsidian", "Obsidian", "obsidian", &["md.obsidian", "obsidian"]),
@@ -155,7 +182,14 @@ pub fn title(rule: &str, p: &Path) -> Option<String> {
             let d = plist(&p.join("Info.plist"))?;
             Some(match text(&d, "Product Version") { Some(v) => format!("{} (iOS {v})", text(&d, "Device Name")?), None => text(&d, "Device Name")? })
         }
+        "ai-ollama" => models::name(p),
+        // models--org--name
+        "ai-hf" => { let n = p.file_name()?.to_str()?; let (kind, name) = n.split_once("--")?; Some(if kind == "models" { name.replace("--", "/") } else { format!("{} ({kind})", name.replace("--", "/")) }) }
+        "ai-lmstudio" => Some(format!("{}/{}", p.parent()?.file_name()?.to_str()?, p.file_name()?.to_str()?)),
         "xcode-archives" => text(&plist(&p.join("Info.plist"))?, "Name"),
         _ => None,
     }
 }
+
+/// The size of something whose own file only says where the rest is.
+pub fn bytes(rule: &str, p: &Path) -> Option<u64> { if rule == "ai-ollama" { models::bytes(p) } else { None } }
