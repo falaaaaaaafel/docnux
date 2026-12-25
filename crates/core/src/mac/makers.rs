@@ -142,8 +142,28 @@ mod tests {
     #[test]
     #[ignore]
     fn real_servers() {
-        let a = ask();
-        println!("{a:#?}");
-        assert!(a.asked == 0 || a.failed.len() < a.asked, "nobody answers");
+        println!("{:#?}", ask());
+        // old versions of apps that are known to answer, one for each kind of server
+        let d = std::env::temp_dir().join(format!("docmac-servers-{}", std::process::id()));
+        let app = |name: &str, version: &str, info: &str, file: &str, text: &str| {
+            let a = d.join(name);
+            let info = format!(r#"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>{version}</string><key>CFBundleVersion</key><string>{version}</string>{info}</dict></plist>"#);
+            for (f, s) in [("Contents/Info.plist", info.as_str()), (file, text)] { let f = a.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, s).unwrap(); }
+            a
+        };
+        let id = |i: &str| format!("<key>CFBundleIdentifier</key><string>{i}</string>");
+        let sparkle = "<key>SUFeedURL</key><string>https://iterm2.com/appcasts/final_modern.xml</string>";
+        let electron = ("Contents/Resources/app-update.yml", "provider: github\nowner: laurent22\nrepo: joplin\n");
+        let store = ("Contents/_MASReceipt/receipt", "x");
+        let r = ask_for(vec![
+            app("Sparkle.app", "3.0.0", &format!("{}{sparkle}", id("com.example.sparkle")), "Contents/PkgInfo", "APPL"),
+            app("Electron.app", "1.0.0", &id("com.example.electron"), electron.0, electron.1),
+            app("Store.app", "4.0.0", &id("com.tinyspeck.slackmacgap"), store.0, store.1),
+            app("Newest.app", "999.0.0", &format!("{}{sparkle}", id("com.example.newest")), "Contents/PkgInfo", "APPL"),
+        ]);
+        let _ = std::fs::remove_dir_all(d);
+        println!("{r:#?}");
+        assert_eq!((r.asked, r.failed.len()), (4, 0));
+        assert_eq!(r.news.iter().map(|n| (n.name.as_str(), n.page.is_some())).collect::<Vec<_>>(), [("Electron", false), ("Sparkle", false), ("Store", true)]);
     }
 }

@@ -17,6 +17,14 @@ echo "PNG-BEGIN screen"; base64 -i "$RUNNER_TEMP/screen.png" -b 200; echo "PNG-E
 if [ -n "$(find ~/Library/Logs/DiagnosticReports -iname "docmac*" 2>/dev/null)" ]; then echo "it crashed"; exit 1; fi
 pkill -x docmac
 
+echo "== It cleans a demo folder, and leaves alone what must stay"
+packaging/docmac/demo.sh
+sleep 5; pkill -x docmac
+HOME="$HOME/DocMac demo" "$docmac" --clean --risk 1
+packaging/docmac/demo.sh check
+test ! -e "$HOME/DocMac demo/.npm/_cacache/content.bin"
+packaging/docmac/demo.sh remove
+
 echo "== The administrator part runs only from an unchanged DocMac"
 says() { tee /dev/stderr | grep "$1" >/dev/null; }
 json='{"op":"service","label":"org.example.none","on":true}'

@@ -28,6 +28,7 @@ shot() { # NAME PAGE WAIT env...
   # CLICKS="x,y x,y": inside the window, below its title bar. "t:word" types it, "s:name" takes a picture on the way
   for c in ${CLICKS:-}; do
     case $c in
+      w:*) sleep "${c#w:}"; continue;;
       t:*) "$T/type" "${c#t:}"; sleep 2; continue;;
       s:*) if id=$("$T/win"); then screencapture -x -o -l"${id%% *}" "$T/${c#s:}.png" && out "${c#s:}" "$T/${c#s:}.png"; fi; continue;;
     esac
@@ -42,21 +43,23 @@ D="$HOME/DocMac demo"
 shot smart 0 14 DOCNUX_AUTOSCAN=1
 CLICKS="762,137 s:cleanup 292,118" shot smart2 0 12 DOCNUX_AUTOSCAN=1
 CLICKS="762,520 s:files" shot files 0 12 DOCNUX_AUTOSCAN=1
-CLICKS="400,120 s:permissions" shot perm 2 4
-CLICKS="1006,380" shot care 16 4
+CLICKS="471,117 s:permissions 640,300" shot perm 2 6
+shot care 16 6
+CLICKS="1006,380" shot care2 16 6; pkill -x osascript; sleep 2
 shot settings 10 3
 CLICKS="600,500" shot updates 15 4
-CLICKS="1006,380" shot updates2 15 45
-CLICKS="640,166 s:plugs" shot apps 6 40
-CLICKS="470,118 s:photos0 1006,380" shot photos 3 20
+CLICKS="1006,380 w:75" shot updates2 15 4
+CLICKS="400,118 t:demo 764,166 s:appsall 1006,420 s:appsask" shot apps 6 100
+CLICKS="640,166 s:plugs 545,166" shot gone 6 100
+CLICKS="471,117 s:photos0 1006,360 w:15" shot photos 3 6
 defaults write io.github.falaaaaaaafel.DocMac AppleLanguages -array id
 shot indonesian 0 14 DOCNUX_AUTOSCAN=1
 defaults delete io.github.falaaaaaaafel.DocMac AppleLanguages
 # the menu of the icon in the menu bar opens by itself
 open -n -a /Applications/DocMac.app --env HOME="$D" --env DOCNUX_MENU=1
-sleep 11; screencapture -x "$T/menu.png"; out menu "$T/menu.png"
+open -a Safari; open -a Maps; sleep 11; screencapture -x "$T/menu.png"; out menu "$T/menu.png"
 pkill -x docmac
-CLICKS="1006,380" shot privacy 2 12 DOCNUX_AUTOSCAN=1
+shot privacy 2 12 DOCNUX_AUTOSCAN=1
 shot junk 1 12 DOCNUX_AUTOSCAN=1
 CLICKS="1006,380" shot dupes 3 4
 packaging/docmac/demo.sh check

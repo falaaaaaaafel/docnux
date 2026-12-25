@@ -12,6 +12,7 @@ APP="${DOCMAC_APP:-/Applications/DocMac.app}"
 case "${1:-}" in
   check)
     [ -f "$D/.docmac-demo" ] || { echo "There is no demo yet"; exit 1; }
+    [ -s "$D/.docmac-demo" ] || { echo "The demo was not finished. Remove it and make it again: $0 remove"; exit 1; }
     cd "$D"
     if shasum -a 256 -c --quiet .docmac-demo; then echo "Good: all $(wc -l < .docmac-demo | tr -d ' ') files that must stay are still there."; else echo "NOT GOOD: DocMac touched the files above. Please report this."; exit 1; fi
     exit;;
@@ -73,7 +74,7 @@ put 620 30 "$C/com.example.music/stream.bin"
 put 130 20 "$L/Logs/Paint Demo/paint.log"
 put 64 20 .claude/debug/session.txt
 plist "$L/LaunchAgents/com.demogone.helper.plist" Label com.demogone.helper Program "/Applications/Demo that is gone.app/Contents/MacOS/helper"
-echo "<plist><dict><key>half" > "$L/Preferences/com.demogone.editor.plist"
+mkdir -p "$L/Preferences"; echo "<plist><dict><key>half" > "$L/Preferences/com.demogone.editor.plist"
 touch -t 202501010900 "$L/LaunchAgents/com.demogone.helper.plist" "$L/Preferences/com.demogone.editor.plist"
 put 760 9 .Trash/Old\ project.zip
 put 420 200 Projects/old-site/node_modules/react/index.js
@@ -91,6 +92,14 @@ put 85 220 Downloads/Slides.zip; cp -p Downloads/Slides.zip "Downloads/Slides (1
 for t in 09.14.02 09.20.41 16.03.55; do put 3 120 "Desktop/Screenshot 2026-03-02 at $t.png"; done
 put 48 300 Documents/Report\ 2025.pdf; cp -p Documents/Report\ 2025.pdf Downloads/Report\ 2025\ copy.pdf
 put 96 310 Pictures/Album.zip; cp -p Pictures/Album.zip Documents/Album.zip
+# photos that look alike, made of pictures that come with macOS
+mkdir -p Pictures/Trip; n2=0
+find "/System/Library/Desktop Pictures" -name "*.heic" -size +200k 2>/dev/null | sort | while IFS= read -r p; do
+  [ "$n2" -lt 6 ] || break
+  sips -s format jpeg -Z 2400 "$p" --out "Pictures/Trip/IMG_$((1201 + n2)).jpg" >/dev/null 2>&1 || continue
+  sips -s format jpeg -s formatOptions 60 -Z 1600 "$p" --out "Pictures/Trip/IMG_$((1201 + n2)) small.jpg" >/dev/null 2>&1 || true
+  n2=$((n2 + 1))
+done
 # apps to uninstall
 app() { plist "Applications/$1.app/Contents/Info.plist" CFBundleIdentifier "$2" CFBundleShortVersionString 3.2 CFBundleExecutable run CFBundlePackageType APPL; put "$3" 30 "Applications/$1.app/Contents/MacOS/run"; }
 app "Paint Demo" com.example.paintdemo 210

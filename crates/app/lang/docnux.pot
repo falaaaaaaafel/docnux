@@ -752,7 +752,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
-msgid "Review shows all that was found, also what is not selected"
+msgid "Review also shows what is not selected"
 msgstr ""
 
 #: ui/pages.slint

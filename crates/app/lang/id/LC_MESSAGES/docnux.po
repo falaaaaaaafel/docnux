@@ -2159,8 +2159,8 @@ msgid_plural "{n} items selected"
 msgstr[0] "{n} item dipilih"
 
 #: ui/pages.slint
-msgid "Review shows all that was found, also what is not selected"
-msgstr "Tinjau menampilkan semua temuan, juga yang tidak dipilih"
+msgid "Review also shows what is not selected"
+msgstr "Tinjau memuat juga yang tidak dipilih"
 
 #: ui/pages.slint
 msgid "Checking the security settings"
