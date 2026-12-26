@@ -106,7 +106,7 @@ The pictures use a made-up home folder.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside, or tick what you do not need.</td>
+<td width="50%"><img src="docs/screens/lens.webp" alt="Space Lens: folders as bubbles, with a list of exact sizes and one folder ticked"><br><b>Space Lens</b><br>Folders as bubbles, sized by the space they take. Click one to look inside, or tick what you do not need.</td>
 <td width="50%"><img src="docs/screens/large.webp" alt="Large and Old Files, largest first, two selected"><br><b>Large & Old Files</b><br>Everything over 100 MB in your home folder, largest first, with its age.</td>
 </tr>
 <tr>
@@ -123,7 +123,7 @@ The pictures use a made-up home folder.
 <td width="50%"><img src="docs/screens/monitor.webp" alt="Monitor: CPU, memory, disk, network and top processes"><br><b>Monitor</b><br>Processor, memory, network and temperature every second, with the busiest programs.</td>
 </tr>
 <tr>
-<td><img src="docs/screens/uninstaller.webp" alt="Uninstaller: installed packages by size"><br><b>Uninstaller</b><br>Removes packages and Flatpak apps, one or many at once, with the folders they leave behind.</td>
+<td><img src="docs/screens/uninstaller.webp" alt="Uninstaller: installed packages by size, three of them ticked"><br><b>Uninstaller</b><br>Removes packages and Flatpak apps, one or many at once, with the folders they leave behind.</td>
 <td><img src="docs/screens/startup.webp" alt="Startup: programs with on and off switches"><br><b>Startup</b><br>Switch off programs and user services that start when you sign in.</td>
 </tr>
 <tr>
