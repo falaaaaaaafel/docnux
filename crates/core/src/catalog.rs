@@ -1,11 +1,12 @@
 //! The rule catalog: what Docnux knows how to clean, adapted to the host distro.
 use crate::distro::Distro;
+#[cfg(not(target_os = "macos"))]
 use crate::paths::{cache, config, data, home};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Cat { Cache, Logs, Temp, Packages, Trash, Crash, Containers, Dev, Browsers, Privacy }
+pub enum Cat { Cache, Logs, Temp, Packages, Trash, Crash, Containers, Dev, Browsers, Privacy, Personal }
 
 impl Cat {
     pub fn label(self) -> &'static str {
@@ -13,13 +14,13 @@ impl Cat {
             Cat::Cache => "App caches", Cat::Logs => "Logs", Cat::Temp => "Temporary files",
             Cat::Packages => "Packages", Cat::Trash => "Trash", Cat::Crash => "Crash dumps",
             Cat::Containers => "Containers", Cat::Dev => "Developer", Cat::Browsers => "Browsers",
-            Cat::Privacy => "Privacy",
+            Cat::Privacy => "Privacy", Cat::Personal => "Your data",
         }
     }
     /// 0 System, 1 Apps, 2 Developer, 3 Privacy
     pub fn group(self) -> u8 {
         match self {
-            Cat::Logs | Cat::Temp | Cat::Packages | Cat::Trash | Cat::Crash => 0,
+            Cat::Logs | Cat::Temp | Cat::Packages | Cat::Trash | Cat::Crash | Cat::Personal => 0,
             Cat::Cache => 1,
             Cat::Containers | Cat::Dev => 2,
             Cat::Browsers | Cat::Privacy => 3,
@@ -32,13 +33,14 @@ impl Cat {
 pub enum Scope { User, System }
 
 #[derive(Clone, Debug)]
-pub enum Filter { All, Rotated, Ext(&'static [&'static str]), Names(&'static [&'static str]) }
+pub enum Filter { All, Rotated, Ext(&'static [&'static str]), Names(&'static [&'static str]), Starts(&'static [&'static str]) }
 
 impl Filter {
     pub fn matches(&self, name: &str) -> bool {
         match self {
             Filter::All => true,
             Filter::Names(n) => n.contains(&name),
+            Filter::Starts(s) => s.iter().any(|x| name.starts_with(x)),
             Filter::Ext(e) => e.iter().any(|x| name.ends_with(x)),
             Filter::Rotated => {
                 [".gz", ".xz", ".bz2", ".zst", ".old"].iter().any(|e| name.ends_with(e))
@@ -52,6 +54,9 @@ impl Filter {
 pub enum Source {
     Children { roots: Vec<PathBuf>, filter: Filter, own_only: bool, depth: u8, exclude: Vec<PathBuf> },
     Orphans, OldKernels, Journal, Docker, FlatpakUnused, SnapOld, BuildArtifacts,
+    /// What `find` returns, all of it directly in one of `roots`.
+    #[cfg(target_os = "macos")]
+    Found { roots: Vec<PathBuf>, find: fn() -> Vec<PathBuf>, guard: crate::scan::GuardMode },
 }
 
 #[derive(Clone, Debug)]
@@ -61,23 +66,41 @@ pub struct Rule {
     pub regen: f32, pub sens: f32, pub min_age_days: f32,
     pub procs: Vec<&'static str>,
     pub src: Source,
+    /// Safe items may be deleted right away. On macOS only the rules marked `.known()` have this.
+    pub direct: bool,
+    /// Never picked for the user.
+    pub manual: bool,
+    /// Only shown, never removed.
+    pub view: bool,
+    /// Needs Full Disk Access on macOS.
+    pub locked: bool,
 }
 
-fn rule(id: &str, name: &str, desc: &str, cat: Cat, scope: Scope, regen: f32, sens: f32) -> Rule {
+pub(crate) fn rule(id: &str, name: &str, desc: &str, cat: Cat, scope: Scope, regen: f32, sens: f32) -> Rule {
     Rule { id: id.into(), name: name.into(), desc: desc.into(), cat, scope, regen, sens, min_age_days: 0.0, procs: vec![],
+           direct: cfg!(not(target_os = "macos")), manual: false, view: false, locked: false,
            src: Source::Children { roots: vec![], filter: Filter::All, own_only: false, depth: 1, exclude: vec![] } }
 }
 impl Rule {
-    fn roots(mut self, r: Vec<PathBuf>) -> Self { if let Source::Children { roots, .. } = &mut self.src { *roots = r; } self }
-    fn filter(mut self, f: Filter) -> Self { if let Source::Children { filter, .. } = &mut self.src { *filter = f; } self }
-    fn depth(mut self, d: u8) -> Self { if let Source::Children { depth, .. } = &mut self.src { *depth = d; } self }
+    pub(crate) fn roots(mut self, r: Vec<PathBuf>) -> Self { if let Source::Children { roots, .. } = &mut self.src { *roots = r; } self }
+    pub(crate) fn filter(mut self, f: Filter) -> Self { if let Source::Children { filter, .. } = &mut self.src { *filter = f; } self }
+    pub(crate) fn depth(mut self, d: u8) -> Self { if let Source::Children { depth, .. } = &mut self.src { *depth = d; } self }
+    #[cfg(not(target_os = "macos"))]
     fn own(mut self) -> Self { if let Source::Children { own_only, .. } = &mut self.src { *own_only = true; } self }
-    fn age(mut self, d: f32) -> Self { self.min_age_days = d; self }
-    fn procs(mut self, p: &[&'static str]) -> Self { self.procs = p.to_vec(); self }
-    fn special(mut self, s: Source) -> Self { self.src = s; self }
+    pub(crate) fn age(mut self, d: f32) -> Self { self.min_age_days = d; self }
+    pub(crate) fn procs(mut self, p: &[&'static str]) -> Self { self.procs = p.to_vec(); self }
+    pub(crate) fn special(mut self, s: Source) -> Self { self.src = s; self }
+}
+#[cfg(target_os = "macos")]
+impl Rule {
+    pub(crate) fn exclude(mut self, x: Vec<PathBuf>) -> Self { if let Source::Children { exclude, .. } = &mut self.src { *exclude = x; } self }
+    pub(crate) fn known(mut self) -> Self { self.direct = true; self }
+    pub(crate) fn manual(mut self) -> Self { self.manual = true; self }
+    pub(crate) fn view(mut self) -> Self { self.view = true; self.manual = true; self }
+    pub(crate) fn locked(mut self) -> Self { self.locked = true; self }
 }
 
-fn subdirs(base: PathBuf, tail: &str) -> Vec<PathBuf> {
+pub(crate) fn subdirs(base: PathBuf, tail: &str) -> Vec<PathBuf> {
     let mut v = vec![];
     if let Ok(rd) = std::fs::read_dir(&base) {
         for e in rd.flatten() {
@@ -88,6 +111,10 @@ fn subdirs(base: PathBuf, tail: &str) -> Vec<PathBuf> {
     v
 }
 
+#[cfg(target_os = "macos")]
+pub fn build(_: &Distro) -> Vec<Rule> { crate::mac::rules::build() }
+
+#[cfg(not(target_os = "macos"))]
 pub fn build(d: &Distro) -> Vec<Rule> {
     let h = home();
     let c = cache();

@@ -1,6 +1,6 @@
 # Build from a repo checkout: cd packaging/arch && makepkg -f
 pkgname=docnux
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc='Smart Linux cleaner: junk, duplicates, privacy, monitor'
 arch=(x86_64 aarch64)

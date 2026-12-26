@@ -137,11 +137,13 @@ msgstr "Uji coba aktif, jadi tidak ada yang dihapus."
 
 #: ui/app.slint
 msgid "The app is removed and its leftover files move to Quarantine."
-msgstr "Aplikasi dihapus dan file sisanya pindah ke Karantina."
+msgid_plural "The apps are removed and their leftover files move to Quarantine."
+msgstr[0] "Aplikasi dihapus dan file sisanya pindah ke Karantina."
 
 #: ui/app.slint
 msgid "The app is removed. Its settings stay where they are."
-msgstr "Aplikasi dihapus. Pengaturannya tetap di tempatnya."
+msgid_plural "The apps are removed. Their settings stay where they are."
+msgstr[0] "Aplikasi dihapus. Pengaturannya tetap di tempatnya."
 
 #: ui/app.slint
 msgid "Unsaved work in this program may be lost."
@@ -290,10 +292,6 @@ msgstr "Sudah terbaru"
 #: ui/pages.slint
 msgid "Ready to install"
 msgstr "Siap dipasang"
-
-#: ui/pages.slint
-msgid "Freed so far"
-msgstr "Total dibebaskan"
 
 #: ui/pages.slint
 msgid "in {n} cleanup"
@@ -625,10 +623,6 @@ msgid "No app picked"
 msgstr "Belum memilih aplikasi"
 
 #: ui/pages.slint
-msgid "Pick an app to see what goes with it."
-msgstr "Pilih aplikasi untuk melihat apa saja yang ikut terhapus."
-
-#: ui/pages.slint
 msgid "Remove leftovers too"
 msgstr "Hapus juga sisanya"
 
@@ -846,8 +840,8 @@ msgid "Keep in Quarantine"
 msgstr "Simpan di Karantina"
 
 #: ui/pages.slint
-msgid "Items are deleted for good right away"
-msgstr "Item langsung dihapus selamanya"
+msgid "Items are deleted for good right away. Only what you move in Space Lens stays for a day"
+msgstr "Item langsung dihapus permanen. Hanya yang Anda pindahkan di Space Lens disimpan sehari"
 
 #: ui/pages.slint
 msgid "After that, items are deleted for good"
@@ -936,10 +930,6 @@ msgstr "Siap"
 #: ui/pages.slint
 msgid "Missing"
 msgstr "Tidak ada"
-
-#: ui/pages.slint
-msgid "Docnux"
-msgstr "Docnux"
 
 #: ui/pages.slint
 msgid "A check-up for your system"
@@ -1053,10 +1043,6 @@ msgid "Your cleanups will be listed here."
 msgstr "Pembersihan Anda akan tercatat di sini."
 
 #: ui/pages.slint
-msgid "Freed"
-msgstr "Dibebaskan"
-
-#: ui/pages.slint
 msgid "Cleanups"
 msgstr "Pembersihan"
 
@@ -1168,3 +1154,1185 @@ msgstr "Mint"
 #: ui/theme.slint
 msgid "Graphite"
 msgstr "Grafit"
+
+#: ui/app.slint
+msgid "Mac Doctor"
+msgstr "Mac Doctor"
+
+#: ui/app.slint
+msgid "Homebrew removes the app, so it cannot be restored from Quarantine."
+msgstr "Homebrew yang menghapus aplikasinya, jadi tidak bisa dipulihkan dari Karantina."
+
+#: ui/app.slint
+msgid "The app and its leftover files move to Quarantine."
+msgid_plural "The apps and their leftover files move to Quarantine."
+msgstr[0] "Aplikasi dan file sisanya dipindahkan ke Karantina."
+
+#: ui/app.slint
+msgid "The app moves to Quarantine. Its settings stay where they are."
+msgid_plural "The apps move to Quarantine. Their settings stay where they are."
+msgstr[0] "Aplikasi dipindahkan ke Karantina. Pengaturannya tetap di tempatnya."
+
+#: ui/app.slint
+msgid "Let DocMac read locked folders?"
+msgstr "Izinkan DocMac membaca folder terkunci?"
+
+#: ui/app.slint
+msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to look inside. It never deletes your mail, messages, passwords or backups. Everything else works without this."
+msgstr "macOS mengunci Tong Sampah, Safari, Mail, dan backup. DocMac perlu Akses Disk Penuh untuk melihat isinya. Email, pesan, kata sandi, dan backup Anda tidak pernah dihapus. Yang lain tetap berjalan tanpa izin ini."
+
+#: ui/app.slint
+msgid "System Settings opens at Full Disk Access."
+msgstr "Pengaturan Sistem terbuka di Akses Disk Penuh."
+
+#: ui/app.slint
+msgid "Turn on DocMac. If it is not in the list, press + and choose it in Applications."
+msgstr "Nyalakan DocMac. Kalau tidak ada di daftar, tekan + lalu pilih DocMac di Aplikasi."
+
+#: ui/app.slint
+msgid "Choose Quit & Reopen when macOS asks."
+msgstr "Pilih Keluar & Buka Kembali saat macOS bertanya."
+
+#: ui/app.slint
+msgid "Not now"
+msgstr "Nanti saja"
+
+#: ui/app.slint
+msgid "Open System Settings"
+msgstr "Buka Pengaturan Sistem"
+
+#: ui/mac.slint
+msgid "Open DocMac"
+msgstr "Buka DocMac"
+
+#: ui/mac.slint
+msgid "Run Smart Scan"
+msgstr "Jalankan Smart Scan"
+
+#: ui/mac.slint
+msgid "Quit DocMac"
+msgstr "Keluar dari DocMac"
+
+#: ui/pages.slint
+msgid "Open Messages"
+msgstr "Buka Pesan"
+
+#: ui/pages.slint
+msgid "Open Finder"
+msgstr "Buka Finder"
+
+#: ui/pages.slint
+msgid "Allow…"
+msgstr "Beri izin…"
+
+#: ui/pages.slint
+msgid "Allow access to {}"
+msgstr "Beri izin untuk {}"
+
+#: ui/pages.slint
+msgid "Caches that apps make again are deleted. The rest goes to Quarantine."
+msgstr "Cache yang dibuat ulang oleh aplikasi dihapus. Sisanya masuk Karantina."
+
+#: ui/pages.slint
+msgid "Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time."
+msgstr "Mencari screenshot lama, installer seperti .dmg, .pkg, dan .iso, serta unduhan yang sudah lama tidak dibuka."
+
+#: ui/pages.slint
+msgid "Reading your Applications folders."
+msgstr "Membaca folder Aplikasi Anda."
+
+#: ui/pages.slint
+msgid "There is nothing in your Applications folders that DocMac may remove."
+msgstr "Tidak ada yang boleh dihapus DocMac di folder Aplikasi Anda."
+
+#: ui/pages.slint
+msgid "Homebrew removes the app. Leftovers move to Quarantine."
+msgstr "Homebrew yang menghapus aplikasinya. File sisa masuk Karantina."
+
+#: ui/pages.slint
+msgid "Everything moves to Quarantine, where you can restore it."
+msgstr "Semuanya masuk Karantina, dan bisa dipulihkan dari sana."
+
+#: ui/pages.slint
+msgid "There are no launch agents in your Library."
+msgstr "Tidak ada launch agent di Library Anda."
+
+#: ui/pages.slint
+msgid "Changes apply the next time you sign in. macOS keeps login items in System Settings."
+msgstr "Perubahan berlaku saat Anda masuk berikutnya. Item login ada di Pengaturan Sistem."
+
+#: ui/pages.slint
+msgid "Open login items"
+msgstr "Buka item login"
+
+#: ui/pages.slint
+msgid "Heat"
+msgstr "Panas"
+
+#: ui/pages.slint
+msgid "Full Disk Access"
+msgstr "Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "For the Trash, Safari, Mail and backups"
+msgstr "Untuk Tong Sampah, Safari, Mail, dan backup"
+
+#: ui/pages.slint
+msgid "On"
+msgstr "Aktif"
+
+#: ui/pages.slint
+msgid "Allow Full Disk Access"
+msgstr "Beri Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing."
+msgstr "Memeriksa disk, memori, panas, baterai, backup, pengaturan keamanan, dan jaringan. Tidak ada yang diubah."
+
+#: ui/pages.slint
+msgid "Install it with “brew install clamav” and run freshclam, then open DocMac again."
+msgstr "Pasang dengan “brew install clamav” dan jalankan freshclam, lalu buka DocMac lagi."
+
+#: ui/pages.slint
+msgid "This can take a while. You can keep using DocMac."
+msgstr "Ini bisa agak lama. DocMac tetap bisa dipakai."
+
+#: ui/pages.slint
+msgid "DocMac only reports. You decide what to do."
+msgstr "DocMac hanya melaporkan. Anda yang memutuskan."
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access. {}"
+msgstr "Perlu Akses Disk Penuh. {}"
+
+#: ui/app.slint
+msgid "Files it leaves behind"
+msgstr "File yang ditinggalkannya"
+
+#: ui/app.slint
+msgid "macOS keeps some folders locked, so there can be more files."
+msgstr "macOS mengunci beberapa folder, jadi mungkin masih ada file lain."
+
+#: ui/app.slint
+msgid "Looking for leftovers…"
+msgstr "Mencari file sisa…"
+
+#: ui/app.slint
+msgid "Only the name matches, so look first"
+msgstr "Hanya namanya yang cocok, periksa dulu"
+
+#: ui/app.slint
+msgid "Came with its installer"
+msgstr "Dipasang oleh installernya"
+
+#: ui/app.slint
+msgid "Runs in the background"
+msgstr "Berjalan di latar belakang"
+
+#: ui/app.slint
+msgid "Another app uses it too"
+msgstr "Dipakai aplikasi lain juga"
+
+#: ui/app.slint
+msgid "Needs an administrator password"
+msgstr "Perlu kata sandi administrator"
+
+#: ui/app.slint
+msgid "Does the app misbehave? A reset moves the ticked data to Quarantine and keeps the app, so it starts like new."
+msgstr "Aplikasinya bermasalah? Reset memindahkan data yang dicentang ke Karantina. Aplikasinya tetap ada dan mulai seperti baru."
+
+#: ui/app.slint
+msgid "Reset this app…"
+msgstr "Reset aplikasi ini…"
+
+#: ui/app.slint
+msgid "Delete {n} cleanup for good?"
+msgid_plural "Delete {n} cleanups for good?"
+msgstr[0] "Hapus permanen {n} pembersihan?"
+
+#: ui/app.slint
+msgid "Uninstall {n} app?"
+msgid_plural "Uninstall {n} apps?"
+msgstr[0] "Copot {n} aplikasi?"
+
+#: ui/app.slint
+msgid "Reset {}?"
+msgstr "Reset {}?"
+
+#: ui/app.slint
+msgid "Remove the leftovers of {n} app?"
+msgid_plural "Remove the leftovers of {n} apps?"
+msgstr[0] "Hapus file sisa dari {n} aplikasi?"
+
+#: ui/app.slint
+msgid "Remove the leftovers of {}?"
+msgstr "Hapus file sisa dari {}?"
+
+#: ui/app.slint
+msgid "Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new."
+msgstr "Pengaturan, data login, dan cache pindah ke Karantina. Aplikasinya tetap ada dan mulai seperti baru."
+
+#: ui/app.slint
+msgid "The files move to Quarantine, where you can restore them."
+msgstr "Filenya pindah ke Karantina dan bisa dipulihkan dari sana."
+
+#: ui/app.slint
+msgid "Homebrew removes {n} of them, which cannot be restored."
+msgid_plural "Homebrew removes {n} of them, which cannot be restored."
+msgstr[0] "{n} di antaranya dihapus oleh Homebrew dan tidak bisa dipulihkan."
+
+#: ui/app.slint
+msgid "macOS asks for an administrator password. DocMac never sees it."
+msgstr "macOS meminta kata sandi administrator. DocMac tidak pernah melihatnya."
+
+#: ui/app.slint
+msgid "Reset"
+msgstr "Reset"
+
+#: ui/app.slint
+msgid "Remove"
+msgstr "Hapus"
+
+#: ui/app.slint
+msgid "Done"
+msgstr "Selesai"
+
+#: ui/app.slint
+msgid "Not done"
+msgstr "Tidak selesai"
+
+#: ui/components.slint
+msgid "Shift-click ticks every row in between"
+msgstr "Shift-klik mencentang semua baris di antaranya"
+
+#: ui/pages.slint
+msgid "Tick files and folders to move them"
+msgstr "Centang file dan folder untuk memindahkannya"
+
+#: ui/pages.slint
+msgid "Select…"
+msgstr "Pilih…"
+
+#: ui/pages.slint
+msgid "Click a line to tick it"
+msgstr "Klik baris untuk mencentangnya"
+
+#: ui/pages.slint
+msgid "Files of apps that are no longer on this Mac"
+msgstr "File dari aplikasi yang sudah tidak ada di Mac ini"
+
+#: ui/pages.slint
+msgid "Reload"
+msgstr "Muat ulang"
+
+#: ui/pages.slint
+msgid "Size"
+msgstr "Ukuran"
+
+#: ui/pages.slint
+msgid "Name"
+msgstr "Nama"
+
+#: ui/pages.slint
+msgid "Last used"
+msgstr "Terakhir"
+
+#: ui/pages.slint
+msgid "All apps"
+msgstr "Semua aplikasi"
+
+#: ui/pages.slint
+msgid "Rarely used"
+msgstr "Jarang dipakai"
+
+#: ui/pages.slint
+msgid "Leftovers"
+msgstr "File sisa"
+
+#: ui/pages.slint
+msgid "Files of {}"
+msgstr "File milik {}"
+
+#: ui/pages.slint
+msgid "No leftovers found"
+msgstr "Tidak ada file sisa"
+
+#: ui/pages.slint
+msgid "You use all your apps"
+msgstr "Semua aplikasi Anda terpakai"
+
+#: ui/pages.slint
+msgid "Apps that you removed earlier left nothing behind that DocMac can tell for sure."
+msgstr "Aplikasi yang sudah Anda hapus tidak meninggalkan file yang bisa dikenali DocMac dengan pasti."
+
+#: ui/pages.slint
+msgid "macOS says you opened each of them in the last six months."
+msgstr "Menurut macOS, semuanya Anda buka dalam enam bulan terakhir."
+
+#: ui/pages.slint
+msgid "Dry run, nothing is removed"
+msgstr "Simulasi, tidak ada yang dihapus"
+
+#: ui/pages.slint
+msgid "Nothing picked"
+msgstr "Belum ada yang dipilih"
+
+#: ui/pages.slint
+msgid "{n} app"
+msgid_plural "{n} apps"
+msgstr[0] "{n} aplikasi"
+
+#: ui/pages.slint
+msgid "Pick what you no longer need."
+msgstr "Pilih yang sudah tidak Anda perlukan."
+
+#: ui/pages.slint
+msgid "Pick apps to see what goes with them."
+msgstr "Pilih aplikasi untuk melihat apa saja yang ikut terhapus."
+
+#: ui/pages.slint
+msgid "Removing…"
+msgstr "Menghapus…"
+
+#: ui/pages.slint
+msgid "Moves to Quarantine. macOS asks for an administrator password."
+msgstr "Pindah ke Karantina. macOS meminta kata sandi administrator."
+
+#: ui/pages.slint
+msgid "Remove…"
+msgstr "Hapus…"
+
+#: ui/pages.slint
+msgid "Uninstall {}…"
+msgstr "Copot {}…"
+
+#: ui/pages.slint
+msgid "Restore {}"
+msgstr "Pulihkan {}"
+
+#: ui/pages.slint
+msgid "{n} item, {}. Past its time, delete it when you are sure"
+msgid_plural "{n} items, {}. Past their time, delete them when you are sure"
+msgstr[0] "{n} item, {}. Sudah lewat waktunya, hapus kalau Anda yakin"
+
+#: ui/pages.slint
+msgid "Waiting for macOS…"
+msgstr "Menunggu macOS…"
+
+#: ui/pages.slint
+msgid "Delete {}…"
+msgstr "Hapus {}…"
+
+#: ui/app.slint
+msgid "DocMac stops these background programs first: {}."
+msgstr "DocMac menghentikan program latar belakang ini dulu: {}."
+
+#: ui/app.slint
+msgid "Still open, and skipped unless it quits: {}"
+msgid_plural "Still open, and skipped unless they quit: {}"
+msgstr[0] "Masih terbuka, dan dilewati kalau tidak ditutup: {}"
+
+#: ui/app.slint
+msgid "Asked to quit…"
+msgstr "Sudah diminta tutup…"
+
+#: ui/app.slint
+msgid "Quit it"
+msgid_plural "Quit them"
+msgstr[0] "Tutup"
+
+#: ui/app.slint
+msgid "Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped."
+msgstr "Menyinkronkan file dan masih berjalan: {}. Tutup dari menunya sendiri kalau sudah selesai. Kalau tidak, aplikasi ini dilewati."
+
+#: ui/app.slint
+msgid "Skipped, because only Finder can remove its system extension: {}. Move it to the Trash there, then come back for its leftovers."
+msgstr "Dilewati, karena ekstensi sistemnya hanya bisa dihapus Finder: {}. Pindahkan ke Trash dari sana, lalu kembali ke sini untuk sisanya."
+
+#: ui/app.slint
+msgid "Show in Finder"
+msgstr "Tampilkan di Finder"
+
+#: ui/app.slint
+msgid "Delete {n} item for good?"
+msgid_plural "Delete {n} items for good?"
+msgstr[0] "Hapus {n} item secara permanen?"
+
+#: ui/app.slint
+msgid "The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good."
+msgid_plural "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good."
+msgstr[0] "Aplikasi dihapus. Karantina dimatikan di Pengaturan, jadi file sisanya dihapus permanen."
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so everything is deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi semuanya dihapus permanen."
+
+#: ui/pages.slint
+msgid "To delete"
+msgstr "Akan dihapus"
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so files are deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi file dihapus permanen."
+
+#: ui/pages.slint
+msgid "Moving…"
+msgstr "Memindahkan…"
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so leftovers are deleted for good."
+msgstr "Karantina dimatikan di Pengaturan, jadi file sisa dihapus permanen."
+
+#: ui/components.slint
+msgid "Show details"
+msgstr "Tampilkan rincian"
+
+#: ui/components.slint
+msgid "Quick Look"
+msgstr "Quick Look"
+
+#: ui/components.slint
+msgid "Always leave alone"
+msgstr "Selalu biarkan"
+
+#: ui/components.slint
+msgid "More for {}"
+msgstr "Pilihan lain untuk {}"
+
+#: ui/pages.slint
+msgid "Search files"
+msgstr "Cari file"
+
+#: ui/pages.slint
+msgid "Age"
+msgstr "Umur"
+
+#: ui/pages.slint
+msgid "No file matches"
+msgstr "Tidak ada file yang cocok"
+
+#: ui/pages.slint
+msgid "Ignore list"
+msgstr "Daftar abaikan"
+
+#: ui/pages.slint
+msgid "Files, folders and apps to leave alone"
+msgstr "File, folder, dan aplikasi yang dibiarkan"
+
+#: ui/pages.slint
+msgid "The list cannot be read, so nothing is cleaned until you clear it"
+msgstr "Daftar tidak bisa dibaca, jadi tidak ada yang dibersihkan sampai daftar ini dikosongkan"
+
+#: ui/pages.slint
+msgid "They never show up in a scan. Right-click a row to add it"
+msgstr "Tidak pernah muncul di hasil pemindaian. Klik kanan sebuah baris untuk menambahkan"
+
+#: ui/pages.slint
+msgid "Clear the ignore list"
+msgstr "Kosongkan daftar abaikan"
+
+#: ui/pages.slint
+msgid "Add…"
+msgstr "Tambah…"
+
+#: ui/pages.slint
+msgid "Add files or folders to the ignore list"
+msgstr "Tambah file atau folder ke daftar abaikan"
+
+#: ui/pages.slint
+msgid "A line of the scan"
+msgstr "Satu baris hasil pemindaian"
+
+#: ui/pages.slint
+msgid "Take {} off the ignore list"
+msgstr "Keluarkan {} dari daftar abaikan"
+
+#: ui/app.slint
+msgid "Maintenance"
+msgstr "Perawatan"
+
+#: ui/app.slint
+msgid "Remove local snapshots?"
+msgstr "Hapus snapshot lokal?"
+
+#: ui/app.slint
+msgid "They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay."
+msgstr "Isinya keadaan file Anda beberapa jam terakhir. Anda tidak akan bisa kembali ke sana. Cadangan di disk lain tetap ada."
+
+#: ui/pages.slint
+msgid "Small repairs that macOS does itself"
+msgstr "Perbaikan kecil yang dikerjakan macOS sendiri"
+
+#: ui/pages.slint
+msgid "Helps when a website does not open although the internet works."
+msgstr "Membantu saat sebuah situs tidak terbuka padahal internet jalan."
+
+#: ui/pages.slint
+msgid "Helps when a search misses files. Searching is slow until the new index is ready."
+msgstr "Membantu saat pencarian melewatkan file. Pencarian lambat sampai indeks baru siap."
+
+#: ui/pages.slint
+msgid "Gives back the space that Time Machine uses on this disk. The backups on your other disk stay."
+msgstr "Mengembalikan ruang yang dipakai Time Machine di disk ini. Cadangan di disk lain tetap ada."
+
+#: ui/pages.slint
+msgid "There are no snapshots right now"
+msgstr "Sekarang tidak ada snapshot"
+
+#: ui/pages.slint
+msgid "{n} snapshot on this disk"
+msgid_plural "{n} snapshots on this disk"
+msgstr[0] "{n} snapshot di disk ini"
+
+#: ui/pages.slint
+msgid "Last done: {}"
+msgstr "Terakhir: {}"
+
+#: ui/pages.slint
+msgid "To do"
+msgstr "Akan dikerjakan"
+
+#: ui/pages.slint
+msgid "macOS asks for the password of an administrator."
+msgstr "macOS meminta kata sandi administrator."
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr "Sedang bekerja…"
+
+#: ui/pages.slint
+msgid "Run"
+msgstr "Jalankan"
+
+#: ui/state.slint
+msgid "Flush the DNS cache"
+msgstr "Kosongkan cache DNS"
+
+#: ui/state.slint
+msgid "Rebuild the Spotlight index"
+msgstr "Buat ulang indeks Spotlight"
+
+#: ui/state.slint
+msgid "Thin out local snapshots"
+msgstr "Kurangi snapshot lokal"
+
+#: ui/pages.slint
+msgid "Menu bar"
+msgstr "Bilah menu"
+
+#: ui/pages.slint
+msgid "Next to the icon"
+msgstr "Di sebelah ikon"
+
+#: ui/pages.slint
+msgid "The menu always shows all figures"
+msgstr "Menunya selalu menampilkan semua angka"
+
+#: ui/pages.slint
+msgid "Nothing"
+msgstr "Tidak ada"
+
+#: ui/pages.slint
+msgid "Warnings"
+msgstr "Peringatan"
+
+#: ui/state.slint
+msgid "{} free"
+msgstr "{} kosong"
+
+#: ui/state.slint
+msgid "{}, charging"
+msgstr "{}, mengisi daya"
+
+#: ui/state.slint
+msgid "Uses the most right now"
+msgstr "Paling banyak memakai saat ini"
+
+#: ui/state.slint
+msgid "Quit {}"
+msgstr "Tutup {}"
+
+#: ui/state.slint
+msgid "Your disk is nearly full"
+msgstr "Disk Anda hampir penuh"
+
+#: ui/state.slint
+msgid "Only {} is free. Open DocMac to make room."
+msgstr "Hanya {} yang kosong. Buka DocMac untuk memberi ruang."
+
+#: ui/state.slint
+msgid "Your Mac runs out of memory"
+msgstr "Memori Mac Anda hampir habis"
+
+#: ui/state.slint
+msgid "{} uses the most. You can quit it from the DocMac icon in the menu bar."
+msgstr "{} memakai paling banyak. Anda bisa menutupnya dari ikon DocMac di bilah menu."
+
+#: ui/state.slint
+msgid "Show in Monitor"
+msgstr "Tampilkan di Monitor"
+
+#: ui/pages.slint
+msgid "Ask app makers for new versions"
+msgstr "Tanyakan versi baru ke pembuat aplikasi"
+
+#: ui/pages.slint
+msgid "Their servers see your internet address, but not who you are"
+msgstr "Server mereka melihat alamat internet Anda, tetapi tidak tahu siapa Anda"
+
+#: ui/pages.slint
+msgid "Open"
+msgstr "Buka"
+
+#: ui/pages.slint
+msgid "Open {} to update it"
+msgstr "Buka {} untuk memperbaruinya"
+
+#: ui/pages.slint
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr "Aplikasi yang ditanyakan: {}. Tidak bisa diperiksa di sini: {}"
+
+#: ui/pages.slint
+msgid "What macOS, Homebrew and the makers of your apps have waiting"
+msgstr "Yang tersedia dari macOS, Homebrew, dan pembuat aplikasi Anda"
+
+#: ui/pages.slint
+msgid "Asking macOS, Homebrew and app makers"
+msgstr "Bertanya ke macOS, Homebrew, dan pembuat aplikasi"
+
+#: ui/pages.slint
+msgid "Open what you want to update. For Homebrew, use “brew upgrade”."
+msgstr "Buka yang ingin Anda perbarui. Untuk Homebrew, pakai “brew upgrade”."
+
+#: ui/pages.slint
+msgid "No updates found"
+msgstr "Tidak ada pembaruan"
+
+#: ui/pages.slint
+msgid "DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself."
+msgstr "DocMac hanya memeriksa. Anda memasang pembaruan di Pengaturan Sistem, lewat Homebrew, atau di aplikasinya sendiri."
+
+#: ui/pages.slint
+msgid "{n} photo, {} to gain"
+msgid_plural "{n} photos, {} to gain"
+msgstr[0] "{n} foto, {} bisa dihemat"
+
+#: ui/pages.slint
+msgid "Best one"
+msgstr "Terbaik"
+
+#: ui/pages.slint
+msgid "{n} group, {} to gain"
+msgid_plural "{n} groups, {} to gain"
+msgstr[0] "{n} grup, {} bisa dihemat"
+
+#: ui/pages.slint
+msgid "Photos in your folders that look nearly the same"
+msgstr "Foto di folder Anda yang hampir sama"
+
+#: ui/pages.slint
+msgid "Identical files"
+msgstr "File identik"
+
+#: ui/pages.slint
+msgid "Similar photos"
+msgstr "Foto mirip"
+
+#: ui/pages.slint
+msgid "Comparing photos"
+msgstr "Membandingkan foto"
+
+#: ui/pages.slint
+msgid "No similar photos"
+msgstr "Tidak ada foto mirip"
+
+#: ui/pages.slint
+msgid "Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes."
+msgstr "Mencari di Gambar, Desktop, Unduhan, dan Dokumen, tetapi tidak pernah di perpustakaan aplikasi Foto. Anda yang memilih apa yang dihapus."
+
+#: ui/pages.slint
+msgid "Find similar photos"
+msgstr "Cari foto mirip"
+
+#: ui/state.slint
+msgid "Camera"
+msgstr "Kamera"
+
+#: ui/state.slint
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: ui/state.slint
+msgid "Screen and system audio"
+msgstr "Layar dan audio sistem"
+
+#: ui/state.slint
+msgid "Control this Mac"
+msgstr "Mengendalikan Mac ini"
+
+#: ui/state.slint
+msgid "Read the keyboard"
+msgstr "Membaca keyboard"
+
+#: ui/state.slint
+msgid "Files and folders"
+msgstr "File dan folder"
+
+#: ui/state.slint
+msgid "Photos"
+msgstr "Foto"
+
+#: ui/state.slint
+msgid "Contacts"
+msgstr "Kontak"
+
+#: ui/state.slint
+msgid "Calendars"
+msgstr "Kalender"
+
+#: ui/state.slint
+msgid "Reminders"
+msgstr "Pengingat"
+
+#: ui/state.slint
+msgid "Control other apps"
+msgstr "Mengendalikan aplikasi lain"
+
+#: ui/state.slint
+msgid "Change other apps"
+msgstr "Mengubah aplikasi lain"
+
+#: ui/state.slint
+msgid "Speech recognition"
+msgstr "Pengenalan ucapan"
+
+#: ui/state.slint
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: ui/state.slint
+msgid "Media and Apple Music"
+msgstr "Media dan Apple Music"
+
+#: ui/state.slint
+msgid "Developer tools"
+msgstr "Alat pengembang"
+
+#: ui/pages.slint
+msgid "Open Safari"
+msgstr "Buka Safari"
+
+#: ui/pages.slint
+msgid "Traces"
+msgstr "Jejak"
+
+#: ui/pages.slint
+msgid "Permissions"
+msgstr "Izin"
+
+#: ui/pages.slint
+msgid "Controls {}"
+msgstr "Mengendalikan {}"
+
+#: ui/pages.slint
+msgid "You allowed this for DocMac itself"
+msgstr "Anda mengizinkan ini untuk DocMac sendiri"
+
+#: ui/pages.slint
+msgid "Open Settings"
+msgstr "Buka Pengaturan"
+
+#: ui/pages.slint
+msgid "Open System Settings for {}"
+msgstr "Buka Pengaturan Sistem untuk {}"
+
+#: ui/pages.slint
+msgid "What you allowed your apps to do"
+msgstr "Yang Anda izinkan untuk aplikasi Anda"
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access"
+msgstr "Perlu Akses Disk Penuh"
+
+#: ui/pages.slint
+msgid "Permissions could not be read"
+msgstr "Izin tidak bisa dibaca"
+
+#: ui/pages.slint
+msgid "No app has a permission"
+msgstr "Tidak ada aplikasi yang punya izin"
+
+#: ui/pages.slint
+msgid "Reading permissions"
+msgstr "Membaca izin"
+
+#: ui/pages.slint
+msgid "macOS keeps the list of permissions locked. DocMac only reads it."
+msgstr "macOS mengunci daftar izin. DocMac hanya membacanya."
+
+#: ui/pages.slint
+msgid "You have not allowed any app to use your camera, microphone or files."
+msgstr "Anda belum mengizinkan aplikasi mana pun memakai kamera, mikrofon, atau file Anda."
+
+#: ui/pages.slint
+msgid "Dry run, nothing is changed"
+msgstr "Uji coba, tidak ada yang diubah"
+
+#: ui/pages.slint
+msgid "To revoke"
+msgstr "Yang dicabut"
+
+#: ui/pages.slint
+msgid "No file is deleted. You can allow it again at any time."
+msgstr "Tidak ada file yang dihapus. Anda bisa mengizinkannya lagi kapan saja."
+
+#: ui/pages.slint
+msgid "Revoke"
+msgstr "Cabut"
+
+#: ui/state.slint
+msgid "Smart home"
+msgstr "Rumah pintar"
+
+#: ui/state.slint
+msgid "Other makers"
+msgstr "Pembuat lain"
+
+#: ui/state.slint
+msgid "App Store"
+msgstr "App Store"
+
+#: ui/state.slint
+msgid "From elsewhere"
+msgstr "Dari tempat lain"
+
+#: ui/state.slint
+msgid "Audio"
+msgstr "Audio"
+
+#: ui/state.slint
+msgid "Browsers"
+msgstr "Browser"
+
+#: ui/state.slint
+msgid "System Settings"
+msgstr "Pengaturan Sistem"
+
+#: ui/state.slint
+msgid "Screen savers"
+msgstr "Screen saver"
+
+#: ui/state.slint
+msgid "Input methods"
+msgstr "Metode input"
+
+#: ui/state.slint
+msgid "Keyboard layouts"
+msgstr "Tata letak keyboard"
+
+#: ui/state.slint
+msgid "Color pickers"
+msgstr "Pemilih warna"
+
+#: ui/state.slint
+msgid "Spotlight"
+msgstr "Spotlight"
+
+#: ui/state.slint
+msgid "{} left files behind"
+msgstr "{} meninggalkan file"
+
+#: ui/state.slint
+msgid "{} is still on this Mac. Open DocMac to remove it."
+msgstr "Masih ada {} di Mac ini. Buka DocMac untuk menghapusnya."
+
+#: ui/state.slint
+msgid "Clean up after {}…"
+msgstr "Bersihkan sisa {}…"
+
+#: ui/components.slint
+msgid "Sort by, now {}"
+msgstr "Urutkan, sekarang {}"
+
+#: ui/pages.slint
+msgid "Extras that other apps load"
+msgstr "Tambahan yang dimuat aplikasi lain"
+
+#: ui/pages.slint
+msgid "Search plug-ins"
+msgstr "Cari plug-in"
+
+#: ui/pages.slint
+msgid "Maker"
+msgstr "Pembuat"
+
+#: ui/pages.slint
+msgid "Source"
+msgstr "Sumber"
+
+#: ui/pages.slint
+msgid "Plug-ins"
+msgstr "Plug-in"
+
+#: ui/pages.slint
+msgid "No plug-in matches"
+msgstr "Tidak ada plug-in yang cocok"
+
+#: ui/pages.slint
+msgid "No plug-ins"
+msgstr "Tidak ada plug-in"
+
+#: ui/pages.slint
+msgid "Nothing was added to your Library that other apps load."
+msgstr "Tidak ada tambahan di Library yang dimuat aplikasi lain."
+
+#: ui/pages.slint
+msgid "{n} plug-in"
+msgid_plural "{n} plug-ins"
+msgstr[0] "{n} plug-in"
+
+#: ui/app.slint
+msgid "Remove {n} plug-in?"
+msgid_plural "Remove {n} plug-ins?"
+msgstr[0] "Hapus {n} plug-in?"
+
+#: ui/app.slint
+msgid "Remove {}?"
+msgstr "Hapus {}?"
+
+#: ui/app.slint
+msgid "Apps that load it start without it. It moves to Quarantine, where you can restore it."
+msgid_plural "Apps that load them start without them. They move to Quarantine, where you can restore them."
+msgstr[0] "Aplikasi yang memuatnya akan berjalan tanpanya. Plug-in pindah ke Karantina dan bisa dipulihkan."
+
+#: ui/pages.slint
+msgid "DocMac cannot find this app"
+msgstr "DocMac tidak menemukan aplikasi ini"
+
+#: ui/pages.slint
+msgid "Back to Smart Care"
+msgstr "Kembali ke Smart Care"
+
+#: ui/pages.slint
+msgid "Cleanup"
+msgstr "Pembersihan"
+
+#: ui/state.slint
+msgid "Protection"
+msgstr "Perlindungan"
+
+#: ui/state.slint
+msgid "Performance"
+msgstr "Performa"
+
+#: ui/state.slint
+msgid "Applications"
+msgstr "Aplikasi"
+
+#: ui/state.slint
+msgid "Files"
+msgstr "File"
+
+#: ui/pages.slint
+msgid "Review: {}"
+msgstr "Tinjau: {}"
+
+#: ui/pages.slint
+msgid "One look at your whole Mac"
+msgstr "Sekali periksa untuk seluruh Mac Anda"
+
+#: ui/pages.slint
+msgid "Looking at your Mac"
+msgstr "Memeriksa Mac Anda"
+
+#: ui/pages.slint
+msgid "Tick what you want, then run it all at once"
+msgstr "Centang yang Anda mau, lalu jalankan sekaligus"
+
+#: ui/pages.slint
+msgid "Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."
+msgstr "Mencari sampah, memeriksa pengaturan keamanan, serta mencari pembaruan dan duplikat. Tidak ada yang berubah sebelum Anda menekan Jalankan."
+
+#: ui/pages.slint
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] "{n} item dipilih"
+
+#: ui/pages.slint
+msgid "Review also shows what is not selected"
+msgstr "Tinjau memuat juga yang tidak dipilih"
+
+#: ui/pages.slint
+msgid "Checking the security settings"
+msgstr "Memeriksa pengaturan keamanan"
+
+#: ui/pages.slint
+msgid "{n} security setting needs a look"
+msgid_plural "{n} security settings need a look"
+msgstr[0] "{n} pengaturan keamanan perlu dilihat"
+
+#: ui/pages.slint
+msgid "The security settings are fine"
+msgstr "Pengaturan keamanan sudah baik"
+
+#: ui/pages.slint
+msgid "Malware is not checked, because ClamAV is not installed"
+msgstr "Malware tidak diperiksa karena ClamAV belum terpasang"
+
+#: ui/pages.slint
+msgid "Looking for malware…"
+msgstr "Mencari malware…"
+
+#: ui/pages.slint
+msgid "The check for malware did not finish"
+msgstr "Pemeriksaan malware tidak selesai"
+
+#: ui/pages.slint
+msgid "Checked for malware: your home folder"
+msgstr "Diperiksa dari malware: folder home Anda"
+
+#: ui/pages.slint
+msgid "Checked for malware: {}"
+msgstr "Diperiksa dari malware: {}"
+
+#: ui/pages.slint
+msgid "{n} update to install"
+msgid_plural "{n} updates to install"
+msgstr[0] "{n} pembaruan siap dipasang"
+
+#: ui/pages.slint
+msgid "{n} copy selected"
+msgid_plural "{n} copies selected"
+msgstr[0] "{n} salinan dipilih"
+
+#: ui/pages.slint
+msgid "What will be done is listed here."
+msgstr "Yang akan dikerjakan tercantum di sini."
+
+#: ui/pages.slint
+msgid "{n} group in Downloads, {} wasted"
+msgid_plural "{n} groups in Downloads, {} wasted"
+msgstr[0] "{n} grup di Unduhan, {} terbuang"
+
+#: ui/pages.slint
+msgid "Scan all folders"
+msgstr "Pindai semua folder"
+
+#: ui/pages.slint
+msgid "Every file in Downloads is unique. Scan again to look in all your folders."
+msgstr "Semua file di Unduhan unik. Pindai lagi untuk mencari di semua folder Anda."
+
+#: ui/pages.slint
+msgid "Parts of Smart Care"
+msgstr "Bagian Smart Care"
+
+#: ui/pages.slint
+msgid "The security settings, and malware if ClamAV is installed"
+msgstr "Pengaturan keamanan, dan malware jika ClamAV terpasang"
+
+#: ui/pages.slint
+msgid "What you picked in Maintenance"
+msgstr "Yang Anda pilih di Perawatan"
+
+#: ui/pages.slint
+msgid "Looks for updates"
+msgstr "Mencari pembaruan"
+
+#: ui/pages.slint
+msgid "Looks for identical files in Downloads"
+msgstr "Mencari file yang sama di Unduhan"
+
+#: ui/pages.slint
+msgid "Looked only in {}. Scan again for your whole home folder."
+msgstr "Hanya memeriksa {}. Pindai lagi untuk seluruh folder home Anda."
+
+#: ui/pages.slint
+msgid "In Downloads. One of each stays"
+msgstr "Di Unduhan. Satu dari tiap file tinggal"
+
+#: ui/pages.slint
+msgid "In your folders. One of each stays"
+msgstr "Di folder Anda. Satu dari tiap file tinggal"
+
+#: ui/pages.slint
+msgid "Looked in Downloads"
+msgstr "Sudah mencari di Unduhan"
+
+#: ui/pages.slint
+msgid "Looked in your personal folders"
+msgstr "Sudah mencari di folder pribadi Anda"
+
+#: ui/pages.slint
+msgid "A full disk, little memory, and what an app in the Trash left behind"
+msgstr "Disk penuh, memori menipis, dan sisa aplikasi yang masuk Sampah"
+
+#: ui/pages.slint
+msgid "Cleaned so far"
+msgstr "Total dibersihkan"
+
+#: ui/pages.slint
+msgid "Cleaned"
+msgstr "Dibersihkan"
+
+#: ui/pages.slint
+msgid "{n} security setting cannot be read"
+msgid_plural "{n} security settings cannot be read"
+msgstr[0] "{n} pengaturan keamanan tidak bisa dibaca"
+
+#: ui/pages.slint
+msgid "Cannot look into {}"
+msgstr "Tidak bisa melihat isi {}"
+
+#: ui/pages.slint
+msgid "Allow it in System Settings, Privacy & Security."
+msgstr "Izinkan di Pengaturan Sistem, Privasi & Keamanan."
+
+#: ui/pages.slint
+msgid "You are not allowed to read it."
+msgstr "Anda tidak punya izin untuk membacanya."
+
+#: ui/pages.slint
+msgid "The last scan did not finish. These were found before."
+msgstr "Pemindaian terakhir tidak selesai. Ini temuan sebelumnya."
+
+#: ui/app.slint
+msgid "It is on another disk, where Quarantine cannot keep it. You will not be able to restore it."
+msgid_plural "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
+msgstr[0] "Letaknya di disk lain, sehingga Karantina tidak bisa menyimpannya. Anda tidak akan bisa memulihkannya."
+
+#: ui/app.slint
+msgid "Quarantine is off in Settings, so you will not be able to restore it."
+msgid_plural "Quarantine is off in Settings, so you will not be able to restore them."
+msgstr[0] "Karantina dimatikan di Pengaturan, sehingga Anda tidak akan bisa memulihkannya."
+
+#: ui/app.slint
+msgid "The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."
+msgstr "Snapshot lokal Time Machine ikut dihapus. Isinya file Anda seperti beberapa jam terakhir. Cadangan di disk lain tetap ada."
+
+#: ui/state.slint
+msgid "No answer from {}. Try again later."
+msgstr "{} tidak menjawab. Coba lagi nanti."
+
+#: ui/state.slint
+msgid "Only macOS and Homebrew were asked"
+msgstr "Hanya macOS dan Homebrew yang ditanya"
+
+#: ui/pages.slint
+msgid "Nothing is waiting where there was an answer."
+msgstr "Tidak ada yang menunggu dari yang sudah menjawab."
+
+#: ui/pages.slint
+msgid "Looking for leftovers"
+msgstr "Mencari file sisa"
+
+#: ui/pages.slint
+msgid "Looking for plug-ins"
+msgstr "Mencari plug-in"
+
+#: ui/pages.slint
+msgid "Reading your Library folders."
+msgstr "Membaca folder Library Anda."
+
+#: ui/pages.slint
+msgid "Looking…"
+msgstr "Mencari…"

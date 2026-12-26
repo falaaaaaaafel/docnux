@@ -16,7 +16,7 @@ const PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin";
 
 /// apt, dnf and zypper silently remove everything that depends on the package as well, which can take a
 /// whole desktop with it. Ask them first and refuse when anything beyond `names` would go. The other
-/// package managers refuse by themselves.
+/// package managers refuse by themselves, and pacman is asked only to learn why.
 fn only_these(manager: &str, names: &[&str]) -> Result<(), String> {
     let ask = |bin: &str, args: &[&str]| Command::new(bin).args(args).args(names).env("PATH", PATH).env("LC_ALL", "C")
         .stdin(Stdio::null()).output().map_err(|e| format!("{bin}: {e}"));
@@ -32,8 +32,31 @@ fn only_these(manager: &str, names: &[&str]) -> Result<(), String> {
             let e = String::from_utf8_lossy(&o.stderr);
             Err(format!("not removed: {}", e.lines().last().unwrap_or("other packages need it").trim().trim_start_matches("error: ")))
         }
+        "pacman" => {
+            let o = ask("pacman", &["-Rn", "--print", "--"])?;
+            if o.status.success() { return Ok(()); }
+            let all = format!("{}\n{}", String::from_utf8_lossy(&o.stderr), String::from_utf8_lossy(&o.stdout));
+            Err(format!("not removed: {}", all.lines().find(|l| l.contains(" breaks dependency ")).or(all.lines().find(|l| !l.trim().is_empty())).unwrap_or("other packages need it").trim_start_matches(":: ").trim_start_matches("error: ")))
+        }
         _ => Ok(()),
     }
+}
+
+/// The names that can go together, and why the others cannot. One that would take something else along does not hold up
+/// the rest. `Err` when nothing can go.
+fn together<'a>(names: &[&'a str], ask: &dyn Fn(&[&str]) -> Result<(), String>) -> Result<(Vec<&'a str>, Vec<String>), String> {
+    let Err(all) = ask(names) else { return Ok((names.to_vec(), vec![])) };
+    if names.len() == 1 || names.len() > 40 { return Err(all); }
+    let mut go: Vec<&str> = vec![];
+    let mut no: Vec<(&str, String)> = names.iter().map(|n| (*n, String::new())).collect();
+    // one that needs another of them can only go after that one was let through, so look again until nothing changes
+    loop {
+        let before = go.len();
+        no.retain_mut(|(n, why)| { let mut with = go.clone(); with.push(n); match ask(&with) { Ok(()) => { go = with; false } Err(e) => { *why = e; true } } });
+        if go.len() == before || no.is_empty() { break; }
+    }
+    if go.is_empty() { return Err(all); }
+    Ok((go, no.into_iter().map(|(n, e)| format!("{n}: {e}")).collect()))
 }
 
 fn refuse(extra: &[String]) -> Result<(), String> {
@@ -87,16 +110,17 @@ fn handle(req: Request) -> Response {
             if names.is_empty() || names.len() > 500 || !names.iter().all(|n| valid_name(n)) { return Response { ok: false, message: "invalid package name".into(), ..Default::default() }; }
             let n: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
             let (bin, mut args): (&str, Vec<&str>) = match manager.as_str() {
-                "pacman" => ("pacman", vec!["-Rns", "--noconfirm", "--"]),
-                "apt" => ("apt-get", vec!["-y", "purge", "--"]),
-                "dnf" => ("dnf", vec!["-y", "remove", "--"]),
-                "zypper" => ("zypper", vec!["-n", "rm", "--"]),
+                // only what is on the list: none of these may clear away other packages that nothing needs any more
+                "pacman" => ("pacman", vec!["-Rn", "--noconfirm", "--"]),
+                "apt" => ("apt-get", vec!["-y", "-o", "APT::Get::AutomaticRemove=false", "purge", "--"]),
+                "dnf" => ("dnf", vec!["-y", "--setopt=clean_requirements_on_remove=False", "remove", "--"]),
+                "zypper" => ("zypper", vec!["-n", "rm", "--no-clean-deps", "--"]),
                 "apk" => ("apk", vec!["del", "--"]),
-                "xbps" => ("xbps-remove", vec!["-Ry", "--"]),
+                "xbps" => ("xbps-remove", vec!["-y", "--"]),
                 _ => return Response { ok: false, message: "unsupported package manager".into(), ..Default::default() },
             };
-            if let Err(e) = only_these(&manager, &n) { return Response { ok: false, message: e, ..Default::default() }; }
-            args.extend(n);
+            let go = match together(&n, &|v| only_these(&manager, v)) { Ok((go, no)) => { r.ok = no.is_empty(); r.errors = no; go } Err(e) => return Response { ok: false, message: e, ..Default::default() } };
+            args.extend(go);
             if let Err(e) = run(bin, &args) { r.ok = false; r.message = e; }
         }
         Request::JournalVacuum { max_mb } => {
@@ -191,6 +215,15 @@ mod tests {
         assert!(extra_removals(t, &["linux-image-6.8.0-40-generic"]).is_empty());
         let t = "Purg linux-image-generic [x]\nPurg linux-image-6.8.0-40-generic [x]\n";
         assert_eq!(extra_removals(t, &["linux-image-6.8.0-40-generic"]), ["linux-image-generic"]);
+    }
+
+    #[test]
+    fn one_refused_package_does_not_hold_up_the_rest() {
+        // "app" needs "lib", and "desktop", which nobody ticked, needs "shell"
+        let ask = |v: &[&str]| if v.contains(&"shell") { Err("desktop".to_string()) } else if v.contains(&"lib") && !v.contains(&"app") { Err("app".into()) } else { Ok(()) };
+        assert_eq!(together(&["lib", "app"], &ask).unwrap(), (vec!["lib", "app"], vec![]));
+        assert_eq!(together(&["lib", "shell", "app"], &ask).unwrap(), (vec!["app", "lib"], vec!["shell: desktop".to_string()]));
+        assert!(together(&["shell"], &ask).is_err() && together(&["shell", "lib"], &ask).is_err());
     }
 
     #[test]

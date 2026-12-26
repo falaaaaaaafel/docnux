@@ -30,16 +30,19 @@ export component Press inherits Rectangle {
     out property <bool> pressed: ta.pressed && enabled;
     out property <bool> hovered: ta.has-hover && enabled;
     callback clicked();
-    function go() { if root.enabled { if !root.silent { AppState.tap(); } root.clicked(); } }
+    function go(shift: bool) { if root.enabled { AppState.shift = shift; if !root.silent { AppState.tap(); } root.clicked(); } }
     accessible-role: button;
     accessible-label: label;
     accessible-enabled: enabled;
-    accessible-action-default => { root.go(); }
-    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.go(); } }
+    accessible-action-default => { root.go(false); }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default;
+        property <bool> shift;
+        pointer-event(e) => { if e.kind == PointerEventKind.down { self.shift = e.modifiers.shift; } }
+        clicked => { root.go(self.shift); } }
     fs := FocusScope {
         enabled: root.enabled; focus-on-click: false;
         key-pressed(e) => {
-            if e.text == Key.Return || e.text == " " { root.go(); return accept; }
+            if e.text == Key.Return || e.text == " " { root.go(e.modifiers.shift); return accept; }
             return reject;
         }
     }
@@ -161,9 +164,72 @@ export component Label inherits VerticalLayout {
 
 component RowHit inherits Press { ring-radius: 6px; ring-gap: -2px; }
 
+export enum MenuKind { none, file, app, rule }
+
+// What a right-click on a row offers, or the button at its end. It lies on top of the row and lets every other click through.
+export component RowMenu inherits Rectangle {
+    in property <string> name;
+    in property <MenuKind> kind: MenuKind.file;
+    in property <bool> dots: true;
+    callback act(int);                    // 0 show in Finder, or the details; 1 look inside; 2 leave alone
+    area := ContextMenuArea {
+        Menu {
+            MenuItem { title: root.kind == MenuKind.rule ? @tr("Show details") : @tr("Show in Finder"); activated => { root.act(0); } }
+            if root.kind == MenuKind.file : MenuItem { title: @tr("Quick Look"); activated => { root.act(1); } }
+            MenuSeparator { }
+            MenuItem { title: @tr("Always leave alone"); activated => { root.act(2); } }
+        }
+        if root.dots : IconBtn { x: parent.width - 36px; y: (parent.height - 32px) / 2; icon: Ic.more-horiz; label: @tr("More for {}", root.name); clicked => { area.show({ x: self.x, y: self.y + self.height }); } }
+    }
+}
+
+// In what order a list is, and a menu to change it.
+export component SortBtn inherits Press {
+    in property <[string]> options;
+    in property <int> index;
+    callback picked(int);
+    label: @tr("Sort by, now {}", options[index]);
+    width: text.preferred-width + 52px; height: 36px; border-radius: Theme.r-ctl; ring-radius: Theme.r-ctl; background: self.hovered ? Theme.line-strong : Theme.control;
+    Icon { x: 10px; y: 10px; kind: Ic.sort; size: 16px; tint: Theme.text-2; }
+    text := Text { x: 34px; height: 100%; text: root.options[root.index]; font-size: 14px; font-weight: 500; color: Theme.text; vertical-alignment: center; }
+    clicked => { area.show({ x: 0px, y: root.height + 4px }); }
+    area := ContextMenuArea {
+        enabled: false;
+        Menu { for o[i] in root.options : MenuItem { title: o; checkable: true; checked: i == root.index; activated => { root.picked(i); } } }
+    }
+}
+
+// A line above the rows that belong together, with their number.
+export component HeadRow inherits Rectangle {
+    in property <string> title; in property <string> count;
+    height: 48px;
+    HorizontalLayout { padding-top: 14px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        Section { text: root.title; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
+        Figure { text: root.count; strong: false; }
+    }
+    Line { x: 0; y: parent.height - 1px; width: 100%; }
+}
+
+// A search field with an icon.
+export component Find inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text;
+    callback edited();
+    horizontal-stretch: 1; min-width: 120px; height: 36px; border-radius: Theme.r-ctl; background: Theme.control; border-width: input.has-focus ? 2px : 0px; border-color: Theme.accent;
+    Icon { x: 12px; y: 10px; kind: Ic.search; tint: Theme.text-3; }
+    Rectangle { x: 38px; y: 0; width: parent.width - 50px; height: 100%; clip: true;
+        if root.text == "" : Text { x: 0; width: 100%; height: 100%; text: root.hint; color: Theme.text-3; font-size: 14px; vertical-alignment: center; overflow: elide; }
+        input := TextInput { x: 0; width: 100%; height: 100%; text <=> root.text; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
+            accessible-label: root.hint; edited => { root.edited(); } }
+    }
+}
+
 // List row: a line on the desk with a hairline under it.
 export component Row inherits Rectangle {
     in property <bool> clickable: true;
+    in property <MenuKind> menu: MenuKind.none;
+    in property <bool> dots: true;       // the menu has a button of its own
+    callback act(int);
     in property <string> label;
     in property <bool> checkable: false;
     in property <bool> checked: false;
@@ -174,8 +240,21 @@ export component Row inherits Rectangle {
     // the accessible role has to be constant, hence two variants
     if root.clickable && !root.checkable : RowHit { width: 100%; height: 100%; label: root.label; clicked => { root.clicked(); } changed hovered => { root.hovered = self.hovered; } }
     if root.clickable && root.checkable : RowHit { width: 100%; height: 100%; label: root.label; accessible-role: checkbox; accessible-checkable: true; accessible-checked: root.checked; clicked => { root.clicked(); } changed hovered => { root.hovered = self.hovered; } }
-    HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center; @children }
+    HorizontalLayout { padding-left: 4px; padding-right: root.menu != MenuKind.none && root.dots ? 40px : 4px; spacing: 14px; cross-axis-alignment: center; @children }
     Line { x: 0; y: parent.height - 1px; width: 100%; }
+    if root.menu != MenuKind.none : RowMenu { width: 100%; height: 100%; name: root.label; kind: root.menu; dots: root.dots; act(i) => { root.act(i); } }
+}
+
+// What a list of rows with ticks offers above it.
+export component PickBar inherits HorizontalLayout {
+    in property <int> n;                 // ticked
+    in property <bool> hint: true;
+    callback all(bool);
+    height: 48px; padding-left: 4px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
+    Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { root.all(true); } }
+    Btn { text: @tr("Clear"); height: 32px; pad: 12px; enabled: root.n > 0; clicked => { root.all(false); } }
+    Text { height: 32px; horizontal-stretch: 1; min-width: 0px; text: root.hint ? @tr("Shift-click ticks every row in between") : ""; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
+    @children
 }
 
 // Line chart. The value stands next to it, so the drawing stays quiet: a baseline, a line and a soft fill.
@@ -229,7 +308,10 @@ component Ink inherits Text { font-family: Theme.mono; font-size: 13px; color: T
 
 component Entry inherits HorizontalLayout {
     in property <string> name; in property <string> value; in property <color> tint: Theme.ink;
+    in property <bool> boxed; in property <bool> on;    // a tick in front
     height: 24px; spacing: 12px;
+    if root.boxed : VerticalLayout { alignment: center; horizontal-stretch: 0; Rectangle { width: 13px; height: 13px; border-width: 1.5px; border-color: Theme.ink; background: root.on ? Theme.ink : transparent;
+        if root.on : Icon { kind: Ic.check; size: 11px; tint: Theme.paper; x: 1px; y: 1px; } } }
     Ink { text: root.name; color: root.tint; horizontal-stretch: 1; min-width: 0px; }
     Ink { text: root.value; color: root.tint; horizontal-stretch: 0; min-width: min(self.preferred-width, 160px); max-width: 160px; horizontal-alignment: right; }
 }
@@ -273,6 +355,7 @@ export component Receipt inherits Rectangle {
     in property <bool> option-on;
     in property <int> hot: -1;
     in property <bool> pickable;                // lines can be clicked
+    in property <bool> boxed;                   // lines show whether they are ticked
     callback act(); callback toggled(); callback picked(int); callback hover(int);
     property <length> pad: 28px;
     property <length> feed: root.strip ? 0px : -(root.height + 8px) * (1 - AppState.feed) * (1 - AppState.feed) * (1 - AppState.feed);
@@ -287,7 +370,7 @@ export component Receipt inherits Rectangle {
         animate height { duration: Theme.t-state; easing: Motion.ease; }
         paper := VerticalLayout { width: 100%; height: 100%; padding: root.pad; padding-top: root.height < 640px ? 16px : 24px; padding-bottom: 35px; spacing: 0px;
             HorizontalLayout { alignment: center; vertical-stretch: 0; Mark { tint: Theme.ink; } }
-            Ink { text: "DOCNUX"; font-size: 15px; font-weight: 500; horizontal-alignment: center; height: 28px; vertical-stretch: 0; }
+            Ink { text: AppState.brand.to-uppercase(); font-size: 15px; font-weight: 500; horizontal-alignment: center; height: 28px; vertical-stretch: 0; }
             Ink { text: root.title; color: Theme.ink-2; horizontal-alignment: center; height: 20px; vertical-stretch: 0; }
             if AppState.stamped != "" && root.height >= 640px : Ink { text: AppState.stamped; color: Theme.ink-2; horizontal-alignment: center; height: 20px; vertical-stretch: 0; }
             Dashes { }
@@ -299,7 +382,7 @@ export component Receipt inherits Rectangle {
                         background: root.hot == i ? Theme.ink.with-alpha(0.08) : transparent;
                         clicked => { root.picked(i); }
                         changed hovered => { root.hover(self.hovered ? i : -1); } }
-                    Entry { width: 100%; name: l.name != "" ? l.name : @tr("Everything else"); value: l.value; }
+                    Entry { width: 100%; name: l.name != "" ? l.name : @tr("Everything else"); value: l.value; boxed: root.boxed && l.name != ""; on: l.on; }
                 }
                 if root.on && root.count > area.fit : Entry { y: (area.fit - 1) * 24px; width: 100%; name: @tr("{n} more" | "{n} more" % (root.count - area.fit + 1)); value: "…"; tint: Theme.ink-2; }
             }

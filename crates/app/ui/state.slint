@@ -1,18 +1,22 @@
-export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool }
-export struct RLine { name: string, value: string }           // one line of the receipt; an empty name reads "Everything else"
+export struct RuleRow { id: string, name: string, desc: string, size: string, count: int, tier: int, risk: float, icon: int, selected: bool, system: bool, in-use: bool, hold: int }   // hold: 1 only shown, 2 needs Full Disk Access
+export struct RLine { name: string, value: string, on: bool }  // one line of the receipt; an empty name reads "Everything else". `on` is its tick, where lines have one
 export struct ItemRow { name: string, size: string, age: string, tier: int }
 export struct ReasonRow { icon: int, text: string, tone: int }
-export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool }
+export struct DupRow { kind: int, title: string, sub: string, copies: int, size: string, checked: bool, keep: bool, icon: int, last: bool, photo: bool, pic: image }
 // Space Lens entry: a circle, centre and radius on the packed canvas. `rest` stands for everything too small to show.
 export struct Bubble { x: float, y: float, r: float, name: string, size: string, is-dir: bool, rest: bool, selected: bool, pct: string }
 export struct FileRow { name: string, sub: string, size: string, age: string, checked: bool, icon: int }
-export struct AppRow { name: string, desc: string, size: string, kind: string }
+export struct AppRow { head: bool, name: string, desc: string, size: string, kind: string, checked: bool }
+export struct PartRow { name: string, place: string, size: string, tag: int, admin: bool, checked: bool }   // what an app leaves behind. tag: 0 its own, 1 only the name matches, 2 came with its installer, 3 runs in the background, 4 shared with other apps
+export struct ResultRow { name: string, note: string, ok: bool }
 export struct StartRow { name: string, desc: string, enabled: bool, kind: string }
 export struct ProcRow { pid: int, name: string, cpu: string, mem: string }
-export struct QRow { id: string, when: string, label: string, count: int, size: string }
+export struct QRow { id: string, when: string, label: string, count: int, size: string, checked: bool, locked: bool, due: bool }   // locked: only an administrator can open it. due: past its time
 export struct CheckRow { title: string, detail: string, status: int, metric: float, has-metric: bool, fix-label: string }
 export struct HistRow { when: string, label: string, freed: string }
-export struct InfoRow { title: string, sub: string, tag: string }
+export struct LeftRow { name: string, place: string, kind: int }   // on the ignore list. kind: 0 file or folder, 1 app, 2 line of the scan
+export struct PermRow { head: bool, name: string, sub: string, note: int, checked: bool, free: bool }   // a heading with a count, or an app. note: 1 `sub` is what it controls, 2 the app is gone, 3 DocMac itself
+export struct InfoRow { title: string, sub: string, tag: string, button: bool }
 
 export global Pg {
     out property <int> smart: 0;
@@ -31,10 +35,16 @@ export global Pg {
     out property <int> history: 13;
     out property <int> malware: 14;
     out property <int> updates: 15;
+    out property <int> care: 16;      // DocMac
 }
 
 export global AppState {
     in-out property <int> page: 0;
+    in-out property <string> brand: "Docnux";
+    in-out property <bool> mac: false;       // DocMac, the Docnux for macOS
+    in-out property <bool> full-disk: true;  // Full Disk Access, a permission of macOS
+    in-out property <bool> grant-open: false;
+    in-out property <bool> shift: false;     // was Shift held during the last click? Then it takes every row since the one before
     in-out property <string> toast: "";
     in-out property <bool> toast-on: false;
     in-out property <string> distro: "Linux";
@@ -56,6 +66,9 @@ export global AppState {
     in-out property <string> selected-text: "0 B";
     in-out property <int> selected-count: 0;
     in-out property <[RuleRow]> all-rules: [];
+    in-out property <int> all-held: 0;       // rows that cannot be picked
+    in-out property <int> junk-held: 0;
+    in-out property <int> privacy-held: 0;
 
     // receipt of the current page, filled by receipt() in main.rs
     in-out property <[RLine]> lines: [];
@@ -63,7 +76,35 @@ export global AppState {
     in-out property <string> stamped: "";      // date and time printed on it
     in-out property <float> feed: 1;           // 0..1 the paper comes out
     // something is running, so the reader on the receipt may move
-    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || lens-busy || apps-busy || scan-state == 3;
+    out property <bool> working: dupe-busy || large-busy || media-busy || mal-busy || upd-busy || doctor-busy || care-busy || lens-busy || apps-busy || smart-busy || guard-busy || app-working || q-busy || perm-busy || scan-state == 3;
+
+    // Smart Care on a Mac, in the order of smart.rs
+    out property <[string]> smart-names: [@tr("Cleanup"), @tr("Protection"), @tr("Performance"), @tr("Applications"), @tr("Files")];
+    in-out property <[bool]> smart-on: [true, false, false, false, false];
+    in-out property <[bool]> smart-show: [true, true, true, true, true];
+    in-out property <bool> smart-done: false;  // a scan was started
+    in-out property <bool> smart-list: false;  // the lines of the cleanup, in place of the cards
+    in-out property <bool> smart-busy: false;
+    in-out property <int> smart-count: 0;
+    in-out property <string> smart-total: "0 B";
+    in-out property <bool> guard-busy: false;
+    in-out property <int> guard-bad: 0;        // security settings that need a look
+    in-out property <int> guard-good: 0;       // those that are fine
+    in-out property <int> guard-lost: 0;       // those that cannot be read
+    in-out property <bool> guard-done: false;
+    in-out property <bool> files-done: false;
+    in-out property <bool> files-part: false;  // only Downloads was looked at
+    in-out property <int> files-found: 0;
+    in-out property <string> files-shut: "";   // folders that cannot be read
+    in-out property <string> dupe-shut: "";
+    in-out property <int> files-count: 0;
+    in-out property <string> files-text: "0 B";
+    callback smart-scan();
+    callback smart-toggle(int);
+    callback smart-switch(int, bool);
+    callback smart-review(int);
+    callback smart-back();
+    callback smart-run();
 
     // junk + privacy
     in-out property <[RuleRow]> junk-rules: [];
@@ -72,12 +113,34 @@ export global AppState {
     in-out property <int> junk-sel-count: 0;
     in-out property <string> priv-sel-text: "0 B";
     in-out property <int> priv-sel-count: 0;
+    // what apps may do (macOS)
+    in-out property <int> priv-tab: 0;         // 0 traces, 1 permissions
+    in-out property <[PermRow]> perms: [];
+    in-out property <int> perm-count: 0;       // all of them, also those the search hides
+    in-out property <int> perm-sel: 0;
+    in-out property <string> perm-query: "";
+    in-out property <string> perm-error: "";
+    in-out property <bool> perm-busy: false;
+    in-out property <bool> perm-done: false;
+    // in the order of `KINDS` in mac/perms.rs
+    public pure function perm-name(kind: int) -> string {
+        return kind == 0 ? @tr("Camera") : kind == 1 ? @tr("Microphone") : kind == 2 ? @tr("Screen and system audio") : kind == 3 ? @tr("Full Disk Access") : kind == 4 ? @tr("Control this Mac")
+            : kind == 5 ? @tr("Read the keyboard") : kind == 6 ? @tr("Files and folders") : kind == 7 ? @tr("Photos") : kind == 8 ? @tr("Contacts") : kind == 9 ? @tr("Calendars") : kind == 10 ? @tr("Reminders")
+            : kind == 11 ? @tr("Control other apps") : kind == 12 ? @tr("Change other apps") : kind == 13 ? @tr("Speech recognition") : kind == 14 ? @tr("Bluetooth") : kind == 15 ? @tr("Media and Apple Music") : kind == 16 ? @tr("Smart home") : @tr("Developer tools");
+    }
+    callback priv-tab-open(int);
+    callback perm-toggle(int);
+    callback perm-all(bool);
+    callback perm-look();
+    callback perm-settings(int);
+    callback perm-revoke();
     in-out property <float> target: 0;
     in-out property <string> target-size: "";
     in-out property <string> target-pool: "";
 
     // details drawer
     in-out property <bool> sheet-open: false;
+    in-out property <string> sheet-id: "";
     in-out property <string> sheet-title: "";
     in-out property <string> sheet-size: "";
     in-out property <string> sheet-cat: "";
@@ -89,14 +152,18 @@ export global AppState {
 
     // duplicates
     in-out property <[DupRow]> dupes: [];
+    in-out property <int> dupe-tab: 0;         // 0 the same, 1 photos that look alike
     in-out property <bool> dupe-busy: false;
     in-out property <bool> dupe-done: false;
+    in-out property <bool> dupe-part: false;   // only Downloads was looked at
     in-out property <int> dupe-phase: 0;
     in-out property <int> dupe-scanned: 0;
     in-out property <int> dupe-groups: 0;
     in-out property <string> dupe-wasted: "0 B";
     in-out property <string> dupe-sel-text: "0 B";
     in-out property <int> dupe-sel-count: 0;
+    in-out property <string> dupe-query: "";
+    in-out property <int> dupe-sort: 0;        // 0 size, 1 name
 
     // space lens
     in-out property <[Bubble]> bubbles: [];
@@ -106,9 +173,9 @@ export global AppState {
     in-out property <bool> lens-busy: false;
     in-out property <string> lens-path: "";
     in-out property <string> lens-total: "";
-    in-out property <string> lens-sel-name: "";
+    in-out property <bool> lens-picking: false;  // a click ticks a folder instead of opening it
     in-out property <string> lens-sel-size: "";
-    in-out property <bool> lens-has-sel: false;
+    in-out property <int> lens-sel-count: 0;
 
     // large files
     in-out property <[FileRow]> large: [];
@@ -117,6 +184,9 @@ export global AppState {
     in-out property <string> large-total: "0 B";
     in-out property <string> large-sel-text: "0 B";
     in-out property <int> large-sel-count: 0;
+    in-out property <int> large-count: 0;      // all of them, also those the search hides
+    in-out property <string> large-query: "";
+    in-out property <int> large-sort: 0;       // 0 size, 1 name, 2 age
 
     // media & downloads
     in-out property <[FileRow]> media: [];
@@ -125,17 +195,43 @@ export global AppState {
     in-out property <string> media-total: "0 B";
     in-out property <string> media-sel-text: "0 B";
     in-out property <int> media-sel-count: 0;
+    in-out property <int> media-count: 0;
+    in-out property <string> media-query: "";
+    in-out property <int> media-sort: 0;
 
     // apps
     in-out property <[AppRow]> apps: [];
     in-out property <bool> apps-busy: false;
     in-out property <string> app-query: "";
-    in-out property <int> app-sel: -1;
-    in-out property <string> app-name: "";
+    in-out property <int> app-count: 0;        // ticked, also those the search hides
+    in-out property <string> app-name: "";     // the ticked app, when it is only one
     in-out property <int> app-left-count: 0;
-    in-out property <string> app-left-size: "";
-    in-out property <string> app-sum: "";      // the app, plus its leftovers when they go too
+    in-out property <string> app-sum: "";      // the apps, plus their leftovers when they go too
     in-out property <bool> app-left: true;
+    in-out property <bool> app-working: false; // removing right now
+    in-out property <bool> app-looking: false; // still looking for leftovers of what was ticked
+    in-out property <int> app-brew: 0;         // of the ticked: Homebrew removes them
+    in-out property <int> app-admin: 0;        // of the ticked: need the password of an administrator
+    in-out property <int> app-view: 0;         // macOS: 0 all apps, 1 not opened for months, 2 files of apps that are gone, 3 plug-ins
+    in-out property <string> app-trashed: ""; // apps that were dragged to the Trash and left files behind
+    callback app-show-trashed();
+    out property <string> other-makers: @tr("Other makers");
+    public pure function source-name(n: int) -> string { return n == 0 ? @tr("App Store") : n == 1 ? "Homebrew" : @tr("From elsewhere"); }
+    // in the order of `SORTS` in mac/plugins.rs
+    public pure function plugin-name(n: int) -> string {
+        return n == 0 ? @tr("Audio") : n == 1 ? @tr("Browsers") : n == 2 ? @tr("Quick Look") : n == 3 ? @tr("System Settings") : n == 4 ? @tr("Screen savers") : n == 5 ? @tr("Input methods") : n == 6 ? @tr("Keyboard layouts") : n == 7 ? @tr("Color pickers") : @tr("Spotlight");
+    }
+    public pure function left-title(name: string) -> string { return @tr("{} left files behind", name); }
+    public pure function left-text(size: string) -> string { return @tr("{} is still on this Mac. Open DocMac to remove it.", size); }
+    in-out property <int> app-sort: 0;         // macOS: 0 size, 1 name, 2 last opened, 3 maker, 4 source
+
+    // what belongs to one app
+    in-out property <bool> parts-open: false;
+    in-out property <string> parts-title: "";
+    in-out property <string> parts-sub: "";
+    in-out property <string> parts-size: "";
+    in-out property <bool> parts-reset: false; // there is data to reset
+    in-out property <[PartRow]> parts: [];
 
     in-out property <[StartRow]> startup: [];
 
@@ -161,6 +257,9 @@ export global AppState {
 
     in-out property <[QRow]> qrows: [];
     in-out property <string> q-total: "0 B";
+    in-out property <int> q-count: 0;          // ticked
+    in-out property <string> q-sel-text: "0 B";
+    in-out property <bool> q-busy: false;
 
     // settings
     in-out property <bool> dry-run: false;
@@ -173,8 +272,10 @@ export global AppState {
     in-out property <string> helper-path: "";
     in-out property <int> schedule: 0;
     in-out property <int> notify-gb: 2;
+    in-out property <[LeftRow]> left: [];      // the ignore list (macOS)
+    in-out property <bool> left-broken: false;
 
-    // linux doctor
+    // Linux Doctor, or Mac Doctor
     in-out property <[CheckRow]> checks: [];
     in-out property <bool> doctor-busy: false;
     in-out property <bool> doctor-done: false;
@@ -187,10 +288,28 @@ export global AppState {
     in-out property <string> fix-cmd: "";
     in-out property <bool> fix-busy: false;
 
+    in-out property <bool> moving: false;      // files are on their way, so the lists stay as they are
+
     // confirmation for anything that cannot be undone
     in-out property <bool> ask-open: false;
-    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete one batch, 2 uninstall app, 3 end process
+    in-out property <int> ask-kind: 0; // 0 empty quarantine, 1 delete batches, 2 uninstall apps, 3 end process, 4 reset an app, 5 files of apps that are gone, 6 files while Quarantine is off
     in-out property <string> ask-name: "";
+    in-out property <int> ask-count: 0;
+    in-out property <[RLine]> ask-lines: [];   // everything it is about, when that is more than one. `on` is a file that goes along
+    in-out property <bool> ask-snaps: false;   // local snapshots go along with it
+    in-out property <bool> ask-admin: false;   // macOS will ask for the password of an administrator
+    // what still runs of the apps it is about (macOS)
+    in-out property <string> ask-running: "";
+    in-out property <int> ask-running-count: 0;
+    in-out property <bool> ask-quitting: false;
+    in-out property <string> ask-sync: "";
+    in-out property <string> ask-helpers: "";
+    in-out property <string> ask-finder: "";
+
+    // what was done and what was not, with the reason
+    in-out property <bool> result-open: false;
+    in-out property <string> result-title: "";
+    in-out property <[ResultRow]> results: [];
 
     // history
     in-out property <string> hist-line: "M0 15 L100 15";
@@ -208,7 +327,40 @@ export global AppState {
     in-out property <bool> mal-done: false;
     in-out property <bool> mal-available: true;
     in-out property <string> mal-error: "";
+    in-out property <string> mal-where: "";    // empty: the whole home folder
     in-out property <[InfoRow]> mal-rows: [];
+    in-out property <bool> ask-makers: true;
+    in-out property <int> upd-asked: 0;     // apps whose maker was asked
+    in-out property <int> upd-silent: 0;    // apps that do not say where to ask
+    in-out property <int> upd-failed: 0;    // no answer
+    in-out property <string> upd-lost: "";  // the same for macOS and Homebrew
+    // everyone was asked and has answered
+    out property <bool> upd-sure: root.upd-lost == "" && root.upd-silent + root.upd-failed == 0 && (!root.mac || root.ask-makers);
+    public pure function upd-who() -> string {
+        return root.upd-lost != "" ? @tr("No answer from {}. Try again later.", root.upd-lost) : root.upd-asked + root.upd-silent > 0 ? @tr("Apps asked: {}. Cannot be checked here: {}", root.upd-asked - root.upd-failed, root.upd-silent + root.upd-failed) : root.ask-makers ? "" : @tr("Only macOS and Homebrew were asked");
+    }
+    callback upd-open(int);
+    callback set-ask-makers(bool);
+    // the menu of the icon in the menu bar, and its warnings
+    in-out property <int> bar-title: 0;     // 0 nothing, 1 CPU, 2 memory, 3 free space
+    in-out property <bool> warn: true;
+    public pure function bar-text(what: int, x: string) -> string {
+        return what == 0 ? @tr("CPU") : what == 1 ? @tr("Memory") : what == 2 ? @tr("Disk") : what == 3 ? @tr("Battery") : what == 4 ? @tr("Network")
+            : what == 10 ? @tr("{} free", x) : what == 11 ? @tr("{}, charging", x) : what == 12 ? @tr("Uses the most right now") : what == 13 ? @tr("Quit {}", x)
+            : what == 14 ? @tr("Open DocMac") : what == 15 ? @tr("Run Smart Scan") : what == 16 ? @tr("Maintenance") : what == 17 ? @tr("Quit DocMac")
+            : what == 18 ? @tr("Your disk is nearly full") : what == 19 ? @tr("Only {} is free. Open DocMac to make room.", x)
+            : what == 20 ? @tr("Your Mac runs out of memory") : what == 21 ? @tr("{} uses the most. You can quit it from the DocMac icon in the menu bar.", x) : what == 22 ? @tr("Show in Monitor") : @tr("Clean up after {}…", x);
+    }
+    // Maintenance: addresses of websites, search index, snapshots
+    out property <[string]> care-names: [@tr("Flush the DNS cache"), @tr("Rebuild the Spotlight index"), @tr("Thin out local snapshots")];
+    in-out property <[bool]> care-on: [true, false, false];
+    in-out property <int> care-count: 1;
+    public pure function care-text() -> string {
+        return (care-on[0] ? care-names[0] : "") + (care-on[0] && care-on[1] ? ", " : "") + (care-on[1] ? care-names[1] : "") + ((care-on[0] || care-on[1]) && care-on[2] ? ", " : "") + (care-on[2] ? care-names[2] : "");
+    }
+    in-out property <[string]> care-last: ["", "", ""];
+    in-out property <int> care-snaps: -1;
+    in-out property <bool> care-busy: false;
     in-out property <bool> upd-busy: false;
     in-out property <bool> upd-done: false;
     in-out property <[InfoRow]> upd-rows: [];
@@ -223,29 +375,65 @@ export global AppState {
     callback open-detail(string);
     callback close-sheet();
     callback dupes-scan();
+    callback dupes-tab(int);
     callback dupe-toggle(int);
+    callback dupes-all(bool);
     callback dupes-clean();
+    callback dupes-look();                // the search or the order changed
     callback lens-click(int);
     callback lens-up();
     callback lens-goto(int);
+    callback lens-pick();                 // start or stop ticking
+    callback lens-all(bool);
     callback lens-trash();
     callback large-scan();
     callback large-toggle(int);
+    callback large-all(bool);
     callback large-clean();
+    callback large-look();
     callback media-scan();
     callback media-toggle(int);
+    callback media-all(bool);
     callback media-clean();
+    callback media-look();
+    callback act(int, int, int);          // the menu of a row: list (0 large, 1 media, 2 duplicates, 3 apps, 4 files of an app, 5 details), row, what (0 Finder, 1 Quick Look, 2 leave alone)
+    callback leave-rule(string);
+    callback leave-add();
+    callback leave-remove(int);
+    callback leave-clear();
     callback app-query-edited(string);
-    callback app-select(int);
+    callback app-toggle(int);
+    callback app-all(bool);
+    callback app-show(int);
+    callback app-order(int);
+    callback app-reload();
     callback app-left-toggle();
+    callback app-parts(int);               // open the list of what belongs to it
+    callback parts-close();
+    callback part-toggle(int);
+    callback parts-ask-reset();
     callback startup-toggle(int);
     callback boost-memory();
+    callback grant();
+    callback grant-yes();
+    callback grant-no();
+    callback open-place(string);
     callback q-restore(string);
+    callback q-toggle(int);
+    callback q-all(bool);
+    callback q-restore-picked();
+    callback result-close();
     callback ask(int, string, string);   // kind, id, display name
     callback ask-yes();
     callback ask-no();
+    callback ask-quit();
+    callback ask-reveal();
     callback mal-run();
     callback upd-refresh();
+    callback set-bar-title(int);
+    callback set-warn(bool);
+    callback care-toggle(int);
+    callback care-run();
     callback doctor-run();
     callback doctor-fix(int);
     callback fix-confirm();

@@ -50,6 +50,7 @@ pub fn find(roots: &[PathBuf], min_bytes: u64, pr: &Progress) -> Vec<Group> {
     let skip = |n: &str| n.starts_with('.') || matches!(n, "node_modules" | "target" | "__pycache__" | "snap" | "Trash");
     for r in roots {
         walk::for_each_file(r, &skip, &|p, md| {
+            if !md.is_file() { return; }
             pr.scanned.fetch_add(1, Ordering::Relaxed);
             if md.len() >= min_bytes && !pr.cancel.load(Ordering::Relaxed) {
                 by_size.lock().unwrap().entry(md.len()).or_default().push((p.to_path_buf(), md.mtime(), md.dev(), md.ino()));

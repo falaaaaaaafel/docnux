@@ -37,3 +37,10 @@ pub fn stamp(t: i64) -> String {
 pub fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
+
+/// Days from 1970 to a date of the calendar.
+pub fn days(y: i64, m: i64, d: i64) -> i64 {
+    // counting years from March
+    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
+    365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + d - 1 - 719468
+}

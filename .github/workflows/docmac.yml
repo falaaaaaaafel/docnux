@@ -1,0 +1,115 @@
+name: DocMac
+# Every push builds a DMG to try. Pushing a tag such as docmac-v1.0.0 also publishes it as a release.
+on:
+  push:
+    branches: [main]
+    tags: ["docmac-v*"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: docmac-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+env:
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      # these Macs are thrown away afterwards, so the administrator part is tried on the real /Applications and /Library
+      - run: cargo test -p docnux-core --locked -- --show-output
+        env:
+          DOCMAC_ROOT_TEST: 1
+  build:
+    # makes the app for both kinds of Mac, and waits less often for a free runner than Apple silicon
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#docmac-v}\"" crates/docmac/Cargo.toml
+      - run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-apple-darwin,x86_64-apple-darwin
+      - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install dmgbuild==2.0.0 && echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      # made with packaging/docmac/make-certificate.sh. Forks and their pull requests do not get it. Their builds are signed
+      # with one that is thrown away, so that every trial is of an app with a certificate. A release needs the real one.
+      - name: Certificate
+        env:
+          CERTIFICATE: ${{ secrets.DOCMAC_CERTIFICATE }}
+          PASSWORD: ${{ secrets.DOCMAC_CERTIFICATE_PASSWORD }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/c"
+          if [ -n "$CERTIFICATE" ]; then
+            printf %s "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/c/DocMac.p12"; printf %s "$PASSWORD" > "$RUNNER_TEMP/c/password.txt"
+            echo "::notice::Signed with the certificate of DocMac"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::A release needs the certificate. Run packaging/docmac/make-certificate.sh, then run this again."; exit 1
+          else
+            packaging/docmac/make-certificate.sh --files "$RUNNER_TEMP/c"
+            echo "::notice::There is no certificate of DocMac here, so this build is signed with one that is thrown away"
+          fi
+          sign="$(packaging/docmac/keychain.sh "$RUNNER_TEMP/c/DocMac.p12" "$RUNNER_TEMP/c/password.txt")"
+          test -n "$sign"
+          echo "DOCMAC_SIGN=$sign" >> "$GITHUB_ENV"
+          rm -r "$RUNNER_TEMP/c"
+      - run: packaging/docmac/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DocMac
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS
+          if-no-files-found: error
+      # with a certificate from the guide, macOS has to see the next version as the same app
+      - name: The certificate guide works
+        run: |
+          packaging/docmac/make-certificate.sh --files "$RUNNER_TEMP/new"
+          sign="$(packaging/docmac/keychain.sh "$RUNNER_TEMP/new/DocMac.p12" "$RUNNER_TEMP/new/password.txt")"
+          for v in old new; do cp -R dist/DocMac.app "$RUNNER_TEMP/$v.app"; done
+          plutil -replace CFBundleShortVersionString -string 9.9.9 "$RUNNER_TEMP/new.app/Contents/Info.plist"
+          for v in old new; do codesign --force --options runtime --timestamp=none --sign "$sign" "$RUNNER_TEMP/$v.app"; done
+          codesign --display --requirements - "$RUNNER_TEMP/old.app" | sed -n 's/^designated => //p' | tee "$RUNNER_TEMP/rule"
+          grep -q 'certificate' "$RUNNER_TEMP/rule"
+          codesign --verify --strict -R="$(cat "$RUNNER_TEMP/rule")" "$RUNNER_TEMP/new.app"
+  # install it the way a user would, and open it
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+      - run: DOCMAC_URL="file://$PWD/dist" sh packaging/docmac/install.sh
+      - run: bash .github/try-docmac.sh
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [test, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DocMac
+          path: dist
+      - run: |
+          cd dist && sha256sum -c SHA256SUMS && cd ..
+          awk -v v="## DocMac ${GITHUB_REF_NAME#docmac-v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          # Docnux for Linux stays the latest release of this repository
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "DocMac ${GITHUB_REF_NAME#docmac-v}" --notes-file notes.md dist/*

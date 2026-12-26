@@ -30,13 +30,26 @@ pub fn which(bin: &str) -> Option<PathBuf> {
         let p = dir.join(bin);
         if p.is_file() { return Some(p); }
     }
-    for dir in ["/usr/sbin", "/sbin", "/usr/bin", "/bin"] {
+    // an app opened from Finder does not get the PATH of your terminal, so Homebrew's folders are named here
+    #[cfg(target_os = "macos")]
+    const ALSO: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/opt/homebrew/sbin", "/usr/sbin", "/sbin", "/usr/bin", "/bin"];
+    #[cfg(not(target_os = "macos"))]
+    const ALSO: &[&str] = &["/usr/sbin", "/sbin", "/usr/bin", "/bin"];
+    for dir in ALSO {
         let p = PathBuf::from(dir).join(bin);
         if p.is_file() { return Some(p); }
     }
     None
 }
 
+#[cfg(target_os = "macos")]
+pub fn detect() -> Distro {
+    let v = crate::mac::plist(std::path::Path::new("/System/Library/CoreServices/SystemVersion.plist"));
+    let name = match v.as_ref().and_then(|d| d.get("ProductVersion")).and_then(|v| v.as_string()) { Some(v) => format!("macOS {v}"), None => "macOS".into() };
+    Distro { name, id: "macos".into(), pkg: Pkg::None, flatpak: false, snap: false, docker: false, journald: false }
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn detect() -> Distro {
     let mut name = "Linux".to_string();
     let mut id = "linux".to_string();

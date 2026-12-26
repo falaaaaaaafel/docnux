@@ -4,6 +4,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: ui/app.slint
+msgid "Close"
+msgstr ""
+
+#: ui/app.slint
 msgid "Smart Care"
 msgstr ""
 
@@ -33,6 +37,10 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Media & Downloads"
+msgstr ""
+
+#: ui/app.slint
+msgid "Mac Doctor"
 msgstr ""
 
 #: ui/app.slint
@@ -68,15 +76,19 @@ msgid "Settings"
 msgstr ""
 
 #: ui/app.slint
+msgid "Maintenance"
+msgstr ""
+
+#: ui/app.slint
 msgid "Disk"
 msgstr ""
 
 #: ui/app.slint
-msgid "Close"
+msgid "{}% risk"
 msgstr ""
 
 #: ui/app.slint
-msgid "{}% risk"
+msgid "Always leave alone"
 msgstr ""
 
 #: ui/app.slint
@@ -85,6 +97,62 @@ msgstr ""
 
 #: ui/app.slint
 msgid "Largest items"
+msgstr ""
+
+#: ui/app.slint
+msgid "Files it leaves behind"
+msgstr ""
+
+#: ui/app.slint
+msgid "macOS keeps some folders locked, so there can be more files."
+msgstr ""
+
+#: ui/app.slint
+msgid "Allow…"
+msgstr ""
+
+#: ui/app.slint
+msgid "Allow Full Disk Access"
+msgstr ""
+
+#: ui/app.slint
+msgid "Looking for leftovers…"
+msgstr ""
+
+#: ui/app.slint
+msgid "No leftover files found."
+msgstr ""
+
+#: ui/app.slint
+msgid "{}, {}"
+msgstr ""
+
+#: ui/app.slint
+msgid "Only the name matches, so look first"
+msgstr ""
+
+#: ui/app.slint
+msgid "Came with its installer"
+msgstr ""
+
+#: ui/app.slint
+msgid "Runs in the background"
+msgstr ""
+
+#: ui/app.slint
+msgid "Another app uses it too"
+msgstr ""
+
+#: ui/app.slint
+msgid "Needs an administrator password"
+msgstr ""
+
+#: ui/app.slint
+msgid "Does the app misbehave? A reset moves the ticked data to Quarantine and keeps the app, so it starts like new."
+msgstr ""
+
+#: ui/app.slint
+msgid "Reset this app…"
 msgstr ""
 
 #: ui/app.slint
@@ -108,12 +176,58 @@ msgid "Empty Quarantine?"
 msgstr ""
 
 #: ui/app.slint
+msgid "Delete {n} cleanup for good?"
+msgid_plural "Delete {n} cleanups for good?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
 msgid "Delete “{}” for good?"
 msgstr ""
 
 #: ui/app.slint
+msgid "Uninstall {n} app?"
+msgid_plural "Uninstall {n} apps?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
 msgid "Uninstall {}?"
 msgstr ""
+
+#: ui/app.slint
+msgid "Reset {}?"
+msgstr ""
+
+#: ui/app.slint
+msgid "Remove the leftovers of {n} app?"
+msgid_plural "Remove the leftovers of {n} apps?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Remove the leftovers of {}?"
+msgstr ""
+
+#: ui/app.slint
+msgid "Remove {n} plug-in?"
+msgid_plural "Remove {n} plug-ins?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Remove {}?"
+msgstr ""
+
+#: ui/app.slint
+msgid "Remove local snapshots?"
+msgstr ""
+
+#: ui/app.slint
+msgid "Delete {n} item for good?"
+msgid_plural "Delete {n} items for good?"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/app.slint
 msgid "End {}?"
@@ -128,19 +242,121 @@ msgid "You will not be able to restore these items."
 msgstr ""
 
 #: ui/app.slint
+msgid "They hold your files as they were in the last hours. You will not be able to go back to them. Backups on another disk stay."
+msgstr ""
+
+#: ui/app.slint
+msgid "It is on another disk, where Quarantine cannot keep it. You will not be able to restore it."
+msgid_plural "They are on another disk, where Quarantine cannot keep them. You will not be able to restore them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Quarantine is off in Settings, so you will not be able to restore it."
+msgid_plural "Quarantine is off in Settings, so you will not be able to restore them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Unsaved work in this program may be lost."
+msgstr ""
+
+#: ui/app.slint
 msgid "Dry run is on, so nothing will be removed."
 msgstr ""
 
 #: ui/app.slint
-msgid "The app is removed and its leftover files move to Quarantine."
+msgid "Its settings, sign-ins and caches move to Quarantine. The app stays and starts like new."
 msgstr ""
+
+#: ui/app.slint
+msgid "Apps that load it start without it. It moves to Quarantine, where you can restore it."
+msgid_plural "Apps that load them start without them. They move to Quarantine, where you can restore them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The files move to Quarantine, where you can restore them."
+msgstr ""
+
+#: ui/app.slint
+msgid "Homebrew removes the app, so it cannot be restored from Quarantine."
+msgstr ""
+
+#: ui/app.slint
+msgid "The app and its leftover files move to Quarantine."
+msgid_plural "The apps and their leftover files move to Quarantine."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The app moves to Quarantine. Its settings stay where they are."
+msgid_plural "The apps move to Quarantine. Their settings stay where they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The app is removed. Quarantine is off in Settings, so its leftover files are deleted for good."
+msgid_plural "The apps are removed. Quarantine is off in Settings, so their leftover files are deleted for good."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The app is removed and its leftover files move to Quarantine."
+msgid_plural "The apps are removed and their leftover files move to Quarantine."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/app.slint
 msgid "The app is removed. Its settings stay where they are."
+msgid_plural "The apps are removed. Their settings stay where they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Homebrew removes {n} of them, which cannot be restored."
+msgid_plural "Homebrew removes {n} of them, which cannot be restored."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "The local snapshots of Time Machine go as well. They hold your files as they were in the last hours. Backups on another disk stay."
 msgstr ""
 
 #: ui/app.slint
-msgid "Unsaved work in this program may be lost."
+msgid "macOS asks for an administrator password. DocMac never sees it."
+msgstr ""
+
+#: ui/app.slint
+msgid "DocMac stops these background programs first: {}."
+msgstr ""
+
+#: ui/app.slint
+msgid "Still open, and skipped unless it quits: {}"
+msgid_plural "Still open, and skipped unless they quit: {}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Asked to quit…"
+msgstr ""
+
+#: ui/app.slint
+msgid "Quit it"
+msgid_plural "Quit them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/app.slint
+msgid "Syncs files and is still running: {}. Quit it from its own menu when it is done, or it is skipped."
+msgstr ""
+
+#: ui/app.slint
+msgid "Skipped, because only Finder can remove its system extension: {}. Move it to the Trash there, then come back for its leftovers."
+msgstr ""
+
+#: ui/app.slint
+msgid "Show in Finder"
 msgstr ""
 
 #: ui/app.slint
@@ -157,6 +373,50 @@ msgstr ""
 
 #: ui/app.slint
 msgid "End process"
+msgstr ""
+
+#: ui/app.slint
+msgid "Reset"
+msgstr ""
+
+#: ui/app.slint
+msgid "Remove"
+msgstr ""
+
+#: ui/app.slint
+msgid "Done"
+msgstr ""
+
+#: ui/app.slint
+msgid "Not done"
+msgstr ""
+
+#: ui/app.slint
+msgid "Let DocMac read locked folders?"
+msgstr ""
+
+#: ui/app.slint
+msgid "macOS keeps the Trash, Safari, Mail and backups locked. DocMac needs Full Disk Access to look inside. It never deletes your mail, messages, passwords or backups. Everything else works without this."
+msgstr ""
+
+#: ui/app.slint
+msgid "System Settings opens at Full Disk Access."
+msgstr ""
+
+#: ui/app.slint
+msgid "Turn on DocMac. If it is not in the list, press + and choose it in Applications."
+msgstr ""
+
+#: ui/app.slint
+msgid "Choose Quit & Reopen when macOS asks."
+msgstr ""
+
+#: ui/app.slint
+msgid "Not now"
+msgstr ""
+
+#: ui/app.slint
+msgid "Open System Settings"
 msgstr ""
 
 #: ui/components.slint
@@ -176,6 +436,34 @@ msgid "Risky"
 msgstr ""
 
 #: ui/components.slint
+msgid "Show details"
+msgstr ""
+
+#: ui/components.slint
+msgid "Quick Look"
+msgstr ""
+
+#: ui/components.slint
+msgid "More for {}"
+msgstr ""
+
+#: ui/components.slint
+msgid "Sort by, now {}"
+msgstr ""
+
+#: ui/components.slint
+msgid "Select all"
+msgstr ""
+
+#: ui/components.slint
+msgid "Clear"
+msgstr ""
+
+#: ui/components.slint
+msgid "Shift-click ticks every row in between"
+msgstr ""
+
+#: ui/components.slint
 msgid "Decrease {}"
 msgstr ""
 
@@ -185,10 +473,6 @@ msgstr ""
 
 #: ui/components.slint
 msgid "Total"
-msgstr ""
-
-#: ui/components.slint
-msgid "{}, {}"
 msgstr ""
 
 #: ui/components.slint
@@ -206,7 +490,35 @@ msgid "{} Needs admin."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Needs Full Disk Access. {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Messages"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Safari"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Finder"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Allow access to {}"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Details for {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Traces"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Permissions"
 msgstr ""
 
 #: ui/pages.slint
@@ -214,15 +526,11 @@ msgid "Scan again"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Back to Smart Care"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Select safe"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Select all"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Clear"
 msgstr ""
 
 #: ui/pages.slint
@@ -290,7 +598,7 @@ msgid "Ready to install"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Freed so far"
+msgid "Cleaned so far"
 msgstr ""
 
 #: ui/pages.slint
@@ -342,6 +650,14 @@ msgid "Found"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Caches that apps make again are deleted. The rest goes to Quarantine."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Quarantine is off in Settings, so everything is deleted for good."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Safe and system items are deleted. The rest goes to Quarantine."
 msgstr ""
 
@@ -374,6 +690,10 @@ msgid "Clean {}"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Cleanup"
+msgstr ""
+
+#: ui/pages.slint
 msgid "See what is taking up space"
 msgstr ""
 
@@ -399,6 +719,162 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "There is nothing worth removing right now."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Review: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "One look at your whole Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Working…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking at your Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Tick what you want, then run it all at once"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Review also shows what is not selected"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} threat found"
+msgid_plural "{n} threats found"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Checking the security settings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Not checked yet"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} security setting needs a look"
+msgid_plural "{n} security settings need a look"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "{n} security setting cannot be read"
+msgid_plural "{n} security settings cannot be read"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "The security settings are fine"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Malware is not checked, because ClamAV is not installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking for malware…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The check for malware did not finish"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checked for malware: your home folder"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Checked for malware: {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS asks for the password of an administrator."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Asking macOS, Homebrew and app makers"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} update to install"
+msgid_plural "{n} updates to install"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Everything is up to date"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No updates found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Comparing files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Cannot look into {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No duplicates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} copy selected"
+msgid_plural "{n} copies selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Allow it in System Settings, Privacy & Security."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looked in Downloads"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looked in your personal folders"
+msgstr ""
+
+#: ui/pages.slint
+msgid "In Downloads. One of each stays"
+msgstr ""
+
+#: ui/pages.slint
+msgid "In your folders. One of each stays"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To do"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What will be done is listed here."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Run"
 msgstr ""
 
 #: ui/pages.slint
@@ -430,7 +906,91 @@ msgid "There are no privacy traces to remove."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Controls {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "DocMac cannot find this app"
+msgstr ""
+
+#: ui/pages.slint
+msgid "You allowed this for DocMac itself"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open Settings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open System Settings for {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you allowed your apps to do"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Search apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Needs Full Disk Access"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No app matches"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Permissions could not be read"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No app has a permission"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Reading permissions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS keeps the list of permissions locked. DocMac only reads it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Try a shorter name."
+msgstr ""
+
+#: ui/pages.slint
+msgid "You have not allowed any app to use your camera, microphone or files."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dry run, nothing is changed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To revoke"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you pick is listed here."
+msgstr ""
+
+#: ui/pages.slint
+msgid "No file is deleted. You can allow it again at any time."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Revoke"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Dry run, nothing is moved"
+msgstr ""
+
+#: ui/pages.slint
+msgid "To delete"
 msgstr ""
 
 #: ui/pages.slint
@@ -438,7 +998,7 @@ msgid "To Quarantine"
 msgstr ""
 
 #: ui/pages.slint
-msgid "What you pick is listed here."
+msgid "Quarantine is off in Settings, so files are deleted for good."
 msgstr ""
 
 #: ui/pages.slint
@@ -450,7 +1010,31 @@ msgid "Move"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Delete {}…"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Move {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Search files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Size"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Name"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Age"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No file matches"
 msgstr ""
 
 #: ui/pages.slint
@@ -459,6 +1043,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Scanning…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Moving…"
 msgstr ""
 
 #: ui/pages.slint
@@ -494,6 +1082,10 @@ msgid "Old screenshots, installers and forgotten downloads"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."
 msgstr ""
 
@@ -506,14 +1098,36 @@ msgid "Scan media"
 msgstr ""
 
 #: ui/pages.slint
+msgid "{n} photo, {} to gain"
+msgid_plural "{n} photos, {} to gain"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
 msgid "{n} copy, {} wasted"
 msgid_plural "{n} copies, {} wasted"
 msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
+msgid "Best one"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Keep"
 msgstr ""
+
+#: ui/pages.slint
+msgid "{n} group, {} to gain"
+msgid_plural "{n} groups, {} to gain"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "{n} group in Downloads, {} wasted"
+msgid_plural "{n} groups in Downloads, {} wasted"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/pages.slint
 msgid "{n} group, {} wasted"
@@ -522,15 +1136,43 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
+msgid "Photos in your folders that look nearly the same"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Identical files in your personal folders"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Comparing files"
+msgid "Scan all folders"
 msgstr ""
 
 #: ui/pages.slint
-msgid "No duplicates"
+msgid "Identical files"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Similar photos"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Comparing photos"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No similar photos"
+msgstr ""
+
+#: ui/pages.slint
+msgid "You are not allowed to read it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Every file in Downloads is unique. Scan again to look in all your folders."
 msgstr ""
 
 #: ui/pages.slint
@@ -539,6 +1181,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Files are compared by their full content, not by name. One copy of each is always kept."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Find similar photos"
 msgstr ""
 
 #: ui/pages.slint
@@ -558,6 +1204,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ui/pages.slint
+msgid "Tick files and folders to move them"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Open a folder to look inside, or pick a file to move it"
 msgstr ""
 
@@ -567,6 +1217,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Home"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Select…"
 msgstr ""
 
 #: ui/pages.slint
@@ -594,7 +1248,23 @@ msgid "Moves to Quarantine, where you can restore it."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Click a line to tick it"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Click a line to open it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files of {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files of apps that are no longer on this Mac"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Extras that other apps load"
 msgstr ""
 
 #: ui/pages.slint
@@ -602,11 +1272,47 @@ msgid "Remove apps together with the files they leave behind"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Search apps"
+msgid "Reload"
 msgstr ""
 
 #: ui/pages.slint
-msgid "No app matches"
+msgid "Search plug-ins"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Last used"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Maker"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Source"
+msgstr ""
+
+#: ui/pages.slint
+msgid "All apps"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Rarely used"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Leftovers"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Plug-ins"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking for leftovers"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking for plug-ins"
 msgstr ""
 
 #: ui/pages.slint
@@ -614,11 +1320,31 @@ msgid "Loading apps"
 msgstr ""
 
 #: ui/pages.slint
+msgid "No plug-in matches"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No leftovers found"
+msgstr ""
+
+#: ui/pages.slint
+msgid "No plug-ins"
+msgstr ""
+
+#: ui/pages.slint
+msgid "You use all your apps"
+msgstr ""
+
+#: ui/pages.slint
 msgid "No apps were found"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Try a shorter name."
+msgid "Reading your Library folders."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Reading your Applications folders."
 msgstr ""
 
 #: ui/pages.slint
@@ -626,7 +1352,31 @@ msgid "Reading the list from your package manager."
 msgstr ""
 
 #: ui/pages.slint
+msgid "Apps that you removed earlier left nothing behind that DocMac can tell for sure."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing was added to your Library that other apps load."
+msgstr ""
+
+#: ui/pages.slint
+msgid "macOS says you opened each of them in the last six months."
+msgstr ""
+
+#: ui/pages.slint
+msgid "There is nothing in your Applications folders that DocMac may remove."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Your package manager lists no apps with a window."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Dry run, nothing is removed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing picked"
 msgstr ""
 
 #: ui/pages.slint
@@ -634,7 +1384,23 @@ msgid "No app picked"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Pick an app to see what goes with it."
+msgid "{n} plug-in"
+msgid_plural "{n} plug-ins"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "{n} app"
+msgid_plural "{n} apps"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Pick what you no longer need."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Pick apps to see what goes with them."
 msgstr ""
 
 #: ui/pages.slint
@@ -642,15 +1408,43 @@ msgid "Remove leftovers too"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Removing…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looking…"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Loading apps…"
 msgstr ""
 
 #: ui/pages.slint
-msgid "No leftover files found."
+msgid "Quarantine is off in Settings, so leftovers are deleted for good."
 msgstr ""
 
 #: ui/pages.slint
 msgid "Leftovers move to Quarantine."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Moves to Quarantine. macOS asks for an administrator password."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Homebrew removes the app. Leftovers move to Quarantine."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Everything moves to Quarantine, where you can restore it."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Remove…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Uninstall {}…"
 msgstr ""
 
 #: ui/pages.slint
@@ -666,6 +1460,10 @@ msgid "Nothing starts by itself"
 msgstr ""
 
 #: ui/pages.slint
+msgid "There are no launch agents in your Library."
+msgstr ""
+
+#: ui/pages.slint
 msgid "There are no autostart programs or user services."
 msgstr ""
 
@@ -678,7 +1476,15 @@ msgid "Programs"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Changes apply the next time you sign in. macOS keeps login items in System Settings."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Changes apply the next time you sign in."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open login items"
 msgstr ""
 
 #: ui/pages.slint
@@ -730,6 +1536,10 @@ msgid "Uptime"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Heat"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Temperature"
 msgstr ""
 
@@ -762,6 +1572,16 @@ msgid "Removed items wait here, so you can put them back"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Restore {}"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} item, {}. Past its time, delete it when you are sure"
+msgid_plural "{n} items, {}. Past their time, delete them when you are sure"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
 msgid "{n} item, {}"
 msgid_plural "{n} items, {}"
 msgstr[0] ""
@@ -789,6 +1609,10 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Nothing is held"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Waiting for macOS…"
 msgstr ""
 
 #: ui/pages.slint
@@ -856,7 +1680,7 @@ msgid "Keep in Quarantine"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Items are deleted for good right away"
+msgid "Items are deleted for good right away. Only what you move in Space Lens stays for a day"
 msgstr ""
 
 #: ui/pages.slint
@@ -900,6 +1724,94 @@ msgid "What counts as large in Large & Old Files"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Parts of Smart Care"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The security settings, and malware if ClamAV is installed"
+msgstr ""
+
+#: ui/pages.slint
+msgid "What you picked in Maintenance"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks for updates"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looks for identical files in Downloads"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Files, folders and apps to leave alone"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The list cannot be read, so nothing is cleaned until you clear it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "They never show up in a scan. Right-click a row to add it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Clear the ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Add…"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Add files or folders to the ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "A line of the scan"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Take {} off the ignore list"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Menu bar"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Next to the icon"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The menu always shows all figures"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Nothing"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Warnings"
+msgstr ""
+
+#: ui/pages.slint
+msgid "A full disk, little memory, and what an app in the Trash left behind"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Ask app makers for new versions"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Their servers see your internet address, but not who you are"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Schedule"
 msgstr ""
 
@@ -932,6 +1844,18 @@ msgid "About"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Full Disk Access"
+msgstr ""
+
+#: ui/pages.slint
+msgid "For the Trash, Safari, Mail and backups"
+msgstr ""
+
+#: ui/pages.slint
+msgid "On"
+msgstr ""
+
+#: ui/pages.slint
 msgid "Admin helper"
 msgstr ""
 
@@ -945,10 +1869,6 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Missing"
-msgstr ""
-
-#: ui/pages.slint
-msgid "Docnux"
 msgstr ""
 
 #: ui/pages.slint
@@ -976,7 +1896,7 @@ msgid "Checking your system"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Not checked yet"
+msgid "Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing."
 msgstr ""
 
 #: ui/pages.slint
@@ -1013,6 +1933,36 @@ msgstr ""
 
 #: ui/pages.slint
 msgid "Start check"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Small repairs that macOS does itself"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Helps when a website does not open although the internet works."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Helps when a search misses files. Searching is slow until the new index is ready."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Gives back the space that Time Machine uses on this disk. The backups on your other disk stay."
+msgstr ""
+
+#: ui/pages.slint
+msgid "There are no snapshots right now"
+msgstr ""
+
+#: ui/pages.slint
+msgid "{n} snapshot on this disk"
+msgid_plural "{n} snapshots on this disk"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/pages.slint
+msgid "Last done: {}"
 msgstr ""
 
 #: ui/pages.slint
@@ -1066,7 +2016,7 @@ msgid "Your cleanups will be listed here."
 msgstr ""
 
 #: ui/pages.slint
-msgid "Freed"
+msgid "Cleaned"
 msgstr ""
 
 #: ui/pages.slint
@@ -1074,10 +2024,16 @@ msgid "Cleanups"
 msgstr ""
 
 #: ui/pages.slint
-msgid "{n} threat found"
-msgid_plural "{n} threats found"
-msgstr[0] ""
-msgstr[1] ""
+msgid "Open"
+msgstr ""
+
+#: ui/pages.slint
+msgid "Open {} to update it"
+msgstr ""
+
+#: ui/pages.slint
+msgid "The last scan did not finish. These were found before."
+msgstr ""
 
 #: ui/pages.slint
 msgid "Viruses and unwanted files in your home folder"
@@ -1100,11 +2056,23 @@ msgid "No threats found"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Install it with “brew install clamav” and run freshclam, then open DocMac again."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Install the clamav package, then open Docnux again."
 msgstr ""
 
 #: ui/pages.slint
+msgid "This can take a while. You can keep using DocMac."
+msgstr ""
+
+#: ui/pages.slint
 msgid "This can take a while. You can keep using Docnux."
+msgstr ""
+
+#: ui/pages.slint
+msgid "Looked only in {}. Scan again for your whole home folder."
 msgstr ""
 
 #: ui/pages.slint
@@ -1124,7 +2092,15 @@ msgid "Threats"
 msgstr ""
 
 #: ui/pages.slint
+msgid "DocMac only reports. You decide what to do."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Docnux only reports. You decide what to do."
+msgstr ""
+
+#: ui/pages.slint
+msgid "What macOS, Homebrew and the makers of your apps have waiting"
 msgstr ""
 
 #: ui/pages.slint
@@ -1136,11 +2112,15 @@ msgid "Asking your package manager"
 msgstr ""
 
 #: ui/pages.slint
-msgid "Everything is up to date"
+msgid "There is nothing to install."
 msgstr ""
 
 #: ui/pages.slint
-msgid "There is nothing to install."
+msgid "Nothing is waiting where there was an answer."
+msgstr ""
+
+#: ui/pages.slint
+msgid "DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself."
 msgstr ""
 
 #: ui/pages.slint
@@ -1152,11 +2132,227 @@ msgid "Waiting to be installed"
 msgstr ""
 
 #: ui/pages.slint
+msgid "Open what you want to update. For Homebrew, use “brew upgrade”."
+msgstr ""
+
+#: ui/pages.slint
 msgid "Install them with your package manager."
 msgstr ""
 
 #: ui/pages.slint
 msgid "Check for updates"
+msgstr ""
+
+#: ui/state.slint
+msgid "Protection"
+msgstr ""
+
+#: ui/state.slint
+msgid "Performance"
+msgstr ""
+
+#: ui/state.slint
+msgid "Applications"
+msgstr ""
+
+#: ui/state.slint
+msgid "Files"
+msgstr ""
+
+#: ui/state.slint
+msgid "Camera"
+msgstr ""
+
+#: ui/state.slint
+msgid "Microphone"
+msgstr ""
+
+#: ui/state.slint
+msgid "Screen and system audio"
+msgstr ""
+
+#: ui/state.slint
+msgid "Control this Mac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Read the keyboard"
+msgstr ""
+
+#: ui/state.slint
+msgid "Files and folders"
+msgstr ""
+
+#: ui/state.slint
+msgid "Photos"
+msgstr ""
+
+#: ui/state.slint
+msgid "Contacts"
+msgstr ""
+
+#: ui/state.slint
+msgid "Calendars"
+msgstr ""
+
+#: ui/state.slint
+msgid "Reminders"
+msgstr ""
+
+#: ui/state.slint
+msgid "Control other apps"
+msgstr ""
+
+#: ui/state.slint
+msgid "Change other apps"
+msgstr ""
+
+#: ui/state.slint
+msgid "Speech recognition"
+msgstr ""
+
+#: ui/state.slint
+msgid "Bluetooth"
+msgstr ""
+
+#: ui/state.slint
+msgid "Media and Apple Music"
+msgstr ""
+
+#: ui/state.slint
+msgid "Smart home"
+msgstr ""
+
+#: ui/state.slint
+msgid "Developer tools"
+msgstr ""
+
+#: ui/state.slint
+msgid "Other makers"
+msgstr ""
+
+#: ui/state.slint
+msgid "App Store"
+msgstr ""
+
+#: ui/state.slint
+msgid "From elsewhere"
+msgstr ""
+
+#: ui/state.slint
+msgid "Audio"
+msgstr ""
+
+#: ui/state.slint
+msgid "Browsers"
+msgstr ""
+
+#: ui/state.slint
+msgid "System Settings"
+msgstr ""
+
+#: ui/state.slint
+msgid "Screen savers"
+msgstr ""
+
+#: ui/state.slint
+msgid "Input methods"
+msgstr ""
+
+#: ui/state.slint
+msgid "Keyboard layouts"
+msgstr ""
+
+#: ui/state.slint
+msgid "Color pickers"
+msgstr ""
+
+#: ui/state.slint
+msgid "Spotlight"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} left files behind"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} is still on this Mac. Open DocMac to remove it."
+msgstr ""
+
+#: ui/state.slint
+msgid "No answer from {}. Try again later."
+msgstr ""
+
+#: ui/state.slint
+msgid "Apps asked: {}. Cannot be checked here: {}"
+msgstr ""
+
+#: ui/state.slint
+msgid "Only macOS and Homebrew were asked"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} free"
+msgstr ""
+
+#: ui/state.slint
+msgid "{}, charging"
+msgstr ""
+
+#: ui/state.slint
+msgid "Uses the most right now"
+msgstr ""
+
+#: ui/state.slint
+msgid "Quit {}"
+msgstr ""
+
+#: ui/state.slint
+msgid "Open DocMac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Run Smart Scan"
+msgstr ""
+
+#: ui/state.slint
+msgid "Quit DocMac"
+msgstr ""
+
+#: ui/state.slint
+msgid "Your disk is nearly full"
+msgstr ""
+
+#: ui/state.slint
+msgid "Only {} is free. Open DocMac to make room."
+msgstr ""
+
+#: ui/state.slint
+msgid "Your Mac runs out of memory"
+msgstr ""
+
+#: ui/state.slint
+msgid "{} uses the most. You can quit it from the DocMac icon in the menu bar."
+msgstr ""
+
+#: ui/state.slint
+msgid "Show in Monitor"
+msgstr ""
+
+#: ui/state.slint
+msgid "Clean up after {}…"
+msgstr ""
+
+#: ui/state.slint
+msgid "Flush the DNS cache"
+msgstr ""
+
+#: ui/state.slint
+msgid "Rebuild the Spotlight index"
+msgstr ""
+
+#: ui/state.slint
+msgid "Thin out local snapshots"
 msgstr ""
 
 #: ui/theme.slint

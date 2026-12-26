@@ -1,4 +1,5 @@
-//! Everything that deletes, exercised on real files in a throwaway home directory.
+//! Everything that deletes, exercised on real files in a throwaway home directory. DocMac has its own: mac_safety.rs.
+#![cfg(not(target_os = "macos"))]
 use docnux_core::{catalog, clean, config::Config, distro::{Distro, Pkg}, guard, paths, quarantine, risk, scan};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -102,6 +103,24 @@ fn restore_never_overwrites_a_newer_file() {
 }
 
 #[test]
+fn a_database_comes_back_only_with_its_own_files() {
+    let (h, _g) = home();
+    let (db, wal) = (h.join("app/cookies.sqlite"), h.join("app/cookies.sqlite-wal"));
+    let sql = "SQLite format 3\0 and its pages";
+    put(db.clone(), sql); put(wal.clone(), "newest");
+    // whatever order they were moved in
+    let mut q = quarantine::new_batch("t");
+    for p in [&wal, &db] { quarantine::stash(&mut q, p, 1).unwrap(); }
+    quarantine::commit(&q);
+    put(db.clone(), sql);
+    let r = quarantine::restore(q.id).unwrap();
+    assert!((r.done, r.kept) == (0, 2) && !wal.exists());
+    fs::remove_file(&db).unwrap();
+    let r = quarantine::restore(q.id).unwrap();
+    assert!((r.done, r.kept) == (2, 0) && fs::read_to_string(&wal).unwrap() == "newest");
+}
+
+#[test]
 fn round_trip_across_filesystems_keeps_modes_dates_and_links() {
     use std::os::unix::fs::MetadataExt;
     let (h, _g) = home();
@@ -135,7 +154,7 @@ fn quarantine_is_private_and_purge_removes_read_only_trees() {
     quarantine::stash(&mut q, &h.join("mod"), 1).unwrap();
     quarantine::commit(&q);
     assert_eq!(fs::metadata(quarantine::dir()).unwrap().permissions().mode() & 0o777, 0o700);
-    quarantine::purge(q.id);
+    quarantine::purge(q.id).unwrap();
     assert!(quarantine::list().is_empty() && !quarantine::dir().join(q.id.to_string()).exists());
 }
 
@@ -203,4 +222,127 @@ fn temp_files_in_use_are_left_alone() {
     let name = |p: &Path| p.parent().unwrap().file_name().unwrap().to_string_lossy().into_owned();
     assert!(names.contains(&name(&idle)) && !names.contains(&name(&busy)), "{names:?}");
     for p in [busy, idle] { fs::remove_dir_all(p.parent().unwrap()).unwrap(); }
+}
+
+#[test]
+fn a_running_cleanup_keeps_its_batch() {
+    let (h, _g) = home();
+    let (a, b) = (put(h.join("a"), "1"), put(h.join("b"), "2"));
+    let mut q = quarantine::new_batch("t");
+    quarantine::stash(&mut q, &a, 1).unwrap();
+    // neither restored, nor deleted, nor listed while files still come in
+    assert!(quarantine::list().is_empty());
+    assert!(quarantine::restore(q.id).is_err() && quarantine::purge(q.id).is_err());
+    quarantine::stash(&mut q, &b, 1).unwrap();
+    quarantine::commit(&q);
+    assert_eq!(quarantine::list().len(), 1);
+    assert_eq!(quarantine::restore(q.id).unwrap(), quarantine::Restored { done: 2, kept: 0 });
+    assert!(a.exists() && b.exists() && !quarantine::dir().join(q.id.to_string()).exists());
+}
+
+#[test]
+fn restore_leaves_a_file_that_is_on_no_list() {
+    let (h, _g) = home();
+    let a = put(h.join("a"), "1");
+    let mut q = quarantine::new_batch("t");
+    quarantine::stash(&mut q, &a, 1).unwrap();
+    quarantine::commit(&q);
+    let stray = put(quarantine::dir().join(q.id.to_string()).join("7"), "nobody knows");
+    assert_eq!(quarantine::restore(q.id).unwrap().done, 1);
+    assert!(a.exists() && stray.exists());
+}
+
+#[test]
+fn folders_picked_in_space_lens() {
+    use docnux_core::lens::{may_move, Node};
+    let (h, _g) = home();
+    for p in ["Projects/site/a", "Documents/Work/a", "Dokumente/a", "Videos/Trip/clip", ".config/app/a", "snap/x/a", "Shared/deep/.stfolder/x", "Synced/.dropbox", "Synced/Team/a", "Busy/a"] { put(h.join(p), "x"); }
+    put(h.join(".config/user-dirs.dirs"), "XDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n");
+    let node = |p: &str| Node { name: p.into(), path: h.join(p), bytes: 1, is_dir: h.join(p).is_dir() };
+    // what the system and the apps count on, under the names of this language too
+    for p in ["Documents", "Dokumente", "Videos", ".config", ".config/app", "snap", "snap/x", ""] { assert!(may_move(&node(p)).is_err(), "{p}"); }
+    assert!(may_move(&Node { name: "x".into(), path: "/etc".into(), bytes: 1, is_dir: true }).is_err());
+    for p in ["Projects", "Documents/Work", "Videos/Trip", "Projects/site/a", ".config/app/a"] { assert!(may_move(&node(p)).is_ok(), "{p}"); }
+    let busy = fs::File::open(h.join("Busy/a")).unwrap();
+    let cfg = Config { quarantine_days: 0, ..Default::default() };
+    let r = clean::trash_picked(&["Projects", "Documents/Work", "Videos", "Shared", "Synced/Team", "Busy"].map(node), docnux_core::fmt::now() + 60, &cfg, "Space Lens");
+    assert!(r.removed == 2 && r.errors.len() == 4, "{r:?}");
+    drop(busy);
+    for p in ["Videos/Trip/clip", "Shared/deep/.stfolder/x", "Synced/Team/a", "Busy/a"] { assert!(h.join(p).exists(), "{p}"); }
+    // whole folders always stop in Quarantine first, whatever the settings say
+    let q = &quarantine::list()[0];
+    assert_eq!(q.entries.len(), 2);
+    assert_eq!(quarantine::restore(q.id).unwrap().done, 2);
+    assert!(h.join("Projects/site/a").exists() && h.join("Documents/Work/a").exists());
+}
+
+fn age(p: &std::path::Path, secs: i64) {
+    let t = std::time::SystemTime::now() - std::time::Duration::from_secs(secs as u64);
+    fs::File::options().write(true).open(p).unwrap().set_modified(t).unwrap();
+}
+
+#[test]
+fn a_duplicate_only_goes_while_another_copy_is_there() {
+    let (h, _g) = home();
+    let f = |n: &str| put(h.join("Documents").join(n), "same");
+    let (a, b, c) = (f("a"), f("b"), f("c"));
+    let now = docnux_core::fmt::now();
+    let cfg = Config::default();
+    let dup = |p: &PathBuf, stays: &[&PathBuf]| clean::Duplicate { path: p.clone(), bytes: 4, stays: stays.iter().map(|p| ((*p).clone(), 4)).collect() };
+    let go = |v: &[clean::Duplicate], seen: i64| clean::trash_duplicates(v, seen, &cfg, "t");
+    // the copy that was to stay is gone, is another file now, or was never named
+    fs::remove_file(&c).unwrap();
+    let r = go(&[dup(&a, &[&c])], now + 60);
+    assert!(r.removed == 0 && r.errors[0].contains("so this one stays") && a.exists(), "{r:?}");
+    assert!(go(&[dup(&a, &[]), dup(&b, &[&b])], now + 60).removed == 0 && a.exists() && b.exists());
+    fs::write(&c, "longer than before").unwrap();
+    assert!(go(&[dup(&a, &[&c])], now + 60).removed == 0 && a.exists());
+    // the same size, but written after the scan, also with an old date
+    age(&b, 5000);
+    let r = go(&[dup(&a, &[&b]), dup(&b, &[&a])], now - 60);
+    assert!(r.removed == 0 && r.errors.iter().all(|e| e.contains("changed since the scan")), "{r:?}");
+    // two moves that count on each other leave one
+    let r = go(&[dup(&a, &[&b]), dup(&b, &[&a])], now + 60);
+    assert!(r.removed == 1 && r.errors.len() == 1 && !a.exists() && b.exists(), "{r:?}");
+}
+
+#[test]
+fn a_folder_from_space_lens_stays_for_a_day_without_quarantine() {
+    let (h, _g) = home();
+    let f = put(h.join("Projects/x/a"), "x");
+    let cfg = Config { quarantine_days: 0, ..Default::default() };
+    let now = docnux_core::fmt::now();
+    // one file as well, because the page says so for both
+    let node = |p: PathBuf| docnux_core::lens::Node { name: "x".into(), is_dir: p.is_dir(), path: p, bytes: 1 };
+    let r = clean::trash_picked(&[node(f.clone())], now + 60, &cfg, "Space Lens");
+    assert!(r.quarantined == 1 && !f.exists(), "{r:?}");
+    quarantine::purge_old_at(0, now + 3600);
+    assert_eq!(quarantine::list().len(), 1);
+    quarantine::purge_old_at(0, now + 2 * 86400);
+    assert!(quarantine::list().is_empty());
+}
+
+#[test]
+fn a_flatpak_leaves_the_files_of_the_package_with_its_name() {
+    use docnux_core::apps::{leftovers, App, Kind};
+    let (h, _g) = home();
+    let native = put(h.join(".config/Gimp/rc"), "x");
+    let own = put(h.join(".var/app/org.gimp.GIMP/config/rc"), "x");
+    let app = |kind, id: &str| App { name: "Gimp".into(), id: id.into(), kind, bytes: 0, desc: String::new() };
+    let of = |a: &App| leftovers(a).into_iter().map(|l| l.0).collect::<Vec<_>>();
+    assert_eq!(of(&app(Kind::Flatpak, "org.gimp.GIMP")), [own.ancestors().nth(2).unwrap()]);
+    assert_eq!(of(&app(Kind::Pkg, "gimp")), [native.parent().unwrap()]);
+}
+
+#[test]
+fn what_waits_in_quarantine_is_not_offered_again() {
+    let (h, _g) = home();
+    let f = put(h.join("Videos/a"), &"x".repeat(9000));
+    let cfg = Config::default();
+    assert_eq!(clean::trash_files(&[(f.clone(), 9000)], &cfg, "t").removed, 1);
+    let held = quarantine::dir();
+    assert!(fs::read_dir(&held).unwrap().count() == 1 && docnux_core::lens::largest(&[h.clone()], 1000, 9, docnux_core::fmt::now()).is_empty());
+    for p in [held.clone(), held.parent().unwrap().into(), held.join(quarantine::list()[0].id.to_string())] { assert_eq!(clean::trash_files(&[(p, 1)], &cfg, "t").removed, 0); }
+    assert_eq!(quarantine::restore(quarantine::list()[0].id).unwrap().done, 1);
+    assert!(f.exists());
 }

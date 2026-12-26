@@ -1,8 +1,8 @@
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Ic } from "icons.slint";
-import { AppState, InfoRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
-import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank } from "components.slint";
+import { AppRow, AppState, InfoRow, PermRow, Pg, RuleRow, DupRow, Bubble, FileRow, CheckRow, RLine } from "state.slint";
+import { HeadRow, SortBtn, Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Meter, Line, Figure, Row, Label, Section, Chart, Slider, Stepper, Receipt, Page, Blank, PickBar, Find, RowMenu, MenuKind } from "components.slint";
 
 
 
@@ -10,12 +10,16 @@ import { Icon, Press, Btn, BtnKind, IconBtn, Segmented, Switch, Check, Tier, Met
 component RuleItem inherits Row {
     in property <RuleRow> r;
     callback detail();
-    label: @tr("{}, {}", r.name, r.size); checkable: true; checked: r.selected;
-    Check { on: root.r.selected; }
-    Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.desc; }
-    Tier { tier: root.r.tier; busy: root.r.in-use; width: 62px; }
-    Figure { text: root.r.size; width: 72px; }
-    IconBtn { icon: Ic.chevron-right; label: @tr("Details for {}", root.r.name); clicked => { root.detail(); } }
+    label: @tr("{}, {}", r.name, r.size); checkable: r.hold == 0; checked: r.selected;
+    menu: AppState.mac && r.hold != 2 ? MenuKind.rule : MenuKind.none; dots: false; act(what) => { if what == 0 { root.detail(); } else { AppState.leave-rule(root.r.id); } }
+    if root.r.hold == 0 : Check { on: root.r.selected; }
+    if root.r.hold != 0 : Icon { kind: root.r.hold == 1 ? Ic.visibility : Ic.lock; size: 18px; tint: Theme.text-3; }
+    Label { title: root.r.name; sub: root.r.system ? @tr("{} Needs admin.", root.r.desc) : root.r.hold == 2 ? @tr("Needs Full Disk Access. {}", root.r.desc) : root.r.desc; }
+    if root.r.hold == 1 : Btn { height: 32px; pad: 12px; text: root.r.id == "messages" ? @tr("Open Messages") : root.r.id == "h-safari" ? @tr("Open Safari") : @tr("Open Finder"); clicked => { AppState.open-place(root.r.id); } }
+    if root.r.hold == 2 : Btn { height: 32px; pad: 12px; text: @tr("Allow…"); label: @tr("Allow access to {}", root.r.name); clicked => { AppState.grant(); } }
+    if root.r.hold == 0 : Tier { tier: root.r.tier; busy: root.r.in-use; width: 62px; }
+    if root.r.hold != 2 : Figure { text: root.r.size; width: 72px; }
+    if root.r.hold != 2 : IconBtn { icon: Ic.chevron-right; label: @tr("Details for {}", root.r.name); clicked => { root.detail(); } }
 }
 
 component Fact inherits VerticalLayout {
@@ -26,10 +30,16 @@ component Fact inherits VerticalLayout {
     if root.note != "" : Text { text: root.note; font-size: 13px; color: Theme.text-3; overflow: elide; }
 }
 
+component PrivacyTabs inherits HorizontalLayout {
+    height: 48px; vertical-stretch: 0; alignment: start; cross-axis-alignment: start;
+    Segmented { option-w: 132px; options: [@tr("Traces"), @tr("Permissions")]; index: AppState.priv-tab; picked(i) => { AppState.priv-tab-open(i); } }
+}
+
 component RulePage inherits Page {
     in property <[RuleRow]> rows;
     in property <string> sel-text;
     in property <int> sel-count;
+    in property <int> held;                     // rows that cannot be picked
     in property <int> scope;                    // 0 junk, 1 privacy, 2 both
     in property <string> about;                 // before the first scan
     in property <string> clean-title;
@@ -38,7 +48,9 @@ component RulePage inherits Page {
     property <bool> facts: scope == 2 && root.height > 640px;
     again: AppState.scan-state >= 2 ? @tr("Scan again") : ""; again-enabled: AppState.scan-state == 2; redo => { AppState.scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.mac && root.scope == 1 : PrivacyTabs { }
         if root.rows.length > 0 : HorizontalLayout { height: 48px; padding-left: 4px; padding-right: 16px; spacing: 8px; cross-axis-alignment: start; vertical-stretch: 0;
+            if AppState.mac && root.scope == 2 : IconBtn { icon: Ic.arrow-back; label: @tr("Back to Smart Care"); clicked => { AppState.smart-back(); } }
             Btn { text: @tr("Select safe"); height: 32px; pad: 12px; clicked => { AppState.preset(0); } }
             Btn { text: @tr("Select all"); height: 32px; pad: 12px; clicked => { AppState.preset(2); } }
             Btn { text: @tr("Clear"); height: 32px; pad: 12px; clicked => { AppState.preset(1); } }
@@ -50,7 +62,7 @@ component RulePage inherits Page {
         }
         if root.rows.length > 0 : Line { width: root.lw; }
         if root.rows.length > 0 : ListView { vertical-stretch: 1;
-            for r in root.rows : RuleItem { width: root.lw; r: r; clicked => { AppState.toggle-rule(r.id); } detail => { AppState.open-detail(r.id); } }
+            for r in root.rows : RuleItem { width: root.lw; r: r; clicked => { if r.hold == 0 { AppState.toggle-rule(r.id); } else if r.hold == 1 { AppState.open-detail(r.id); } else { AppState.grant(); } } detail => { AppState.open-detail(r.id); } }
         }
         if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
             title: AppState.scan-state == 0 ? @tr("Nothing scanned yet") : root.busy ? @tr("Reading your folders") : root.clean-title;
@@ -60,17 +72,17 @@ component RulePage inherits Page {
             Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
             Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
             Fact { label: @tr("Updates"); value: AppState.upd-busy ? "…" : AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.upd-busy ? @tr("Checking…") : !AppState.upd-done ? @tr("After a scan") : AppState.upd-rows.length == 0 ? @tr("Up to date") : @tr("Ready to install"); }
-            Fact { label: @tr("Freed so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+            Fact { label: @tr("Cleaned so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
         }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: AppState.dry-run ? @tr("Dry run, nothing is deleted") : root.title;
         lines: AppState.scan-state >= 2 ? AppState.lines : []; count: AppState.scan-state >= 2 ? AppState.line-count : 0;
         empty: AppState.scan-state == 0 ? @tr("What you pick is listed here, with what you get back.") : @tr("Nothing selected");
-        meta: AppState.scan-state >= 2 ? [{ name: @tr("Selected"), value: @tr("{} of {}", root.sel-count, root.rows.length) }, { name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
+        meta: AppState.scan-state >= 2 ? [{ name: @tr("Selected"), value: @tr("{} of {}", root.sel-count, root.rows.length - root.held) }, { name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
         stamp: AppState.flash != "" ? @tr("Freed {}", AppState.flash) : "";
         total: AppState.scan-state == 0 ? "–" : AppState.scan-state == 1 ? AppState.found-text : root.sel-text; total-label: AppState.scan-state == 1 ? @tr("Found") : @tr("Total");
-        note: AppState.scan-state == 2 ? @tr("Safe and system items are deleted. The rest goes to Quarantine.") : AppState.scan-state == 0 ? @tr("The scan only reads.") : "";
+        note: AppState.scan-state == 2 && AppState.mac ? @tr("Caches that apps make again are deleted. The rest goes to Quarantine.") : AppState.scan-state == 2 ? (AppState.q-days == 0 ? @tr("Quarantine is off in Settings, so everything is deleted for good.") : @tr("Safe and system items are deleted. The rest goes to Quarantine.")) : AppState.scan-state == 0 ? @tr("The scan only reads.") : "";
         busy: root.busy; progress: AppState.scan-state == 1 ? AppState.progress : -1; busy-text: AppState.scan-state == 3 ? @tr("Cleaning…") : @tr("Scanning, {}%", Math.round(AppState.progress * 100));
         icon: AppState.scan-state == 0 ? Ic.search : -1; enabled: AppState.scan-state == 0 || root.sel-count > 0;
         button: AppState.scan-state == 0 ? @tr("Start scan") : root.sel-count == 0 ? @tr("Clean") : AppState.dry-run ? @tr("Simulate {}", root.sel-text) : @tr("Clean {}", root.sel-text);
@@ -79,35 +91,161 @@ component RulePage inherits Page {
 }
 
 export component SmartPage inherits RulePage {
-    title: @tr("Smart Care"); sub: AppState.scan-state < 2 ? @tr("See what is taking up space") : AppState.tidy ? (AppState.to-review ? @tr("Little is safe to remove without a look") : @tr("There is almost nothing to clean")) : @tr("{} can be freed", AppState.found-text);
-    rows: AppState.all-rules; sel-text: AppState.selected-text; sel-count: AppState.selected-count; scope: 2;
+    title: AppState.mac ? @tr("Cleanup") : @tr("Smart Care"); sub: AppState.scan-state < 2 ? @tr("See what is taking up space") : AppState.tidy ? (AppState.to-review ? @tr("Little is safe to remove without a look") : @tr("There is almost nothing to clean")) : @tr("{} can be freed", AppState.found-text);
+    rows: AppState.all-rules; sel-text: AppState.selected-text; sel-count: AppState.selected-count; held: AppState.all-held; scope: 2;
     about: @tr("Looks through caches, logs, packages, build folders and browser traces."); clean-title: @tr("All clean"); clean-text: @tr("There is nothing worth removing right now.");
+}
+
+// One part of Smart Care. Those that can do something have a tick, the others a mark for what they found.
+component PartCard inherits Rectangle {
+    in property <int> part;
+    in property <bool> can;
+    in property <int> tone;                      // of a part without a tick: 0 nothing yet, 1 good, 2 needs a look, 3 bad, 4 news
+    in property <int> icon;
+    in property <string> text;
+    in property <string> sub;
+    in property <string> value;
+    in property <bool> locked;
+    property <string> name: AppState.smart-names[part];
+    property <bool> on: AppState.smart-on[part];
+    property <bool> hovered;
+    height: max(76px, words.preferred-height + 28px); vertical-stretch: 0;
+    border-radius: 12px; border-width: 1px; border-color: Theme.line; background: Theme.raised;
+    if root.hovered : Rectangle { border-radius: parent.border-radius; background: Theme.hover; }
+    if root.can : Press { width: 100%; height: 100%; ring-radius: 12px; label: root.name; accessible-role: checkbox; accessible-checkable: true; accessible-checked: root.on; clicked => { if !root.locked { AppState.smart-toggle(root.part); } } changed hovered => { root.hovered = self.hovered; } }
+    HorizontalLayout { padding-left: 16px; padding-right: 16px; spacing: 14px; cross-axis-alignment: center;
+        if root.can : Check { on: root.on; }
+        if !root.can : Icon { size: 18px; kind: root.tone == 0 ? Ic.more-horiz : root.tone == 1 ? Ic.check-circle : root.tone == 2 ? Ic.warning : root.tone == 4 ? Ic.info : Ic.error; tint: root.tone == 0 || root.tone == 4 ? Theme.text-3 : root.tone == 1 ? Theme.good : root.tone == 2 ? Theme.warn : Theme.bad; }
+        Icon { kind: root.icon; tint: Theme.text-2; }
+        words := VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px; alignment: center;
+            Text { text: root.name; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+            Text { text: root.text; font-size: 14px; color: Theme.text-2; overflow: elide; }
+            if root.sub != "" : Text { text: root.sub; font-size: 13px; color: Theme.text-3; overflow: elide; }
+        }
+        if root.value != "" : Figure { text: root.value; font-size: 15px; }
+        Btn { height: 32px; pad: 12px; text: @tr("Review"); label: @tr("Review: {}", root.name); clicked => { AppState.smart-review(root.part); } }
+    }
+}
+
+// Smart Care on a Mac: what each part found, and one button for all that have a tick.
+export component CardsPage inherits Page {
+    title: @tr("Smart Care"); sub: !AppState.smart-done ? @tr("One look at your whole Mac") : AppState.smart-busy ? @tr("Working…") : root.hold ? @tr("Looking at your Mac") : @tr("Tick what you want, then run it all at once");
+    property <bool> scanning: AppState.scan-state == 1;
+    property <bool> hold: AppState.smart-busy || scanning || AppState.scan-state == 3 || AppState.dupe-busy || AppState.moving || AppState.care-busy;
+    property <bool> facts: root.height > 720px;
+    property <bool> mal: AppState.mal-available;
+    again: AppState.smart-done ? @tr("Scan again") : ""; again-enabled: !root.hold; redo => { AppState.smart-scan(); }
+    if !AppState.smart-done : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t; title: @tr("Nothing scanned yet");
+        text: @tr("Finds junk, checks the security settings, and looks for updates and duplicates. Nothing changes until you press Run."); }
+    if AppState.smart-done : VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        ScrollView { vertical-stretch: 1; mouse-drag-pan-enabled: false; content-width: root.lw;
+            VerticalLayout { width: root.lw; padding-bottom: 16px; spacing: 10px; alignment: start;
+                PartCard { part: 0; can: true; locked: root.hold; icon: Ic.cleaning-services;
+                    text: root.scanning ? @tr("Reading your folders") : AppState.scan-state == 3 ? @tr("Cleaning…") : AppState.all-rules.length == 0 ? @tr("There is nothing worth removing right now.") : AppState.selected-count > 0 ? @tr("{n} item selected" | "{n} items selected" % AppState.selected-count) : @tr("Nothing selected");
+                    sub: root.scanning ? "" : AppState.to-review || !AppState.tidy ? @tr("Review also shows what is not selected") : "";
+                    value: AppState.scan-state == 2 && AppState.selected-count > 0 ? AppState.selected-text : ""; }
+                if AppState.smart-show[1] : PartCard { part: 1; icon: Ic.shield;
+                    tone: AppState.mal-rows.length > 0 ? 3 : AppState.guard-busy || !AppState.guard-done ? 0 : AppState.guard-bad > 0 || (!AppState.mal-busy && AppState.mal-error != "") ? 2 : AppState.mal-busy || AppState.guard-lost > 0 ? 0 : 1;
+                    text: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : AppState.guard-busy ? @tr("Checking the security settings") : !AppState.guard-done ? @tr("Not checked yet") : AppState.guard-bad > 0 ? @tr("{n} security setting needs a look" | "{n} security settings need a look" % AppState.guard-bad) : AppState.guard-lost > 0 ? @tr("{n} security setting cannot be read" | "{n} security settings cannot be read" % AppState.guard-lost) : @tr("The security settings are fine");
+                    sub: AppState.guard-busy || !AppState.guard-done ? "" : !root.mal ? @tr("Malware is not checked, because ClamAV is not installed") : AppState.mal-busy ? @tr("Looking for malware…") : AppState.mal-error != "" ? @tr("The check for malware did not finish") : !AppState.mal-done ? "" : AppState.mal-where == "" ? @tr("Checked for malware: your home folder") : @tr("Checked for malware: {}", AppState.mal-where); }
+                if AppState.smart-show[2] : PartCard { part: 2; can: true; locked: root.hold; icon: Ic.construction;
+                    text: AppState.care-busy ? @tr("Working…") : AppState.care-count == 0 ? @tr("Nothing selected") : AppState.care-text();
+                    sub: @tr("macOS asks for the password of an administrator."); }
+                if AppState.smart-show[3] : PartCard { part: 3; icon: Ic.apps;
+                    tone: AppState.upd-busy || !AppState.upd-done ? 0 : AppState.upd-rows.length > 0 ? 4 : AppState.upd-sure ? 1 : 0;
+                    text: AppState.upd-busy ? @tr("Asking macOS, Homebrew and app makers") : !AppState.upd-done ? @tr("Not checked yet") : AppState.upd-rows.length > 0 ? @tr("{n} update to install" | "{n} updates to install" % AppState.upd-rows.length) : AppState.upd-sure ? @tr("Everything is up to date") : @tr("No updates found");
+                    sub: AppState.upd-done && !AppState.upd-busy ? AppState.upd-who() : ""; }
+                if AppState.smart-show[4] : PartCard { part: 4; can: true; locked: root.hold; icon: Ic.content-copy;
+                    text: AppState.dupe-busy ? @tr("Comparing files") : !AppState.files-done ? @tr("Not checked yet") : AppState.files-found == 0 ? (AppState.files-shut != "" ? @tr("Cannot look into {}", AppState.files-shut) : @tr("No duplicates")) : @tr("{n} copy selected" | "{n} copies selected" % AppState.files-count);
+                    sub: AppState.dupe-busy || !AppState.files-done ? "" : AppState.files-found == 0 ? (AppState.files-shut != "" ? @tr("Allow it in System Settings, Privacy & Security.") : AppState.files-part ? @tr("Looked in Downloads") : @tr("Looked in your personal folders")) : AppState.files-part ? @tr("In Downloads. One of each stays") : @tr("In your folders. One of each stays");
+                    value: !AppState.dupe-busy && AppState.files-count > 0 ? AppState.files-text : ""; }
+            }
+        }
+        if root.facts : Line { width: root.lw; }
+        if root.facts : HorizontalLayout { width: root.lw; height: 91px; vertical-stretch: 0; padding-left: 4px; padding-bottom: 8px; spacing: 16px;
+            Fact { label: @tr("Disk"); value: @tr("{} used", AppState.disk-pct); note: AppState.disk-text; }
+            Fact { label: @tr("Health score"); value: AppState.scan-state >= 2 ? @tr("{} of 100", AppState.score) : "–"; note: AppState.scan-state < 2 ? @tr("After a scan") : AppState.score >= 80 ? @tr("Good") : AppState.score >= 50 ? @tr("Could be better") : @tr("Needs attention"); }
+            Fact { label: @tr("Cleaned so far"); value: AppState.total-freed; note: @tr("in {n} cleanup" | "in {n} cleanups" % AppState.cleans); }
+        }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.dry-run ? @tr("Dry run, nothing is deleted") : @tr("To do");
+        lines: AppState.smart-done && !root.scanning ? AppState.lines : []; count: AppState.smart-done && !root.scanning ? AppState.line-count : 0;
+        empty: !AppState.smart-done ? @tr("What will be done is listed here.") : @tr("Nothing selected");
+        meta: AppState.smart-done && !root.scanning ? [{ name: @tr("Restore within"), value: @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
+        stamp: AppState.flash != "" ? @tr("Freed {}", AppState.flash) : "";
+        total: !AppState.smart-done ? "–" : root.scanning ? AppState.found-text : AppState.smart-total; total-label: root.scanning ? @tr("Found") : @tr("Total");
+        note: !AppState.smart-done ? @tr("The scan only reads.") : root.hold ? "" : @tr("Caches that apps make again are deleted. The rest goes to Quarantine.");
+        busy: root.hold; progress: root.scanning ? AppState.progress : -1; busy-text: root.scanning ? @tr("Scanning, {}%", Math.round(AppState.progress * 100)) : AppState.smart-busy ? @tr("Working…") : AppState.dupe-busy ? @tr("Comparing files") : @tr("Working…");
+        icon: AppState.smart-done ? Ic.play-arrow : Ic.search; enabled: !AppState.smart-done || AppState.smart-count > 0;
+        button: AppState.smart-done ? @tr("Run") : @tr("Start scan");
+        act => { if AppState.smart-done { AppState.smart-run(); } else { AppState.smart-scan(); } }
+    }
 }
 
 export component JunkPage inherits RulePage {
     title: @tr("System Junk"); sub: @tr("Caches, logs, packages and build folders");
-    rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; scope: 0;
+    rows: AppState.junk-rules; sel-text: AppState.junk-sel-text; sel-count: AppState.junk-sel-count; held: AppState.junk-held; scope: 0;
     about: @tr("Finds files that apps and the system rebuild when they need them."); clean-title: @tr("No junk found"); clean-text: @tr("There is nothing worth removing right now.");
 }
 
 export component PrivacyPage inherits RulePage {
     title: @tr("Privacy"); sub: @tr("Browser caches, history and activity traces");
-    rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; scope: 1;
+    rows: AppState.privacy-rules; sel-text: AppState.priv-sel-text; sel-count: AppState.priv-sel-count; held: AppState.privacy-held; scope: 1;
     about: @tr("Finds what browsers and apps remember about you."); clean-title: @tr("No traces found"); clean-text: @tr("There are no privacy traces to remove.");
+}
+
+// Which app may use the camera, read your files and so on, by permission.
+component PermItem inherits Rectangle {
+    in property <PermRow> r;
+    callback toggled(); callback open();
+    height: r.head ? 48px : Theme.row-h;
+    if r.head : HeadRow { width: 100%; title: r.name; count: r.sub; }
+    if !r.head : Row { width: 100%; height: 100%; label: r.name; checkable: r.free; checked: r.checked; clicked => { if r.free { root.toggled(); } else { root.open(); } }
+        if root.r.free : Check { on: root.r.checked; }
+        if !root.r.free : Icon { kind: Ic.lock; size: 18px; tint: Theme.text-3; }
+        Label { title: root.r.name; sub: root.r.note == 1 ? @tr("Controls {}", root.r.sub) : root.r.note == 2 ? @tr("DocMac cannot find this app") : root.r.note == 3 ? @tr("You allowed this for DocMac itself") : root.r.sub; }
+        if !root.r.free : Btn { height: 32px; pad: 12px; text: @tr("Open Settings"); label: @tr("Open System Settings for {}", root.r.name); clicked => { root.open(); } }
+    }
+}
+
+export component PermsPage inherits Page {
+    property <int> n: AppState.perm-sel;
+    title: @tr("Privacy"); sub: AppState.perm-count > 0 ? @tr("What you allowed your apps to do") : @tr("Browser caches, history and activity traces");
+    VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        PrivacyTabs { }
+        if AppState.perm-count > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search apps"); text <=> AppState.perm-query; edited => { AppState.perm-look(); } }
+            // every permission in one click would be a trap, so this waits for a search
+            if AppState.perm-query != "" : Btn { text: @tr("Select all"); clicked => { AppState.perm-all(true); } }
+            if root.n > 0 : IconBtn { icon: Ic.close; label: @tr("Clear"); clicked => { AppState.perm-all(false); } }
+        }
+        if AppState.perms.length > 0 : ListView { vertical-stretch: 1;
+            for p[i] in AppState.perms : PermItem { width: root.lw; r: p; toggled => { AppState.perm-toggle(i); } open => { AppState.perm-settings(i); } }
+        }
+        if AppState.perms.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
+            title: !AppState.full-disk ? @tr("Needs Full Disk Access") : AppState.perm-count > 0 ? @tr("No app matches") : AppState.perm-error != "" ? @tr("Permissions could not be read") : AppState.perm-done ? @tr("No app has a permission") : @tr("Reading permissions");
+            text: !AppState.full-disk ? @tr("macOS keeps the list of permissions locked. DocMac only reads it.") : AppState.perm-count > 0 ? @tr("Try a shorter name.") : AppState.perm-error != "" ? AppState.perm-error : AppState.perm-done ? @tr("You have not allowed any app to use your camera, microphone or files.") : ""; }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: AppState.dry-run && root.n > 0 ? @tr("Dry run, nothing is changed") : @tr("To revoke"); lines: AppState.lines; count: AppState.line-count; empty: @tr("What you pick is listed here.");
+        total-label: @tr("Permissions"); total: AppState.full-disk ? root.n : "–"; note: @tr("No file is deleted. You can allow it again at any time."); busy: AppState.perm-busy; busy-text: @tr("Working…");
+        button: !AppState.full-disk ? @tr("Allow…") : @tr("Revoke"); enabled: !AppState.full-disk || root.n > 0; act => { if AppState.full-disk { AppState.perm-revoke(); } else { AppState.grant(); } } }
 }
 
 // ---------- pages that move files to Quarantine ----------
 component QReceipt inherits Receipt {
     in property <int> n; in property <string> sum; in property <bool> found; in property <string> scan-label;
     callback scan(); callback move();
-    title: AppState.dry-run ? @tr("Dry run, nothing is moved") : @tr("To Quarantine");
+    property <bool> for-good: AppState.q-days == 0;
+    title: AppState.dry-run ? @tr("Dry run, nothing is moved") : root.for-good ? @tr("To delete") : @tr("To Quarantine");
     lines: AppState.lines; count: root.found ? AppState.line-count : 0;
     empty: root.found ? @tr("Nothing selected") : @tr("What you pick is listed here.");
     meta: root.found ? [{ name: @tr("Restore within"), value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days) }] : [];
     total: root.found ? root.sum : "–";
-    note: root.found ? @tr("Files move to Quarantine, where you can restore them.") : @tr("The scan only reads.");
+    note: !root.found ? @tr("The scan only reads.") : root.for-good ? @tr("Quarantine is off in Settings, so files are deleted for good.") : @tr("Files move to Quarantine, where you can restore them.");
     icon: root.found ? -1 : Ic.search; enabled: !root.found || root.n > 0;
-    button: !root.found ? root.scan-label : root.n == 0 ? @tr("Move") : AppState.dry-run ? @tr("Simulate {}", root.sum) : @tr("Move {}", root.sum);
+    button: !root.found ? root.scan-label : root.n == 0 ? (root.for-good ? @tr("Delete") : @tr("Move")) : AppState.dry-run ? @tr("Simulate {}", root.sum) : root.for-good ? @tr("Delete {}…", root.sum) : @tr("Move {}", root.sum);
     act => { if root.found { root.move(); } else { root.scan(); } }
 }
 
@@ -116,12 +254,21 @@ component FilePage inherits Page {
     in property <[FileRow]> rows;
     in property <string> empty-text; in property <string> none-text; in property <string> scan-label;
     in property <string> sel-text; in property <int> sel-count;
-    callback scan(); callback toggle(int); callback clean();
-    again: root.rows.length > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy; redo => { root.scan(); }
+    in property <int> list;                // its number for the menu of a row
+    in property <int> count;               // all files, also those a search hides
+    in-out property <string> query; in-out property <int> order;
+    callback scan(); callback toggle(int); callback all(bool); callback clean(); callback look();
+    again: root.count > 0 ? @tr("Scan again") : ""; again-enabled: !root.busy && !AppState.moving; redo => { root.scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
-        if root.rows.length > 0 : Line { width: root.lw; }
+        if AppState.mac && root.count > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search files"); text <=> root.query; edited => { root.look(); } }
+            Segmented { option-w: 72px; options: [@tr("Size"), @tr("Name"), @tr("Age")]; index: root.order; picked(i) => { root.order = i; root.look(); } }
+        }
+        if root.count > 0 : PickBar { width: root.lw; n: root.sel-count; all(on) => { root.all(on); } }
+        if root.count > 0 : Line { width: root.lw; }
         if root.rows.length > 0 : ListView { vertical-stretch: 1;
             for f[i] in root.rows : Row { width: root.lw; label: @tr("{}, {}", f.name, f.size); checkable: true; checked: f.checked; clicked => { root.toggle(i); }
+                menu: AppState.mac ? MenuKind.file : MenuKind.none; act(what) => { AppState.act(root.list, i, what); }
                 Check { on: f.checked; }
                 Icon { kind: f.icon; tint: Theme.text-3; }
                 Label { title: f.name; sub: f.sub; }
@@ -129,64 +276,78 @@ component FilePage inherits Page {
                 Figure { text: f.size; width: 72px; }
             }
         }
-        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.done && !root.busy ? root.none-text : root.empty-text; }
+        if root.rows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: root.busy ? @tr("Reading your folders") : root.count > 0 ? @tr("No file matches") : root.done ? @tr("Nothing found") : @tr("Nothing scanned yet"); text: root.count > 0 ? @tr("Try a shorter name.") : root.done && !root.busy ? root.none-text : root.empty-text; }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: root.sel-count; sum: root.sel-text; found: root.rows.length > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy; busy-text: @tr("Scanning…");
+        n: root.sel-count; sum: root.sel-text; found: root.count > 0; scan-label: root.done ? @tr("Scan again") : root.scan-label; busy: root.busy || AppState.moving; busy-text: root.busy ? @tr("Scanning…") : @tr("Moving…");
         scan => { root.scan(); } move => { root.clean(); } }
 }
 
 export component LargePage inherits FilePage {
     title: @tr("Large & Old Files"); busy: AppState.large-busy; done: AppState.large-done; rows: AppState.large;
-    sub: AppState.large.length > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large.length, AppState.large-total) : @tr("The biggest files in your home folder");
+    list: 0; count: AppState.large-count; query <=> AppState.large-query; order <=> AppState.large-sort; look => { AppState.large-look(); }
+    sub: AppState.large-count > 0 ? @tr("{n} file, {} in total" | "{n} files, {} in total" % AppState.large-count, AppState.large-total) : @tr("The biggest files in your home folder");
     empty-text: @tr("Lists files over {} MB in your home folder, largest first.", AppState.large-mb); none-text: @tr("There are no files over {} MB in your home folder.", AppState.large-mb);
     scan-label: @tr("Find large files"); sel-text: AppState.large-sel-text; sel-count: AppState.large-sel-count;
-    scan => { AppState.large-scan(); } toggle(i) => { AppState.large-toggle(i); } clean => { AppState.large-clean(); }
+    scan => { AppState.large-scan(); } toggle(i) => { AppState.large-toggle(i); } all(on) => { AppState.large-all(on); } clean => { AppState.large-clean(); }
 }
 
 export component MediaPage inherits FilePage {
     title: @tr("Media & Downloads"); busy: AppState.media-busy; done: AppState.media-done; rows: AppState.media;
-    sub: AppState.media.length > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media.length, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
-    empty-text: @tr("Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."); none-text: @tr("There are no old screenshots, installers or downloads.");
+    list: 1; count: AppState.media-count; query <=> AppState.media-query; order <=> AppState.media-sort; look => { AppState.media-look(); }
+    sub: AppState.media-count > 0 ? @tr("{n} item, {} in total" | "{n} items, {} in total" % AppState.media-count, AppState.media-total) : @tr("Old screenshots, installers and forgotten downloads");
+    empty-text: AppState.mac ? @tr("Looks for old screenshots, installers such as .dmg, .pkg and .iso, and downloads you have not opened in a long time.") : @tr("Looks for old screenshots, installers such as .AppImage, .deb and .iso, and downloads you have not opened in a long time."); none-text: @tr("There are no old screenshots, installers or downloads.");
     scan-label: @tr("Scan media"); sel-text: AppState.media-sel-text; sel-count: AppState.media-sel-count;
-    scan => { AppState.media-scan(); } toggle(i) => { AppState.media-toggle(i); } clean => { AppState.media-clean(); }
+    scan => { AppState.media-scan(); } toggle(i) => { AppState.media-toggle(i); } all(on) => { AppState.media-all(on); } clean => { AppState.media-clean(); }
 }
 
 // A group is a heading and its copies. The model is flat.
 component DupItem inherits Rectangle {
     in property <DupRow> d;
-    callback toggled();
-    height: d.kind == 0 ? 56px : d.last ? 48px : 36px;
+    callback toggled(); callback act(int);
+    height: d.kind == 0 ? 56px : (d.photo ? 72px : 36px) + (d.last ? 12px : 0px);
     if d.kind == 0 : HorizontalLayout { padding-top: 12px; padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
         Icon { kind: d.icon; size: 18px; tint: Theme.text-3; }
         Text { text: d.title; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
-        Text { text: @tr("{n} copy, {} wasted" | "{n} copies, {} wasted" % d.copies, d.size); font-size: 13px; color: Theme.text-3; }
+        Text { text: d.photo ? @tr("{n} photo, {} to gain" | "{n} photos, {} to gain" % d.copies, d.size) : @tr("{n} copy, {} wasted" | "{n} copies, {} wasted" % d.copies, d.size); font-size: 13px; color: Theme.text-3; }
     }
-    if d.kind == 1 : Press { x: 0; y: 0; width: 100%; height: 36px; ring-radius: 6px; ring-gap: -2px; label: d.sub; accessible-role: checkbox; accessible-checkable: true; accessible-checked: d.checked; clicked => { root.toggled(); }
+    if d.kind == 1 : Press { x: 0; y: 0; width: 100%; height: d.photo ? 72px : 36px; ring-radius: 6px; ring-gap: -2px; label: d.photo ? d.title + ", " + d.sub : d.sub; accessible-role: checkbox; accessible-checkable: true; accessible-checked: d.checked; clicked => { root.toggled(); }
         background: self.hovered ? Theme.hover : transparent;
-        HorizontalLayout { padding-left: 4px; padding-right: 4px; spacing: 14px; cross-axis-alignment: center;
+        HorizontalLayout { padding-left: 4px; padding-right: AppState.mac ? 40px : 4px; spacing: 14px; cross-axis-alignment: center;
             Check { on: d.checked; }
-            Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
-            if !d.checked : Text { text: @tr("Keep"); font-size: 13px; font-weight: 500; color: Theme.good; }
+            if d.photo : Rectangle { width: 60px; height: 60px; border-radius: 6px; clip: true; background: Theme.control; Image { width: 100%; height: 100%; source: d.pic; image-fit: contain; } }
+            if d.photo : Label { title: d.title; sub: d.sub; }
+            if !d.photo : Text { text: d.sub; font-size: 13px; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+            if d.photo && d.keep : Text { text: @tr("Best one"); font-size: 13px; font-weight: 500; color: Theme.good; }
+            if !d.photo && !d.checked : Text { text: @tr("Keep"); font-size: 13px; font-weight: 500; color: Theme.good; }
             Figure { text: d.size; strong: d.checked; width: 72px; }
         }
+        if AppState.mac : RowMenu { width: 100%; height: 100%; name: d.sub; act(i) => { root.act(i); } }
     }
     if d.last : Line { x: 0; y: parent.height - 1px; width: 100%; }
 }
 
 export component DupesPage inherits Page {
-    title: @tr("Duplicates"); sub: AppState.dupes.length > 0 ? @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("Identical files in your personal folders");
-    again: AppState.dupes.length > 0 ? @tr("Scan again") : ""; again-enabled: !AppState.dupe-busy; redo => { AppState.dupes-scan(); }
+    title: @tr("Duplicates"); sub: AppState.dupe-groups > 0 ? (AppState.dupe-tab == 1 ? @tr("{n} group, {} to gain" | "{n} groups, {} to gain" % AppState.dupe-groups, AppState.dupe-wasted) : AppState.dupe-part ? @tr("{n} group in Downloads, {} wasted" | "{n} groups in Downloads, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted) : @tr("{n} group, {} wasted" | "{n} groups, {} wasted" % AppState.dupe-groups, AppState.dupe-wasted)) : AppState.dupe-tab == 1 ? @tr("Photos in your folders that look nearly the same") : @tr("Identical files in your personal folders");
+    again: AppState.dupe-groups > 0 ? (AppState.dupe-part ? @tr("Scan all folders") : @tr("Scan again")) : ""; again-enabled: !AppState.dupe-busy && !AppState.moving; redo => { AppState.dupes-scan(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
-        if AppState.dupes.length > 0 : Line { width: root.lw; }
-        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } } }
+        if AppState.mac : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; alignment: start; cross-axis-alignment: start;
+            Segmented { option-w: 132px; options: [@tr("Identical files"), @tr("Similar photos")]; index: AppState.dupe-tab; picked(i) => { AppState.dupes-tab(i); } }
+        }
+        if AppState.mac && AppState.dupe-groups > 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: @tr("Search files"); text <=> AppState.dupe-query; edited => { AppState.dupes-look(); } }
+            Segmented { option-w: 72px; options: [@tr("Size"), @tr("Name")]; index: AppState.dupe-sort; picked(i) => { AppState.dupe-sort = i; AppState.dupes-look(); } }
+        }
+        if AppState.dupe-groups > 0 : PickBar { width: root.lw; n: AppState.dupe-sel-count; all(on) => { AppState.dupes-all(on); } }
+        if AppState.dupe-groups > 0 : Line { width: root.lw; }
+        if AppState.dupes.length > 0 : ListView { vertical-stretch: 1; for d[i] in AppState.dupes : DupItem { width: root.lw; d: d; toggled => { AppState.dupe-toggle(i); } act(what) => { AppState.act(2, i, what); } } }
         if AppState.dupes.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
-            title: AppState.dupe-busy ? @tr("Comparing files") : AppState.dupe-done ? @tr("No duplicates") : @tr("Nothing scanned yet");
-            text: AppState.dupe-done && !AppState.dupe-busy ? @tr("Every file in your personal folders is unique.") : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
+            title: AppState.dupe-busy ? (AppState.dupe-tab == 1 ? @tr("Comparing photos") : @tr("Comparing files")) : AppState.dupe-groups > 0 ? @tr("No file matches") : AppState.dupe-done && AppState.dupe-shut != "" ? @tr("Cannot look into {}", AppState.dupe-shut) : AppState.dupe-done ? (AppState.dupe-tab == 1 ? @tr("No similar photos") : @tr("No duplicates")) : @tr("Nothing scanned yet");
+            text: AppState.dupe-groups > 0 ? @tr("Try a shorter name.") : AppState.dupe-done && !AppState.dupe-busy && AppState.dupe-shut != "" ? (AppState.mac ? @tr("Allow it in System Settings, Privacy & Security.") : @tr("You are not allowed to read it.")) : AppState.dupe-tab == 1 ? @tr("Looks in Pictures, Desktop, Downloads and Documents, but never in the library of the Photos app. You choose what goes.") : AppState.dupe-done && !AppState.dupe-busy ? (AppState.dupe-part ? @tr("Every file in Downloads is unique. Scan again to look in all your folders.") : @tr("Every file in your personal folders is unique.")) : @tr("Files are compared by their full content, not by name. One copy of each is always kept."); }
     }
     QReceipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupes.length > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : @tr("Find duplicates"); busy: AppState.dupe-busy;
-        busy-text: AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
+        n: AppState.dupe-sel-count; sum: AppState.dupe-sel-text; found: AppState.dupe-groups > 0; scan-label: AppState.dupe-done ? @tr("Scan again") : AppState.dupe-tab == 1 ? @tr("Find similar photos") : @tr("Find duplicates"); busy: AppState.dupe-busy || AppState.moving;
+        busy-text: !AppState.dupe-busy ? @tr("Moving…") : AppState.dupe-phase == 0 ? @tr("Reading {n} file…" | "Reading {n} files…" % AppState.dupe-scanned) : @tr("Comparing {n} file…" | "Comparing {n} files…" % AppState.dupe-scanned);
         scan => { AppState.dupes-scan(); } move => { AppState.dupes-clean(); } }
 }
 
@@ -213,13 +374,16 @@ component BubbleView inherits Press {
 }
 
 export component LensPage inherits Page {
-    title: @tr("Space Lens"); sub: @tr("Open a folder to look inside, or pick a file to move it");
+    title: @tr("Space Lens"); sub: AppState.lens-picking ? @tr("Tick files and folders to move them") : @tr("Open a folder to look inside, or pick a file to move it");
     Rectangle { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
         HorizontalLayout { x: 4px; y: 0; width: parent.width - 4px; height: 32px; spacing: 8px; cross-axis-alignment: center;
-            Btn { height: 32px; pad: 12px; text: @tr("Up"); icon: Ic.arrow-upward; clicked => { AppState.lens-up(); } }
-            Btn { height: 32px; pad: 12px; text: @tr("Home"); clicked => { AppState.lens-goto(0); } }
-            Btn { height: 32px; pad: 12px; text: @tr("Disk"); clicked => { AppState.lens-goto(1); } }
+            if !AppState.lens-picking : Btn { height: 32px; pad: 12px; text: @tr("Up"); icon: Ic.arrow-upward; clicked => { AppState.lens-up(); } }
+            if !AppState.lens-picking : Btn { height: 32px; pad: 12px; text: @tr("Home"); clicked => { AppState.lens-goto(0); } }
+            if !AppState.lens-picking : Btn { height: 32px; pad: 12px; text: @tr("Disk"); clicked => { AppState.lens-goto(1); } }
+            if AppState.lens-picking : Btn { height: 32px; pad: 12px; text: @tr("Select all"); enabled: !AppState.lens-busy; clicked => { AppState.lens-all(true); } }
+            if AppState.lens-picking : Btn { height: 32px; pad: 12px; text: @tr("Clear"); enabled: AppState.lens-sel-count > 0; clicked => { AppState.lens-all(false); } }
             Figure { text: AppState.lens-path; strong: false; horizontal-stretch: 1; min-width: 0px; horizontal-alignment: right; }
+            Btn { height: 32px; pad: 12px; text: AppState.lens-picking ? @tr("Done") : @tr("Select…"); enabled: !AppState.lens-busy; clicked => { AppState.lens-pick(); } }
         }
         canvas := Rectangle { x: 0; y: 48px; width: parent.width; height: parent.height - 48px - 44px;
             property <length> unit: min(self.width / AppState.lens-w, self.height / AppState.lens-h) * 0.985;
@@ -232,46 +396,66 @@ export component LensPage inherits Page {
             text: AppState.lens-hover >= 0 && AppState.lens-hover < AppState.bubbles.length ? @tr("{}, {} ({})", AppState.bubbles[AppState.lens-hover].rest ? @tr("Everything else") : AppState.bubbles[AppState.lens-hover].name, AppState.bubbles[AppState.lens-hover].size, AppState.bubbles[AppState.lens-hover].pct) : @tr("Bigger circles take up more space"); }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: AppState.lens-has-sel ? AppState.lens-sel-name : AppState.lens-path; lines: AppState.lines; count: AppState.line-count; empty: AppState.lens-busy ? "" : @tr("This folder is empty");
-        pickable: true; hot: AppState.lens-hover; picked(i) => { AppState.lens-click(i); } hover(i) => { AppState.lens-hover = i; }
-        busy: AppState.lens-busy; busy-text: @tr("Measuring…"); total: AppState.lens-busy ? "…" : AppState.lens-total;
-        note: AppState.lens-has-sel ? @tr("Moves to Quarantine, where you can restore it.") : @tr("Click a line to open it");
-        button: AppState.lens-has-sel ? (AppState.dry-run ? @tr("Simulate {}", AppState.lens-sel-size) : @tr("Move {}", AppState.lens-sel-size)) : ""; act => { AppState.lens-trash(); } }
+        title: AppState.lens-sel-count > 0 ? @tr("To Quarantine") : AppState.lens-path; lines: AppState.lines; count: AppState.line-count; empty: AppState.lens-busy ? "" : @tr("This folder is empty");
+        pickable: true; boxed: AppState.lens-picking || AppState.lens-sel-count > 0; hot: AppState.lens-hover; picked(i) => { AppState.lens-click(i); } hover(i) => { AppState.lens-hover = i; }
+        busy: AppState.lens-busy; busy-text: @tr("Measuring…"); total: AppState.lens-busy ? "…" : AppState.lens-sel-count > 0 ? AppState.lens-sel-size : AppState.lens-total;
+        note: AppState.lens-sel-count > 0 ? @tr("Moves to Quarantine, where you can restore it.") : AppState.lens-picking ? @tr("Click a line to tick it") : @tr("Click a line to open it");
+        button: AppState.lens-sel-count > 0 ? (AppState.dry-run ? @tr("Simulate {}", AppState.lens-sel-size) : @tr("Move {}", AppState.lens-sel-size)) : ""; act => { AppState.lens-trash(); } }
 }
 
 // ---------- Uninstaller ----------
+component AppItem inherits Rectangle {
+    in property <AppRow> a; in property <bool> files: true;      // there is more to see than the thing itself
+    callback toggled(); callback act(int); callback open();
+    height: a.head ? 48px : Theme.row-h;
+    if a.head : HeadRow { width: 100%; title: a.name; count: a.size; }
+    if !a.head : Row { width: 100%; height: 100%; label: a.name; checkable: true; checked: a.checked; clicked => { root.toggled(); }
+        menu: AppState.mac ? MenuKind.app : MenuKind.none; dots: false; act(what) => { root.act(what); }
+        Check { on: root.a.checked; }
+        Label { title: root.a.name; sub: root.a.desc; }
+        if root.width > 480px && root.a.kind != "" : Text { text: root.a.kind; width: 72px; font-size: 13px; color: Theme.text-3; overflow: elide; }
+        Figure { text: root.a.size; width: 72px; }
+        if root.files : IconBtn { icon: Ic.chevron-right; label: @tr("Files of {}", root.a.name); clicked => { root.open(); } }
+    }
+}
+
 export component AppsPage inherits Page {
-    title: @tr("Uninstaller"); sub: @tr("Remove apps together with the files they leave behind");
+    property <bool> gone: AppState.app-view == 2;      // files of apps that are no longer there
+    property <bool> plugs: AppState.app-view == 3;
+    property <bool> loose: gone || plugs;              // what is picked is not an app
+    property <int> n: AppState.app-count;
+    property <bool> narrowed: AppState.app-query != "" || AppState.app-view == 1;
+    title: @tr("Uninstaller"); sub: gone ? @tr("Files of apps that are no longer on this Mac") : plugs ? @tr("Extras that other apps load") : @tr("Remove apps together with the files they leave behind");
+    again: AppState.mac ? @tr("Reload") : ""; again-enabled: !AppState.apps-busy; redo => { AppState.app-reload(); }
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
-        if AppState.apps.length > 0 || AppState.app-query != "" : Rectangle { height: 48px; vertical-stretch: 0;
-            Rectangle { x: 0; y: 0; width: root.lw; height: 36px; border-radius: Theme.r-ctl; background: Theme.control; border-width: input.has-focus ? 2px : 0px; border-color: Theme.accent;
-                Icon { x: 12px; y: 10px; kind: Ic.search; tint: Theme.text-3; }
-                Rectangle { x: 38px; y: 0; width: parent.width - 50px; height: 100%; clip: true;
-                    if AppState.app-query == "" : Text { x: 0; width: 100%; height: 100%; text: @tr("Search apps"); color: Theme.text-3; font-size: 14px; vertical-alignment: center; }
-                    input := TextInput { x: 0; width: 100%; height: 100%; text <=> AppState.app-query; color: Theme.text; selection-background-color: Theme.accent.with-alpha(0.35); selection-foreground-color: Theme.text; font-size: 14px; vertical-alignment: center; single-line: true;
-                        accessible-label: @tr("Search apps"); edited => { AppState.app-query-edited(self.text); } }
-                }
-            }
+        if AppState.apps.length > 0 || AppState.app-query != "" || AppState.app-view != 0 : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Find { hint: root.plugs ? @tr("Search plug-ins") : @tr("Search apps"); text <=> AppState.app-query; edited => { AppState.app-query-edited(self.text); } }
+            if AppState.mac && !root.loose : SortBtn { options: [@tr("Size"), @tr("Name"), @tr("Last used"), @tr("Maker"), @tr("Source")]; index: AppState.app-sort; picked(i) => { AppState.app-order(i); } }
+            // everything on this computer in one click would be a trap, so this waits for a search
+            if root.narrowed : Btn { text: @tr("Select all"); clicked => { AppState.app-all(true); } }
+            if !AppState.mac && root.n > 0 : Btn { text: @tr("Clear"); clicked => { AppState.app-all(false); } }
+            if AppState.mac && root.n > 0 : IconBtn { icon: Ic.close; label: @tr("Clear"); clicked => { AppState.app-all(false); } }
+        }
+        if AppState.mac && (AppState.apps.length > 0 || AppState.app-query != "" || AppState.app-view != 0) : HorizontalLayout { width: root.lw; height: 48px; vertical-stretch: 0; spacing: 8px; cross-axis-alignment: start;
+            Segmented { option-w: min(116px, (root.lw - 6px) / 4); options: [@tr("All apps"), @tr("Rarely used"), @tr("Leftovers"), @tr("Plug-ins")]; index: AppState.app-view; picked(i) => { AppState.app-show(i); } }
+            Rectangle { horizontal-stretch: 1; min-width: 0px; }
         }
         if AppState.apps.length > 0 : Line { width: root.lw; }
         if AppState.apps.length > 0 : ListView { vertical-stretch: 1;
-            for a[i] in AppState.apps : Row { width: root.lw; label: a.name; checkable: true; checked: AppState.app-sel == i; clicked => { AppState.app-select(i); }
-                Check { round: true; on: AppState.app-sel == i; }
-                Label { title: a.name; sub: a.desc; }
-                if root.lw > 480px : Text { text: a.kind; width: 64px; font-size: 13px; color: Theme.text-3; }
-                Figure { text: a.size; width: 72px; }
-            }
+            for a[i] in AppState.apps : AppItem { width: root.lw; a: a; files: !root.plugs; toggled => { AppState.app-toggle(i); } act(what) => { AppState.act(3, i, what); } open => { AppState.app-parts(i); } }
         }
         if AppState.apps.length == 0 : Blank { width: root.lw; vertical-stretch: 1;
-            title: AppState.app-query != "" ? @tr("No app matches") : AppState.apps-busy ? @tr("Loading apps") : @tr("No apps were found");
-            text: AppState.app-query != "" ? @tr("Try a shorter name.") : AppState.apps-busy ? @tr("Reading the list from your package manager.") : @tr("Your package manager lists no apps with a window."); }
+            title: AppState.apps-busy ? (root.gone ? @tr("Looking for leftovers") : root.plugs ? @tr("Looking for plug-ins") : @tr("Loading apps")) : AppState.app-query != "" ? (root.plugs ? @tr("No plug-in matches") : @tr("No app matches")) : root.gone ? @tr("No leftovers found") : root.plugs ? @tr("No plug-ins") : AppState.app-view == 1 ? @tr("You use all your apps") : @tr("No apps were found");
+            text: AppState.apps-busy ? (root.gone || root.plugs ? @tr("Reading your Library folders.") : AppState.mac ? @tr("Reading your Applications folders.") : @tr("Reading the list from your package manager.")) : AppState.app-query != "" ? @tr("Try a shorter name.") : root.gone ? @tr("Apps that you removed earlier left nothing behind that DocMac can tell for sure.") : root.plugs ? @tr("Nothing was added to your Library that other apps load.") : AppState.app-view == 1 ? @tr("macOS says you opened each of them in the last six months.") : AppState.mac ? @tr("There is nothing in your Applications folders that DocMac may remove.") : @tr("Your package manager lists no apps with a window."); }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: AppState.app-sel >= 0 ? AppState.app-name : @tr("No app picked"); lines: AppState.lines; count: AppState.app-sel >= 0 ? AppState.line-count : 0; empty: @tr("Pick an app to see what goes with it.");
-        option: AppState.app-sel >= 0 && AppState.app-left-count > 0 ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
-        busy: AppState.apps-busy; busy-text: @tr("Loading apps…"); danger: true; total: AppState.app-sel >= 0 ? AppState.app-sum : "–";
-        note: AppState.app-sel < 0 ? "" : AppState.app-left-count == 0 ? @tr("No leftover files found.") : @tr("Leftovers move to Quarantine.");
-        button: @tr("Uninstall…"); enabled: AppState.app-sel >= 0; act => { AppState.ask(2, "", AppState.app-name); } }
+        title: AppState.dry-run && root.n > 0 ? @tr("Dry run, nothing is removed") : root.n == 0 ? (root.loose ? @tr("Nothing picked") : @tr("No app picked")) : root.n == 1 ? AppState.app-name : root.plugs ? @tr("{n} plug-in" | "{n} plug-ins" % root.n) : @tr("{n} app" | "{n} apps" % root.n);
+        lines: AppState.lines; count: root.n > 0 ? AppState.line-count : 0; empty: root.loose ? @tr("Pick what you no longer need.") : @tr("Pick apps to see what goes with them.");
+        option: root.n > 0 && AppState.app-left-count > 0 && !root.loose ? @tr("Remove leftovers too") : ""; option-on: AppState.app-left; toggled => { AppState.app-left-toggle(); }
+        busy: AppState.apps-busy || AppState.app-working; busy-text: AppState.app-working ? @tr("Removing…") : root.gone || root.plugs ? @tr("Looking…") : @tr("Loading apps…"); danger: true; total: root.n == 0 ? "–" : AppState.app-looking ? "…" : AppState.app-sum;
+        note: root.n == 0 ? "" : AppState.app-looking ? @tr("Looking for leftovers…") : !AppState.mac ? (AppState.app-left-count == 0 ? @tr("No leftover files found.") : AppState.q-days == 0 ? @tr("Quarantine is off in Settings, so leftovers are deleted for good.") : @tr("Leftovers move to Quarantine."))
+            : AppState.app-admin > 0 ? @tr("Moves to Quarantine. macOS asks for an administrator password.") : AppState.app-brew == root.n ? @tr("Homebrew removes the app. Leftovers move to Quarantine.") : @tr("Everything moves to Quarantine, where you can restore it.");
+        button: root.loose ? @tr("Remove…") : root.n > 1 ? @tr("Uninstall {}…", root.n) : @tr("Uninstall…"); enabled: root.n > 0 && !AppState.app-looking; act => { AppState.ask(root.gone ? 5 : root.plugs ? 9 : 2, "", AppState.app-name); } }
 }
 
 // ---------- Startup ----------
@@ -286,10 +470,11 @@ export component StartupPage inherits Page {
                 Switch { label: s.name; on: s.enabled; toggled => { AppState.startup-toggle(i); } }
             }
         }
-        if AppState.startup.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: @tr("Nothing starts by itself"); text: @tr("There are no autostart programs or user services."); }
+        if AppState.startup.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: @tr("Nothing starts by itself"); text: AppState.mac ? @tr("There are no launch agents in your Library.") : @tr("There are no autostart programs or user services."); }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("At sign-in"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing starts by itself"); total-label: @tr("Programs"); total: AppState.line-count; note: @tr("Changes apply the next time you sign in."); }
+        title: @tr("At sign-in"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing starts by itself"); total-label: @tr("Programs"); total: AppState.line-count; note: AppState.mac ? @tr("Changes apply the next time you sign in. macOS keeps login items in System Settings.") : @tr("Changes apply the next time you sign in.");
+        button: AppState.mac ? @tr("Open login items") : ""; act => { AppState.open-place("login-items"); } }
 }
 
 // ---------- Monitor ----------
@@ -328,29 +513,33 @@ export component MonitorPage inherits Page {
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Right now");
         lines: [{ name: @tr("Load"), value: AppState.load }, { name: @tr("Cores"), value: AppState.cores }, { name: @tr("Memory"), value: AppState.mem-sub }, { name: @tr("Disk"), value: AppState.disk-text }, { name: @tr("Uptime"), value: AppState.up-text },
-            { name: @tr("Temperature"), value: AppState.temp-text == "" ? @tr("No sensor") : AppState.temp-text }, { name: AppState.batt-charging ? @tr("Battery, charging") : @tr("Battery"), value: AppState.batt-text == "" ? @tr("None") : AppState.batt-text }];
-        meta: [{ name: @tr("CPU"), value: AppState.cpu-text }]; total-label: @tr("Memory"); total: AppState.mem-text; note: @tr("Frees memory that Linux uses to speed up file access. It fills again by itself.");
-        button: @tr("Free page cache"); act => { AppState.boost-memory(); } }
+            { name: AppState.mac ? @tr("Heat") : @tr("Temperature"), value: AppState.temp-text == "" ? @tr("No sensor") : AppState.temp-text }, { name: AppState.batt-charging ? @tr("Battery, charging") : @tr("Battery"), value: AppState.batt-text == "" ? @tr("None") : AppState.batt-text }];
+        meta: [{ name: @tr("CPU"), value: AppState.cpu-text }]; total-label: @tr("Memory"); total: AppState.mem-text; note: AppState.mac ? "" : @tr("Frees memory that Linux uses to speed up file access. It fills again by itself.");
+        button: AppState.mac ? "" : @tr("Free page cache"); act => { AppState.boost-memory(); } }
 }
 
 // ---------- Quarantine ----------
 export component QuarantinePage inherits Page {
     title: @tr("Quarantine"); sub: @tr("Removed items wait here, so you can put them back");
     VerticalLayout { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t;
+        if AppState.qrows.length > 0 : PickBar { width: root.lw; n: AppState.q-count; hint: AppState.q-count == 0; all(on) => { AppState.q-all(on); }
+            if AppState.q-count > 0 : Btn { text: @tr("Restore {}", AppState.q-count); height: 32px; pad: 12px; enabled: !AppState.q-busy; clicked => { AppState.q-restore-picked(); } } }
         if AppState.qrows.length > 0 : Line { width: root.lw; }
         if AppState.qrows.length > 0 : ListView { vertical-stretch: 1;
-            for q in AppState.qrows : Row { width: root.lw; clickable: false;
-                Label { title: q.label; sub: @tr("{n} item, {}" | "{n} items, {}" % q.count, q.when); }
+            for q[i] in AppState.qrows : Row { width: root.lw; label: @tr("{}, {}", q.label, q.size); checkable: true; checked: q.checked; clicked => { AppState.q-toggle(i); }
+                Check { on: q.checked; }
+                if q.locked : Icon { kind: Ic.lock; tint: Theme.text-3; accessible-role: image; accessible-label: @tr("Needs an administrator password"); }
+                Label { title: q.label; sub: q.due ? @tr("{n} item, {}. Past its time, delete it when you are sure" | "{n} items, {}. Past their time, delete them when you are sure" % q.count, q.when) : @tr("{n} item, {}" | "{n} items, {}" % q.count, q.when); }
                 Figure { text: q.size; width: 72px; }
-                Btn { height: 32px; pad: 12px; text: @tr("Restore"); clicked => { AppState.q-restore(q.id); } }
-                IconBtn { icon: Ic.delete; label: @tr("Delete {}", q.label); clicked => { AppState.ask(1, q.id, q.label); } }
+                Btn { height: 32px; pad: 12px; text: @tr("Restore"); enabled: !AppState.q-busy; clicked => { AppState.q-restore(q.id); } }
+                IconBtn { icon: Ic.delete; label: @tr("Delete {}", q.label); enabled: !AppState.q-busy; clicked => { AppState.ask(1, q.id, q.label); } }
             }
         }
         if AppState.qrows.length == 0 : Blank { width: root.lw; vertical-stretch: 1; title: @tr("Quarantine is empty"); text: @tr("When you remove something that might matter, it lands here first."); }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("Held for you"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing is held"); total: AppState.q-total; note: @tr("Deleted for good after"); note-value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days);
-        button: AppState.qrows.length > 0 ? @tr("Empty…") : ""; danger: true; act => { AppState.ask(0, "", AppState.q-total); } }
+        title: @tr("Held for you"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Nothing is held"); boxed: AppState.q-count > 0; total: AppState.q-count > 0 ? AppState.q-sel-text : AppState.q-total; busy: AppState.q-busy; busy-text: @tr("Waiting for macOS…"); note: @tr("Deleted for good after"); note-value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days);
+        button: AppState.q-count > 0 ? @tr("Delete {}…", AppState.q-count) : AppState.qrows.length > 0 ? @tr("Empty…") : ""; danger: true; act => { if AppState.q-count > 0 { AppState.ask(1, "", ""); } else { AppState.ask(0, "", AppState.q-total); } } }
 }
 
 // ---------- Settings ----------
@@ -388,7 +577,7 @@ export component SettingsPage inherits Page {
             }
             SetGroup { title: @tr("Cleaning");
                 SetRow { label: @tr("Dry run"); sub: @tr("Show what would happen without deleting anything"); Switch { label: @tr("Dry run"); on: AppState.dry-run; toggled => { AppState.set-dry(!AppState.dry-run); } } }
-                SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
+                SetRow { label: @tr("Keep in Quarantine"); sub: AppState.q-days == 0 ? @tr("Items are deleted for good right away. Only what you move in Space Lens stays for a day") : @tr("After that, items are deleted for good"); Stepper { label: @tr("Keep in Quarantine"); value: AppState.q-days == 0 ? @tr("Off") : @tr("{n} day" | "{n} days" % AppState.q-days); minus => { AppState.bump(0, -1); } plus => { AppState.bump(0, 1); } } }
                 SetRow { label: @tr("Select automatically up to"); sub: @tr("Items at or below this risk are preselected"); Stepper { label: @tr("Select automatically up to"); value: @tr("{}% risk", AppState.risk-pct); minus => { AppState.bump(1, -1); } plus => { AppState.bump(1, 1); } } }
             }
             SetGroup { title: @tr("Finding files");
@@ -396,13 +585,37 @@ export component SettingsPage inherits Page {
                 SetRow { label: @tr("Smallest duplicate"); sub: @tr("Smaller files are skipped"); Stepper { label: @tr("Smallest duplicate"); value: AppState.dup-kb >= 1024 ? (AppState.dup-kb / 1024) + " MB" : AppState.dup-kb + " KB"; minus => { AppState.bump(3, -1); } plus => { AppState.bump(3, 1); } } }
                 SetRow { label: @tr("Large file"); sub: @tr("What counts as large in Large & Old Files"); Stepper { label: @tr("Large file"); value: AppState.large-mb + " MB"; minus => { AppState.bump(4, -1); } plus => { AppState.bump(4, 1); } } }
             }
+            if AppState.mac : SetGroup { title: @tr("Parts of Smart Care");
+                SetRow { label: AppState.smart-names[1]; sub: @tr("The security settings, and malware if ClamAV is installed"); Switch { label: AppState.smart-names[1]; on: AppState.smart-show[1]; toggled => { AppState.smart-switch(1, !AppState.smart-show[1]); } } }
+                SetRow { label: AppState.smart-names[2]; sub: @tr("What you picked in Maintenance"); Switch { label: AppState.smart-names[2]; on: AppState.smart-show[2]; toggled => { AppState.smart-switch(2, !AppState.smart-show[2]); } } }
+                SetRow { label: AppState.smart-names[3]; sub: @tr("Looks for updates"); Switch { label: AppState.smart-names[3]; on: AppState.smart-show[3]; toggled => { AppState.smart-switch(3, !AppState.smart-show[3]); } } }
+                SetRow { label: AppState.smart-names[4]; sub: @tr("Looks for identical files in Downloads"); Switch { label: AppState.smart-names[4]; on: AppState.smart-show[4]; toggled => { AppState.smart-switch(4, !AppState.smart-show[4]); } } }
+            }
+            if AppState.mac : SetGroup { title: @tr("Ignore list");
+                SetRow { label: @tr("Files, folders and apps to leave alone"); sub: AppState.left-broken ? @tr("The list cannot be read, so nothing is cleaned until you clear it") : @tr("They never show up in a scan. Right-click a row to add it");
+                    HorizontalLayout { spacing: 8px;
+                        if AppState.left-broken || AppState.left.length > 1 : Btn { height: 32px; pad: 12px; text: @tr("Clear"); label: @tr("Clear the ignore list"); clicked => { AppState.leave-clear(); } }
+                        if !AppState.left-broken : Btn { height: 32px; pad: 12px; text: @tr("Add…"); label: @tr("Add files or folders to the ignore list"); clicked => { AppState.leave-add(); } } } }
+                for l[i] in AppState.left : SetRow { label: l.name; sub: l.kind == 2 ? @tr("A line of the scan") : l.place;
+                    IconBtn { icon: Ic.close; label: @tr("Take {} off the ignore list", l.name); clicked => { AppState.leave-remove(i); } } }
+            }
+            if AppState.mac : SetGroup { title: @tr("Menu bar");
+                SetRow { label: @tr("Next to the icon"); sub: @tr("The menu always shows all figures"); Segmented { options: [@tr("Nothing"), @tr("CPU"), @tr("Memory"), @tr("Disk")]; index: AppState.bar-title; picked(i) => { AppState.set-bar-title(i); } } }
+                SetRow { label: @tr("Warnings"); sub: @tr("A full disk, little memory, and what an app in the Trash left behind"); Switch { label: @tr("Warnings"); on: AppState.warn; toggled => { AppState.set-warn(!AppState.warn); } } }
+            }
+            if AppState.mac : SetGroup { title: @tr("Updates");
+                SetRow { label: @tr("Ask app makers for new versions"); sub: @tr("Their servers see your internet address, but not who you are"); Switch { label: @tr("Ask app makers for new versions"); on: AppState.ask-makers; toggled => { AppState.set-ask-makers(!AppState.ask-makers); } } }
+            }
             SetGroup { title: @tr("Schedule");
                 SetRow { label: @tr("Scan in the background"); sub: @tr("Only scans and notifies you"); Segmented { options: [@tr("Off"), @tr("Daily"), @tr("Weekly")]; index: AppState.schedule; picked(i) => { AppState.set-schedule(i); } } }
                 SetRow { label: @tr("Notify me above"); sub: @tr("How much safe junk is worth a notification"); Stepper { label: @tr("Notify me above"); value: AppState.notify-gb + " GB"; minus => { AppState.bump(5, -1); } plus => { AppState.bump(5, 1); } } }
             }
             SetGroup { title: @tr("About");
-                SetRow { label: @tr("Admin helper"); sub: AppState.helper-path != "" ? AppState.helper-path : @tr("Not installed, so system folders are skipped"); Text { text: AppState.helper-path != "" ? @tr("Ready") : @tr("Missing"); font-size: 13px; font-weight: 500; color: AppState.helper-path != "" ? Theme.good : Theme.warn; } }
-                SetRow { label: @tr("Docnux"); sub: AppState.distro; Figure { text: AppState.version; strong: false; } }
+                if AppState.mac : SetRow { label: @tr("Full Disk Access"); sub: @tr("For the Trash, Safari, Mail and backups");
+                    if AppState.full-disk : Text { text: @tr("On"); font-size: 13px; font-weight: 500; color: Theme.good; }
+                    if !AppState.full-disk : Btn { height: 32px; pad: 12px; text: @tr("Allow…"); label: @tr("Allow Full Disk Access"); clicked => { AppState.grant(); } } }
+                if !AppState.mac : SetRow { label: @tr("Admin helper"); sub: AppState.helper-path != "" ? AppState.helper-path : @tr("Not installed, so system folders are skipped"); Text { text: AppState.helper-path != "" ? @tr("Ready") : @tr("Missing"); font-size: 13px; font-weight: 500; color: AppState.helper-path != "" ? Theme.good : Theme.warn; } }
+                SetRow { label: AppState.brand; sub: AppState.distro; Figure { text: AppState.version; strong: false; } }
             }
         }
     }
@@ -427,19 +640,48 @@ component CheckItem inherits Rectangle {
 }
 
 export component DoctorPage inherits Page {
-    title: @tr("Linux Doctor"); sub: !AppState.doctor-done ? @tr("A check-up for your system") : AppState.doctor-bad > 0 ? @tr("{n} problem needs attention" | "{n} problems need attention" % AppState.doctor-bad) : AppState.doctor-warn > 0 ? @tr("Healthy, with {n} suggestion" | "Healthy, with {n} suggestions" % AppState.doctor-warn) : @tr("Your system is healthy");
+    title: AppState.mac ? @tr("Mac Doctor") : @tr("Linux Doctor"); sub: !AppState.doctor-done ? @tr("A check-up for your system") : AppState.doctor-bad > 0 ? @tr("{n} problem needs attention" | "{n} problems need attention" % AppState.doctor-bad) : AppState.doctor-warn > 0 ? @tr("Healthy, with {n} suggestion" | "Healthy, with {n} suggestions" % AppState.doctor-warn) : @tr("Your system is healthy");
     if AppState.doctor-done : ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
         VerticalLayout { width: root.lw; padding-bottom: 20px; alignment: start;
             Line { }
             for c[i] in AppState.checks : CheckItem { c: c; fix => { AppState.doctor-fix(i); } }
         }
     }
-    if !AppState.doctor-done : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t; title: AppState.doctor-busy ? @tr("Checking your system") : @tr("Not checked yet"); text: @tr("Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."); }
+    if !AppState.doctor-done : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t; title: AppState.doctor-busy ? @tr("Checking your system") : @tr("Not checked yet"); text: AppState.mac ? @tr("Looks at disk, memory, heat, battery, backups, security settings and network. It changes nothing.") : @tr("Looks at disk, memory, temperature, services, package locks, time and network. You see the exact command before any fix runs."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Check-up"); empty: @tr("The result is listed here.");
         lines: AppState.doctor-done ? [{ name: @tr("Passed"), value: AppState.doctor-ok }, { name: @tr("Suggestions"), value: AppState.doctor-warn }, { name: @tr("Problems"), value: AppState.doctor-bad }] : []; count: AppState.doctor-done ? 3 : 0;
         total-label: @tr("Score"); total: AppState.doctor-done ? AppState.doctor-score + "/100" : "–"; busy: AppState.doctor-busy; busy-text: @tr("Checking…");
         button: AppState.doctor-done ? @tr("Check again") : @tr("Start check"); icon: AppState.doctor-done ? -1 : Ic.stethoscope; act => { AppState.doctor-run(); } }
+}
+
+// ---------- Maintenance ----------
+export component CarePage inherits Page {
+    title: @tr("Maintenance"); sub: @tr("Small repairs that macOS does itself");
+    property <[{icon: int, text: string}]> tasks: [
+        { icon: Ic.dns, text: @tr("Helps when a website does not open although the internet works.") },
+        { icon: Ic.search, text: @tr("Helps when a search misses files. Searching is slow until the new index is ready.") },
+        { icon: Ic.settings-backup-restore, text: @tr("Gives back the space that Time Machine uses on this disk. The backups on your other disk stay.") } ];
+    ScrollView { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; mouse-drag-pan-enabled: false; content-width: root.lw;
+        VerticalLayout { width: root.lw; padding-bottom: 20px; alignment: start;
+            Line { }
+            for t[i] in root.tasks : Row { height: body.preferred-height + 28px; label: AppState.care-names[i]; checkable: true; checked: AppState.care-on[i]; clicked => { if !AppState.care-busy { AppState.care-toggle(i); } }
+                Check { on: AppState.care-on[i]; }
+                Icon { kind: t.icon; tint: Theme.text-2; }
+                body := VerticalLayout { horizontal-stretch: 1; min-width: 0px; spacing: 3px; alignment: center;
+                    Text { text: AppState.care-names[i]; font-size: 15px; font-weight: 500; color: Theme.text; overflow: elide; }
+                    Text { text: t.text; font-size: 13px; line-height-factor: 1.15; color: Theme.text-2; wrap: word-wrap; }
+                    if i == 2 && AppState.care-snaps >= 0 : Text { text: AppState.care-snaps == 0 ? @tr("There are no snapshots right now") : @tr("{n} snapshot on this disk" | "{n} snapshots on this disk" % AppState.care-snaps); font-size: 13px; color: Theme.text-3; overflow: elide; }
+                    if AppState.care-last[i] != "" : Text { text: @tr("Last done: {}", AppState.care-last[i]); font-size: 13px; color: Theme.text-3; overflow: elide; }
+                }
+            }
+        }
+    }
+    Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
+        title: @tr("To do"); boxed: true; count: 3;
+        lines: [{ name: AppState.care-names[0], on: AppState.care-on[0] }, { name: AppState.care-names[1], on: AppState.care-on[1] }, { name: AppState.care-names[2], on: AppState.care-on[2] }];
+        total-label: @tr("Selected"); total: AppState.care-count; note: @tr("macOS asks for the password of an administrator."); busy: AppState.care-busy; busy-text: @tr("Working…");
+        button: @tr("Run"); icon: Ic.play-arrow; enabled: AppState.care-count > 0; act => { AppState.care-run(); } }
 }
 
 // ---------- History ----------
@@ -455,37 +697,40 @@ export component HistoryPage inherits Page {
             Figure { text: AppState.hist-min; strong: false; } }
     }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("Past cleanups"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Your cleanups will be listed here."); total-label: @tr("Freed"); total: AppState.total-freed; note: @tr("Cleanups"); note-value: AppState.cleans; }
+        title: @tr("Past cleanups"); lines: AppState.lines; count: AppState.line-count; empty: @tr("Your cleanups will be listed here."); total-label: @tr("Cleaned"); total: AppState.total-freed; note: @tr("Cleanups"); note-value: AppState.cleans; }
 }
 
 // ---------- Malware + Updates ----------
 component InfoList inherits VerticalLayout {
     in property <[InfoRow]> rows; in property <length> lw; in property <length> tag-w: 84px;
+    callback open(int);
     Line { width: root.lw; }
     ListView { vertical-stretch: 1;
-        for r in root.rows : Row { width: root.lw; clickable: false; Label { title: r.title; sub: r.sub; } Text { text: r.tag; width: root.tag-w; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; overflow: elide; } }
+        for r[i] in root.rows : Row { width: root.lw; clickable: false; Label { title: r.title; sub: r.sub; }
+            Text { text: r.tag; width: root.tag-w; font-size: 13px; color: Theme.text-3; horizontal-alignment: right; overflow: elide; }
+            if r.button : Btn { height: 32px; pad: 12px; text: @tr("Open"); label: @tr("Open {} to update it", r.title); clicked => { root.open(i); } } }
     }
 }
 
 export component MalwarePage inherits Page {
-    title: @tr("Malware"); sub: AppState.mal-rows.length > 0 ? @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length) : @tr("Viruses and unwanted files in your home folder");
+    title: @tr("Malware"); sub: AppState.mal-rows.length > 0 ? (AppState.mal-error != "" && !AppState.mal-busy ? @tr("The last scan did not finish. These were found before.") : @tr("{n} threat found" | "{n} threats found" % AppState.mal-rows.length)) : @tr("Viruses and unwanted files in your home folder");
     if AppState.mal-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; tag-w: min(200px, root.lw * 0.4); rows: AppState.mal-rows; }
     if AppState.mal-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
         title: !AppState.mal-available ? @tr("ClamAV is not installed") : AppState.mal-busy ? @tr("Checking your files") : AppState.mal-error != "" ? @tr("The scan did not finish") : AppState.mal-done ? @tr("No threats found") : @tr("Nothing scanned yet");
-        text: !AppState.mal-available ? @tr("Install the clamav package, then open Docnux again.") : AppState.mal-busy ? @tr("This can take a while. You can keep using Docnux.") : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? @tr("Your home folder looks clean.") : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
+        text: !AppState.mal-available ? (AppState.mac ? @tr("Install it with “brew install clamav” and run freshclam, then open DocMac again.") : @tr("Install the clamav package, then open Docnux again.")) : AppState.mal-busy ? (AppState.mac ? @tr("This can take a while. You can keep using DocMac.") : @tr("This can take a while. You can keep using Docnux.")) : AppState.mal-error != "" ? AppState.mal-error : AppState.mal-done ? (AppState.mal-where != "" ? @tr("Looked only in {}. Scan again for your whole home folder.", AppState.mal-where) : @tr("Your home folder looks clean.")) : @tr("Also finds Windows malware you might pass on. Nothing is deleted."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
         title: @tr("Virus scan"); lines: AppState.lines; count: AppState.line-count; empty: AppState.mal-done && AppState.mal-error == "" ? @tr("No threats found") : @tr("The result is listed here.");
-        total-label: @tr("Threats"); total: AppState.mal-done && AppState.mal-error == "" ? AppState.mal-rows.length : "–"; note: @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
+        total-label: @tr("Threats"); total: AppState.mal-done && (AppState.mal-error == "" || AppState.mal-rows.length > 0) ? AppState.mal-rows.length : "–"; note: AppState.mac ? @tr("DocMac only reports. You decide what to do.") : @tr("Docnux only reports. You decide what to do."); busy: AppState.mal-busy; busy-text: @tr("Scanning…");
         button: AppState.mal-done ? @tr("Scan again") : @tr("Start scan"); icon: AppState.mal-done ? -1 : Ic.search; enabled: AppState.mal-available; act => { AppState.mal-run(); } }
 }
 
 export component UpdatesPage inherits Page {
-    title: @tr("Updates"); sub: @tr("What your package manager and Flatpak have waiting");
-    if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; }
+    title: @tr("Updates"); sub: AppState.mac ? (AppState.upd-done && !AppState.upd-busy && AppState.upd-who() != "" ? AppState.upd-who() : @tr("What macOS, Homebrew and the makers of your apps have waiting")) : @tr("What your package manager and Flatpak have waiting");
+    if AppState.upd-rows.length > 0 : InfoList { x: root.pad; y: root.top; width: root.lw + 16px; height: root.body-h; opacity: root.t; lw: root.lw; rows: AppState.upd-rows; open(i) => { AppState.upd-open(i); } }
     if AppState.upd-rows.length == 0 : Blank { x: root.pad; y: root.top; width: root.lw; height: root.body-h; opacity: root.t;
-        title: AppState.upd-busy ? @tr("Asking your package manager") : AppState.upd-done ? @tr("Everything is up to date") : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? @tr("There is nothing to install.") : @tr("Docnux only looks. You install updates with your package manager."); }
+        title: AppState.upd-busy ? (AppState.mac ? @tr("Asking macOS, Homebrew and app makers") : @tr("Asking your package manager")) : AppState.upd-done ? (AppState.upd-sure ? @tr("Everything is up to date") : @tr("No updates found")) : @tr("Not checked yet"); text: AppState.upd-done && !AppState.upd-busy ? (AppState.upd-sure ? @tr("There is nothing to install.") : @tr("Nothing is waiting where there was an answer.")) : AppState.mac ? @tr("DocMac only looks. You install updates in System Settings, with Homebrew, or in the app itself.") : @tr("Docnux only looks. You install updates with your package manager."); }
     Receipt { x: root.narrow ? 0px : root.rx; y: root.narrow ? parent.height - 76px : 0px; width: root.narrow ? parent.width : root.rw; height: root.narrow ? 76px : root.rh; strip: root.narrow; on: root.on;
-        title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? @tr("There is nothing to install.") : @tr("The result is listed here.");
-        total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
+        title: @tr("Waiting to be installed"); lines: AppState.lines; count: AppState.line-count; empty: AppState.upd-done ? (AppState.upd-sure ? @tr("There is nothing to install.") : @tr("Nothing is waiting where there was an answer.")) : @tr("The result is listed here.");
+        total-label: @tr("Updates"); total: AppState.upd-done ? AppState.upd-rows.length : "–"; note: AppState.mac ? @tr("Open what you want to update. For Homebrew, use “brew upgrade”.") : @tr("Install them with your package manager."); busy: AppState.upd-busy; busy-text: @tr("Checking…");
         button: AppState.upd-done ? @tr("Check again") : @tr("Check for updates"); act => { AppState.upd-refresh(); } }
 }

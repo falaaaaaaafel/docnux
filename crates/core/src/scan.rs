@@ -27,7 +27,22 @@ pub struct Item {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GuardMode { Child, Under, Artifact, None }
+pub enum GuardMode { Child, Under, Artifact, None,
+    /// In your Trash on another disk, see `disks`.
+    #[cfg(target_os = "macos")] Disk,
+    /// Outside your home folder, see `system`.
+    #[cfg(target_os = "macos")] System }
+
+/// What keeps a finding from being removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hold {
+    #[default]
+    None,
+    /// Shown, so you know where the space went. Another app has to remove it.
+    ViewOnly,
+    /// Needs Full Disk Access on macOS before DocMac can look.
+    Locked,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Finding {
@@ -45,6 +60,24 @@ pub struct Finding {
     pub files: u64,
     pub risk: f32,
     pub in_use: bool,
+    pub hold: Hold,
+    /// See `Rule`.
+    pub direct: bool,
+    pub manual: bool,
+    /// Programs that must not run while this is cleaned.
+    pub procs: Vec<String>,
+    /// When the scan looked.
+    pub seen: i64,
+}
+
+impl Finding {
+    /// It cannot wait in Quarantine, because it is on another disk.
+    pub fn elsewhere(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.guard == GuardMode::Disk;
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
 }
 
 #[derive(Default)]
@@ -64,7 +97,11 @@ pub fn run_cmd(cmd: &str, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-pub fn running_procs() -> HashSet<String> {
+/// Names of the running programs, in lower case. `None` when that cannot be told.
+#[cfg(target_os = "macos")]
+pub use crate::mac::live::running as running_procs;
+#[cfg(not(target_os = "macos"))]
+pub fn running_procs() -> Option<HashSet<String>> {
     let mut s = HashSet::new();
     if let Ok(rd) = std::fs::read_dir("/proc") {
         for e in rd.flatten() {
@@ -74,8 +111,13 @@ pub fn running_procs() -> HashSet<String> {
             }
         }
     }
-    s
+    Some(s)
 }
+
+#[cfg(target_os = "macos")]
+use crate::mac::live::any as any_runs;
+#[cfg(not(target_os = "macos"))]
+fn any_runs(procs: &[String], running: &Option<HashSet<String>>) -> bool { running.as_ref().is_some_and(|r| procs.iter().any(|p| r.contains(p))) }
 
 fn parse_size(tok: &str) -> u64 {
     let t = tok.trim();
@@ -89,9 +131,12 @@ fn parse_size(tok: &str) -> u64 {
 }
 
 /// Paths below /tmp and /var/tmp that a running process has open, works in, or listens on.
-fn open_temp_paths() -> Vec<PathBuf> {
+fn open_temp_paths() -> Vec<PathBuf> { open_paths(|p| p.starts_with("/tmp") || p.starts_with("/var/tmp")) }
+
+/// The same for any place. Programs of other users do not show theirs.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn open_paths(temp: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = vec![];
-    let temp = |p: &Path| p.starts_with("/tmp") || p.starts_with("/var/tmp");
     for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
         if !e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()) { continue; }
         let links = std::fs::read_dir(e.path().join("fd")).into_iter().flatten().flatten().map(|f| f.path());
@@ -119,6 +164,9 @@ fn collect(dir: &Path, depth: u8, filter: &Filter, own: bool, exclude: &[PathBuf
         if md.file_type().is_socket() || md.file_type().is_fifo() || md.file_type().is_block_device() || md.file_type().is_char_device() { continue; }
         if skip_special(&name) { continue; }
         if own && md.uid() != paths::uid() { continue; }
+        // a link can lead anywhere, and its target is not what the rule is about
+        #[cfg(target_os = "macos")]
+        if md.file_type().is_symlink() { continue; }
         // "mysql-8.0" is a directory, not a rotated log
         if md.is_dir() && matches!(filter, Filter::Rotated) && depth <= 1 { continue; }
         if depth > 1 {
@@ -129,10 +177,15 @@ fn collect(dir: &Path, depth: u8, filter: &Filter, own: bool, exclude: &[PathBuf
 }
 
 fn mk_item(p: PathBuf, rule: &Rule, in_use: bool, now: i64) -> Option<Item> {
-    let u = walk::usage(&p);
+    #[allow(unused_mut)]
+    let mut u = walk::usage(&p);
+    #[cfg(target_os = "macos")]
+    if let Some(b) = crate::mac::rules::bytes(&rule.id, &p) { u.bytes = b; }
     let age = u.age_days(now);
     if age < rule.min_age_days { return None; }
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    #[cfg(target_os = "macos")]
+    let name = crate::mac::rules::title(&rule.id, &p).unwrap_or(name);
     let r = risk::risk(&Features { regen: rule.regen, sens: rule.sens, in_use, age_days: age, bytes: u.bytes });
     Some(Item { target: Target::Path(p), name, bytes: u.bytes, files: u.files, age_days: age, risk: r })
 }
@@ -160,18 +213,26 @@ fn find_artifacts(dir: &Path, depth: u32, out: &Mutex<Vec<PathBuf>>) {
             return;
         }
         if name.starts_with('.') || matches!(name.as_str(), "snap" | "go" | "Trash") { return; }
+        #[cfg(target_os = "macos")]
+        if (depth == 0 && name == "Library") || !e.metadata().is_ok_and(|m| crate::mac::step(&p, &m) == crate::mac::Step::Into) { return; }
         find_artifacts(&p, depth + 1, out);
     });
 }
 
 fn project_age(art: &Path, now: i64) -> f32 {
-    let Some(parent) = art.parent() else { return 0.0 };
+    if art.parent().is_none() { return 0.0; }
+    ((now - project_time(art)).max(0) as f32) / 86400.0
+}
+
+/// When someone last worked on the project that the build folder `art` belongs to.
+pub(crate) fn project_time(art: &Path) -> i64 {
+    let Some(parent) = art.parent() else { return i64::MAX };
     let mut newest = 0i64;
     for f in ["package.json", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "pyproject.toml", "requirements.txt", "tox.ini", ".git/index", ".git/HEAD"] {
         if let Ok(m) = std::fs::metadata(parent.join(f)) { newest = newest.max(m.mtime()); }
     }
     if newest == 0 { if let Ok(m) = std::fs::metadata(parent) { newest = m.mtime(); } }
-    ((now - newest).max(0) as f32) / 86400.0
+    newest
 }
 
 fn artifact_regen(name: &str) -> f32 {
@@ -300,6 +361,8 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
             let found = Mutex::new(vec![]);
             find_artifacts(&home, 0, &found);
             let found = found.into_inner().unwrap();
+            #[cfg(target_os = "macos")]
+            let found: Vec<PathBuf> = found.into_iter().filter(|p| crate::mac::offered(p)).collect();
             found.into_par_iter().filter_map(|p| {
                 let u = walk::usage(&p);
                 let name = p.file_name()?.to_string_lossy().into_owned();
@@ -314,8 +377,14 @@ fn special_items(rule: &Rule, d: &Distro, o: &ScanOpts, now: i64) -> Vec<Item> {
     }
 }
 
-fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, now: i64) -> Option<Finding> {
-    let in_use = rule.procs.iter().any(|p| running.contains(&p.to_lowercase()));
+fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &Option<HashSet<String>>, now: i64) -> Option<Finding> {
+    let procs: Vec<String> = rule.procs.iter().map(|p| p.to_lowercase()).collect();
+    let in_use = any_runs(&procs, running);
+    #[cfg(target_os = "macos")]
+    if rule.locked && !crate::mac::access::full_disk() {
+        return Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope, regen: rule.regen, sens: rule.sens, roots: vec![], guard: GuardMode::None,
+            items: vec![], bytes: 0, files: 0, risk: 1.0, in_use: false, hold: Hold::Locked, direct: false, manual: true, procs, seen: now });
+    }
     let (mut items, roots, guard) = match &rule.src {
         Source::Children { roots, filter, own_only, depth, exclude } => {
             let mut cands = vec![];
@@ -324,12 +393,21 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, n
                 let open = open_temp_paths();
                 cands.retain(|c| !open.iter().any(|o| o.starts_with(c)));
             }
+            #[cfg(target_os = "macos")]
+            crate::mac::keep_offers(&mut cands, rule, running);
             let items: Vec<Item> = cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect();
             (items, roots.clone(), if *depth > 1 { GuardMode::Under } else { GuardMode::Child })
+        }
+        #[cfg(target_os = "macos")]
+        Source::Found { roots, find, guard } => {
+            let mut cands = find();
+            crate::mac::keep_offers(&mut cands, rule, running);
+            (cands.into_par_iter().filter_map(|p| mk_item(p, rule, in_use, now)).collect(), roots.clone(), *guard)
         }
         Source::BuildArtifacts => (special_items(rule, d, o, now), vec![paths::home()], GuardMode::Artifact),
         _ => (special_items(rule, d, o, now), vec![], GuardMode::None),
     };
+    keep_whole(&mut items);
     if items.is_empty() { return None; }
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     let bytes: u64 = items.iter().map(|i| i.bytes).sum();
@@ -337,7 +415,14 @@ fn scan_rule(rule: &Rule, d: &Distro, o: &ScanOpts, running: &HashSet<String>, n
     let rk = if bytes == 0 { items.iter().map(|i| i.risk).sum::<f32>() / items.len() as f32 }
              else { items.iter().map(|i| i.risk * i.bytes as f32).sum::<f32>() / bytes as f32 };
     Some(Finding { id: rule.id.clone(), name: rule.name.clone(), desc: rule.desc.clone(), cat: rule.cat, scope: rule.scope,
-        regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use })
+        regen: rule.regen, sens: rule.sens, roots, guard, items, bytes, files, risk: rk, in_use,
+        hold: if rule.view { Hold::ViewOnly } else { Hold::None }, direct: rule.direct, manual: rule.manual, procs, seen: now })
+}
+
+/// A database is not offered without the files that belong to it, nor they without it.
+pub fn keep_whole(items: &mut Vec<Item>) {
+    let all: HashSet<PathBuf> = items.iter().filter_map(|i| if let Target::Path(p) = &i.target { Some(p.clone()) } else { None }).collect();
+    items.retain(|i| if let Target::Path(p) = &i.target { crate::sqlite::whole(p, &all) } else { true });
 }
 
 pub fn scan(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress) -> Vec<Finding> { scan_at(rules, d, o, pr, crate::fmt::now()) }
@@ -347,12 +432,18 @@ pub fn scan_at(rules: &[Rule], d: &Distro, o: &ScanOpts, pr: &Progress, now: i64
     pr.total.store(rules.len(), Ordering::Relaxed);
     pr.done.store(0, Ordering::Relaxed);
     pr.bytes.store(0, Ordering::Relaxed);
+    #[cfg(target_os = "macos")]
+    crate::mac::cloud::refresh();
+    #[cfg(target_os = "macos")]
+    let left = crate::ignore::now();
     let running = running_procs();
     let mut v: Vec<Finding> = rules.par_iter().filter_map(|r| {
         if pr.cancel.load(Ordering::Relaxed) { return None; }
+        #[cfg(target_os = "macos")]
+        if left.rule(&r.id) { pr.done.fetch_add(1, Ordering::Relaxed); return None; }
         let f = scan_rule(r, d, o, &running, now);
         pr.done.fetch_add(1, Ordering::Relaxed);
-        if let Some(f) = &f { pr.bytes.fetch_add(f.bytes, Ordering::Relaxed); }
+        if let Some(f) = f.as_ref().filter(|f| f.hold == Hold::None) { pr.bytes.fetch_add(f.bytes, Ordering::Relaxed); }
         f
     }).collect();
     v.sort_by(|a, b| b.bytes.cmp(&a.bytes));

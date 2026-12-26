@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>io.github.falaaaaaaafel.DocMac</string>
+	<key>CFBundleName</key><string>DocMac</string>
+	<key>CFBundleDisplayName</key><string>DocMac</string>
+	<key>CFBundleExecutable</key><string>docmac</string>
+	<key>CFBundleIconFile</key><string>DocMac</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@VERSION@</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>id</string></array>
+	<key>LSMinimumSystemVersion</key><string>15.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>MIT License</string>
+	<!-- what macOS shows when it asks; the Indonesian texts are in id.lproj -->
+	<key>NSDesktopFolderUsageDescription</key><string>To measure your files and find old screenshots and installers. Nothing is removed unless you choose it.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>To measure your files and find duplicates. Nothing is removed unless you choose it.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>To measure your files and find old downloads. Nothing is removed unless you choose it.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>To show what fills this disk. Nothing is removed unless you choose it.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>To show what fills this disk. Nothing is removed unless you choose it.</string>
+	<key>NSAppleMusicUsageDescription</key><string>To show how much space your music takes. Your music library is never changed.</string>
+</dict>
+</plist>
