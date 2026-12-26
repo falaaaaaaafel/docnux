@@ -1,3 +1,10 @@
+docnux (1.2.0) unstable; urgency=medium
+
+  * Pick many items at once on every page.
+  * Fixes for moving, restoring and uninstalling.
+
+ -- Docnux Maintainers <maintainers@docnux.invalid>  Sun, 27 Dec 2026 12:00:00 +0000
+
 docnux (1.1.0) unstable; urgency=medium
 
   * Redesigned interface without idle animation.

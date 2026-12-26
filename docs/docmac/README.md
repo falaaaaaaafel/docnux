@@ -18,6 +18,9 @@ Free, open source, no account, no ads, no telemetry. It asks for an administrato
 
 ## Install
 
+> [!IMPORTANT]
+> **DocMac is not released yet.** It is still being tried on real Macs, so the downloads below do not work until version 1.0.0 is out.
+
 DocMac needs **macOS 15 or newer**, on Apple silicon or Intel.
 
 **With the disk image.** Download [DocMac-1.0.0.dmg](https://github.com/falaaaaaaafel/docnux/releases/download/docmac-v1.0.0/DocMac-1.0.0.dmg), open it, and drag DocMac to Applications. The [first launch](#the-first-launch) takes a few more clicks.

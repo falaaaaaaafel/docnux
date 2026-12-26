@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.0
+
+**New**
+- Pick many at once: tick rows on every page, with **Shift** for all rows in between
+- The Uninstaller removes several apps with one question and one password. Apps that are open are skipped and listed.
+- Space Lens can move whole folders to Quarantine, except standard folders, synced folders and folders in use
+- With Quarantine turned off, the pages now say that files are deleted for good, and Docnux asks first
+
+**Fixed**
+- Pressing Move twice in Duplicates, with other ticks the second time, could remove every copy of a file. Each copy is now checked right before it goes, and the lists wait until the move is done.
+- Uninstalling with pacman or dnf also removed dependencies that nothing else needed, without naming them. They stay now. On Arch they show up as unused packages in the next scan.
+- Removing a Flatpak could take the settings of the same app from a package
+- When one package could not be removed, the message was the same for all of them. The others now go, and each one that stays has its own reason.
+- A file that changed after the scan could still be moved
+- What you had unticked was ticked again after a cleanup
+- **Select all**, **Select safe** and **Clear** on one page also changed the ticks on the others
+- Large & Old Files listed files that were already in Quarantine
+- A cleanup in Quarantine was shown as deleted, also when part of it could not be
+- Quarantine could leave out an item for a moment, or refuse to restore it, when something else was reading it too
+- Restoring a batch while its cleanup was still running could lose the files that came in last
+- The Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
+- Docnux Doctor could run another fix than the one it showed, if the checks ran again while the question was open
+- A database could be moved or restored without the files that belong to it, and lose its newest changes. They now go and come back together.
+- Quarantine deleted for good while dry run was on
+- `docnux --clean --dry-run` said "Removed", although nothing was
+- Files in Quarantine counted as freed space right after a cleanup, although they still take up room
+- Duplicates left out all groups after the first 400 without saying so. The total now counts them.
+- Duplicates said there were none when it was not allowed to read a folder
+
 ## DocMac 1.0.0
 
 The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and Intel, from macOS 15.
@@ -22,32 +51,6 @@ The first release of DocMac, the Docnux for macOS. It runs on Apple silicon and 
 - It asks for Full Disk Access only when you want to look into a folder that needs it
 - A menu bar icon with processor, memory, disk, battery, network and the busiest apps, and warnings when the disk or memory runs out
 - A `docmac` command, and a scheduled scan that deletes nothing
-
-## Unreleased
-
-- Pick many at once: tick rows on every page, with **Shift** for all rows in between
-- The Uninstaller removes several apps with one question and one password. Apps that are open are skipped and listed.
-- Space Lens can move whole folders to Quarantine, except standard folders, synced folders and folders in use
-- With Quarantine turned off, the pages now say that files are deleted for good, and Docnux asks first
-- Fixed: pressing Move twice in Duplicates, with other ticks the second time, could remove every copy of a file. Each copy is now checked right before it goes, and the lists wait until the move is done.
-- Fixed: uninstalling with pacman or dnf also removed dependencies that nothing else needed, without naming them. They stay now. On Arch they show up as unused packages in the next scan.
-- Fixed: removing a Flatpak could take the settings of the same app from a package
-- Fixed: when one package could not be removed, the message was the same for all of them. The others now go, and each one that stays has its own reason.
-- Fixed: a file that changed after the scan could still be moved
-- Fixed: what you had unticked was ticked again after a cleanup
-- Fixed: **Select all**, **Select safe** and **Clear** on one page also changed the ticks on the others
-- Fixed: Large & Old Files listed files that were already in Quarantine
-- Fixed: a cleanup in Quarantine was shown as deleted, also when part of it could not be
-- Fixed: Quarantine could leave out an item for a moment, or refuse to restore it, when something else was reading it too
-- Fixed: restoring a batch while its cleanup was still running could lose the files that came in last
-- Fixed: the Uninstaller could remove another app than the one it asked about, if the list was read again while the question was open
-- Fixed: Docnux Doctor could run another fix than the one it showed, if the checks ran again while the question was open
-- Fixed: a database could be moved or restored without the files that belong to it, and lose its newest changes. They now go and come back together.
-- Fixed: Quarantine deleted for good while dry run was on
-- Fixed: `docnux --clean --dry-run` said "Removed", although nothing was
-- Fixed: files in Quarantine counted as freed space right after a cleanup, although they still take up room
-- Fixed: Duplicates left out all groups after the first 400 without saying so. The total now counts them.
-- Fixed: Duplicates said there were none when it was not allowed to read a folder
 
 ## 1.1.0
 

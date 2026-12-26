@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "docnux"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "block2 0.6.2",
  "docnux-core",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blake3",
  "libc",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "docnux-helper"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "docnux-core",
  "libc",
